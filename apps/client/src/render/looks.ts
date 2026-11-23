@@ -211,7 +211,7 @@ export const LOOKS: Record<BodyId, BodyLook> = {
     zenith: 0x3a1a1a, mid: 0x7a3424, horizon: 0xe8703a, ground: 0x4a2418, glow: 0xff6a2a, glowStrength: 0.95, mie: 0.95,
     sun: 0xffa868, sunIntensity: 2.7, sunDisc: 16, sunSizeDeg: 2.4, sunElev: 0.3, sunAz: 1.9,
     hemiSky: 0xb87060, hemiGround: 0x7a2a10, hemiIntensity: 1.3,
-    fogDensity: 0.0055, fogFalloff: 0.05, fogStart: 35, haze: 0.0013, inscatter: 0.85,
+    fogDensity: 0.0042, fogFalloff: 0.05, fogStart: 40, haze: 0.0011, inscatter: 0.8,
     waterShallow: 0xffb030, waterDeep: 0xe0300a, foam: 0xfff0a0,
     grassRoot: 0x34302e, grassTip: 0x5e5854, grassHeight: 0.12,
     exposure: 1.0, bloomThreshold: 1.05, bloomStrength: 0.45,

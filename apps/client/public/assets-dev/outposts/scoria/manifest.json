@@ -1,11 +1,11 @@
 {
- "version": "1bffe5118b3972e6",
+ "version": "2dcbf1ef11ac41b5",
  "body": "scoria",
  "files": {
   "glb": {
    "name": "scoria.glb",
-   "bytes": 134196,
-   "sha256": "5e3e75f584592396eeef878a4c10ea8145b626ae50897b5bfbcae03cd171e776"
+   "bytes": 140320,
+   "sha256": "f8a0f3b5b15ca63762f4867e6b3f0253f49f5cad3c01fd9506aa445818498762"
   },
   "color": {
    "name": "scoria_color.webp",
@@ -265,5 +265,5 @@
  ],
  "prefabs": 15,
  "items": 116,
- "trianglesLod0": 9070
+ "trianglesLod0": 9142
 }

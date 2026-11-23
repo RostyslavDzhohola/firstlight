@@ -177,8 +177,8 @@ function build(layers: number, normals: boolean, fx: boolean): THREE.MeshStandar
       col = col.mul(float(1).add(coarse.r.sub(0.5).mul(open).mul(g.cracks).mul(0.5)));
       // Scoria: the cracks near the lava glow from beneath (fading out over ~25 m above it), and the
       // wide ones a little everywhere on the flats, so the plains read as a crust over fire.
-      lavaCracks = crackWide.mul(0.8).add(crackFine.mul(0.5)).min(1.0).mul(float(1).sub(rockPx.mul(0.6)))
-        .mul(smoothstep(25.0, 0.5, h).mul(0.85).add(0.15)).mul(g.lava);
+      lavaCracks = smoothstep(0.965, 0.995, coarse.b).mul(float(1).sub(rockPx.mul(0.7)))
+        .mul(smoothstep(9.0, 0.8, h).mul(0.9).add(0.04)).mul(g.lava);
       // Moss where rock faces the sky.
       const mossPx = smoothstep(0.5, 0.78, slope.add(d2.mul(0.25))).mul(rockPx).mul(g.moss);
       col = mix(col, g.mossColor.mul(float(1).add(d2.mul(0.6))), mossPx.mul(0.85));
@@ -238,7 +238,7 @@ function build(layers: number, normals: boolean, fx: boolean): THREE.MeshStandar
   m.colorNode = col;
   // Lava light: the ground glows hot within a couple of metres of the lava (D-planet-1).
   const lavaEdge = smoothstep(2.6, -0.3, h).mul(groundUniforms.lava);
-  const lavaLight: any = groundUniforms.lavaColor.mul(lavaEdge.mul(1.6).add(lavaCracks ? lavaCracks.mul(2.2) : float(0))).mul(atmo.glowBoost);
+  const lavaLight: any = groundUniforms.lavaColor.mul(lavaEdge.mul(1.4).add(lavaCracks ? lavaCracks.mul(1.6) : float(0))).mul(atmo.glowBoost);
   m.emissiveNode = lavaLight;
   if (puddle) {
     // Wet sheen: while it rains, flat ground mirrors the sky at grazing angles, most in the puddles.

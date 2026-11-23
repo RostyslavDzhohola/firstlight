@@ -215,14 +215,15 @@ def p_pad():
     n = 24
     for i in range(n):
         a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
-        for r0, r1, slot, z in ((0, 8.6, "MI_Paving", 0.02), (8.6, 9.1, "MI_Ember", 0.03), (9.1, 10.3, "MI_BasaltDark", 0.02)):
+        for r0, r1, slot, z in ((0, 8.75, "MI_Paving", 0.02), (8.75, 8.95, "MI_Ember", 0.03), (8.95, 10.3, "MI_BasaltDark", 0.02)):
             pts = [(r0 * math.cos(a0), r0 * math.sin(a0), z), (r1 * math.cos(a0), r1 * math.sin(a0), z), (r1 * math.cos(a1), r1 * math.sin(a1), z), (r0 * math.cos(a1), r0 * math.sin(a1), z)]
             k._face(pts if r0 > 0 else pts[1:], slot)
         # The rim's skirt down into the ground.
         k._face([(10.3 * math.cos(a1), 10.3 * math.sin(a1), 0.02), (10.3 * math.cos(a0), 10.3 * math.sin(a0), 0.02), (10.3 * math.cos(a0), 10.3 * math.sin(a0), -1.5), (10.3 * math.cos(a1), 10.3 * math.sin(a1), -1.5)], "MI_BasaltDark")
-    # An anvil-mark inlay in the middle.
-    k.box(0, 0, 0.02, 1.6, 0.5, 0.05, "MI_Ember")
-    k.box(0, 0, 0.02, 0.5, 1.4, 0.05, "MI_Ember")
+    # An anvil-mark inlay in the middle: iron, its edge glowing.
+    k.box(0, 0, 0.02, 1.6, 0.5, 0.05, "MI_Iron")
+    k.box(0, 0, 0.02, 0.5, 1.4, 0.05, "MI_Iron")
+    k.box(0, 0, 0.05, 1.2, 0.08, 0.06, "MI_Ember")
     return k
 
 
@@ -250,10 +251,12 @@ def p_hall():
     k.prism(0, 0, h, hx + 0.5, hy + 0.6, h, 2.0, "MI_Iron")
     for x in (-hx, hx):
         k.box(x, 0, -1.5, 0.5, hy + 0.3, h + 0.2, "MI_BasaltDark")
-    k.box(0, -hy - 0.05, 0.4, 1.8, 0.1, 2.8, "MI_Ember")  # the forge mouth (front)
+    k.box(0, -hy - 0.05, 0.4, 1.0, 0.1, 1.3, "MI_Ember")  # the forge mouth (front)
+    k.box(0, -hy - 0.1, 1.6, 1.6, 0.12, 2.8, "MI_Iron")
     k.box(0, -hy - 0.2, 2.8, 2.2, 0.3, 3.3, "MI_Iron")
     for x in (-3.8, 3.8):
-        k.box(x, -hy - 0.04, 2.0, 0.6, 0.06, 3.4, "MI_Ember")  # windows lit by the fire inside
+        k.box(x, -hy - 0.04, 2.0, 0.7, 0.06, 3.4, "MI_Iron")  # shuttered windows, the fire showing through a slit
+        k.box(x, -hy - 0.08, 2.6, 0.5, 0.06, 2.72, "MI_Ember")
     k.cyl(hx - 1.4, hy - 1.2, h, 1.0, h + 7.5, "MI_BasaltDark", n=8, r1=0.8)
     k.cyl(hx - 1.4, hy - 1.2, h + 7.5, 0.82, h + 7.9, "MI_Ember", n=8)
     k.box(-2.0, -hy - 1.6, 0, 0.9, 0.6, 0.9, "MI_Iron")  # an anvil before the door
@@ -268,8 +271,9 @@ def p_house(name, seed, w, d, h):
     k.solid(0, 0, 0, w, d, -1.5, h)
     k.prism(0, 0, h, w + 0.4, d + 0.4, h, 1.6, "MI_Timber")
     k.box(0, -d - 0.04, 0, 0.7, 0.06, 2.2, "MI_Timber")  # door
-    k.box(w * 0.55, -d - 0.04, 1.4, 0.45, 0.06, 2.1, "MI_Ember")  # lit window
-    k.box(-w - 0.04, 0, 1.4, 0.06, 0.45, 2.1, "MI_Ember")
+    k.box(w * 0.55, -d - 0.04, 1.4, 0.45, 0.06, 2.1, "MI_Iron")  # shuttered window, a lit slit
+    k.box(w * 0.55, -d - 0.08, 1.7, 0.32, 0.06, 1.8, "MI_Ember")
+    k.box(-w - 0.04, 0, 1.4, 0.06, 0.45, 2.1, "MI_Iron")
     k.box(w * 0.5, d * 0.3, h + 0.6, 0.35, 0.35, h + 2.2, "MI_BasaltDark")
     return k
 

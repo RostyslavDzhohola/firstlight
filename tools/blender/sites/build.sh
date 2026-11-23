@@ -33,7 +33,7 @@ else:
 PY2
 )}"
 mkdir -p "$OUT"
-for BODY in arcadia hollowmere meridian; do
+for BODY in arcadia hollowmere meridian scoria; do
   (cd "$ROOT" && pnpm exec node "$GLTF_CLI" meshopt "$WORK/sites_$BODY.glb" "$OUT/sites_$BODY.glb" \
     --level high --quantize-position 16 --quantize-color 16) > "$WORK/meshopt_$BODY.log" 2>&1 \
     || { cat "$WORK/meshopt_$BODY.log"; exit 1; }

@@ -735,6 +735,48 @@ Tonic on Lumen: Small Tonic 1/9. Planet cosmetic: Messenger's Winged Cap 1/150 (
 Mission **L1 The Thing in the Wreck** (hunt, given by Lark on Arcadia, played on Lumen, rec. 6–9):
 the Cratermaw and 4 Glimmerhops; 650 XP, 110 coins, 1 Large Tonic.
 
+### 3.9 Scoria, the forge-world (new, 2026-11-23, lane planet, D-planet-1): the Kilnborn
+
+R 850 m, 12 pads (icosa), levels 8–16, base gravity. Reached through the ember portal on Portus'
+plaza (a plain ring on the paving, south-west of the pad); Scoria's portal home goes back to Portus.
+Black basalt plains over a lava level (lava is the body's water: about 15% of the surface), Mount
+Bellows (a 250 m volcano, its crater floor the Crucible Hearth, ~56 m across, ringed by a lava
+channel) 366 m from Anvil Rest, Crucible Lake (lava), Slagmere (a cooled glass lake, solid, 0.4 m
+over the lava), the Glasshorn Spires, two lava rivers (the Firerun, crossed dry by the Slag
+Causeway; the Cinder Vein). Every pad's ground stays above the lava out to 70 m (blending back by
+100 m), and Anvil Rest stands on a plateau level with its pad out to 44 m. Weather: ember-fall 45%,
+ash haze 30%, clear 25%; a low red sun; the sky glows red from below at night.
+
+**Lava** (server, `planet/lava.ts`, `world/lava.ts`): every 0.5 s, whoever has their feet in lava (on
+the ground there, or swimming in it) burns **12% of max HP a second wading, 22% swimming**;
+creatures burn 10% a second; **the Kilnborn (and Scoria's boss) are immune**. Safe zones protect as
+ever. The HUD edges the screen in ember light and says "You're in the lava"; a death in it is
+"Killed by the lava".
+
+| Area | Type | Enemy Lv | Spawns |
+|---|---|---|---|
+| Anvil Rest (main pad, guide Orla Clinker, shop The Cooling Rack, keeper Amos Tallow) | walled outpost, safe | – | none; 4 Slagling L8 at 58 m, 2 Kiln Hound L8 at 80 m |
+| Sootbough | petrified forest toward Crucible Lake | 8–12 | Slagling broods of 4–6; Kiln Hound pairs |
+| the Slag Causeway | the dry road over the Firerun | 10–14 | Kiln Hounds 2–3; a Glassback with 2–3 Slaglings |
+| Bellows' flank | the volcano's upper slopes over Anvil Rest | 14–16 | Glassbacks with Slaglings; Bellows Priests with hounds |
+| the Slagmere shore | round the glass lake | 11–13 | a Glassback with Slaglings; Kiln Hounds |
+| the Glasshorn Spires | obsidian spires (pads 1, 6, 7) | 12–15 | Bellows Priests with Slaglings; Kiln Hounds |
+| wilds (density 0.3) | plains | 8–16 by distance | Slaglings 4–6, hounds 2–3, mixed broods |
+
+| Enemy | Tier | Lv | HP (HP1) | Attacks: damage at L1 (telegraph) | Behaviour | Pack | Drops |
+|---|---|---|---|---|---|---|---|
+| Slagling | Regular | 8–14 | 37–51 (20) | Slag Spatter 6 (0.5 s), a 3.5 m leap into a 1.4 m circle | **swarm**: a struck or alerted one rouses every Slagling within 24 m; coins ×0.5 | 4–7 | coins; Small Tonic 1/14 |
+| Kiln Hound | Regular | 9–15 | 86–118 (44) | Furnace Dash 11 (0.6 s), 14 m charge at 15 m/s; Sear Bite 8 (0.5 s) | **dash**: fast (6.8 m/s), howls before it engages | 2–3 | coins; Small Tonic 1/12 |
+| Glassback | Heavy | 10–16 | 187–252 (90), glass shell 146–196 (70) | Glass Ram 20 + 3 m knockback (1.0 s); Shard Spray 9, 3 m ring (0.6 s) | **armoured front**: frontal hits break its shell first; steadfast | 1–2 | coins; weapon 1/12 |
+| Bellows Priest | Regular | 11–16 | 84–106 (38) | Cinder Lob 13 ×2, 3 m circles that track until 0.5 s before (1.2 s); Ember Bolt 8 (0.6 s) | **ranged lob**: keeps 14–20 m, backs off inside 8 m | 1–2 | coins; Small Tonic 1/8, grenade 1/25 |
+
+Tonic on Scoria: Large Tonic 1/11. Planet cosmetic: Hard Hat 1/90 (Meridian's).
+
+Missions from Orla Clinker at Anvil Rest (docs/story BIBLE §5.1): **S1 Slag Clear** (hunt 8 Slaglings
+in Sootbough, rec. 8–11; 950 XP, 155 coins, 1 Large Tonic), **S2 The Cooling Hammer** (find the
+Forge-Scout's Hammer on the Slag Causeway, rec. 10–13; 1,350 XP, 210 coins), **S3 Over the Hearth**
+(reach the Vent Terrace on Bellows' crater rim, 8 m, rec. 12–15; 1,750 XP, 265 coins, 2 Large Tonics).
+
 ---
 
 ## 4. Bosses

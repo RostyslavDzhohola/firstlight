@@ -44,6 +44,9 @@ PAL = {
     "rust": (0.52, 0.27, 0.14), "steel": (0.50, 0.52, 0.55), "steel_dk": (0.30, 0.31, 0.33), "hazard": (0.86, 0.68, 0.10),
     "amber": (1.0, 0.62, 0.12), "hull": (0.43, 0.46, 0.50), "hull_dk": (0.28, 0.30, 0.33), "cream": (0.82, 0.78, 0.68),
     "chest_wood": (0.40, 0.24, 0.12), "chest_band": (0.72, 0.56, 0.22),
+    # Scoria (D-planet-1): black basalt, ash, cooled slag, obsidian, forge iron; ember glow.
+    "basalt": (0.16, 0.15, 0.15), "basalt_lt": (0.26, 0.24, 0.23), "ash": (0.42, 0.40, 0.38), "slag": (0.24, 0.17, 0.14),
+    "obsidian": (0.05, 0.045, 0.06), "forge_iron": (0.20, 0.18, 0.17), "ember": (1.0, 0.42, 0.08), "char": (0.10, 0.07, 0.05),
 }
 
 def jitter_col(c, rng, amt=0.10):
@@ -824,7 +827,122 @@ def m_hull():
     k.lookout = [8.0, 0.0, 11.0]
     return k
 
-BUILDERS = [a_watchtower, a_ruin, a_arch, h_shrine, h_cave, h_tree, m_relay, m_depot, m_hull]
+# ------------------------------------------------------------------------------------------ Scoria (D-planet-1)
+def s_foundry():
+    """The Dead Foundry: a roofless hall of black basalt with a collapsed end, a cold crucible on iron
+    legs, ingot moulds in rows, a chimney stub still glowing at its foot, slag spilled in a frozen tongue."""
+    k = Kit("s_foundry", 701, wear=("ash", 0.6, 0.5))
+    rng = k.rng
+    W, D, H = 9.0, 6.0, 5.5
+    # Long walls (the north one broken down toward the east), the back wall, the front with a wide doorway.
+    k.stone_wall((-W, D), (W, D), H, 1.0, "basalt", top=lambda t: H if t < 0.55 else H * (1.0 - (t - 0.55) * 1.6), color2="basalt_lt")
+    k.sbox(-W * 0.45, D, W * 0.55, 0.5, -1.0, H)
+    k.sbox(W * 0.55, D, W * 0.45, 0.5, -1.0, H * 0.4)
+    k.stone_wall((-W, -D), (-2.6, -D), H, 1.0, "basalt", color2="basalt_lt")
+    k.stone_wall((2.6, -D), (W, -D), H * 0.8, 1.0, "basalt", top=lambda t: H * (0.8 - 0.4 * t), color2="basalt_lt")
+    k.sbox((-W - 2.6) / 2, -D, (W - 2.6) / 2, 0.5, -1.0, H)
+    k.sbox((W + 2.6) / 2, -D, (W - 2.6) / 2, 0.5, -1.0, H * 0.8)
+    k.stone_wall((-W, -D), (-W, D), H, 1.0, "basalt", color2="basalt_lt")
+    k.sbox(-W, 0, 0.5, D, -1.0, H)
+    # Fallen roof beams and rubble at the broken east end.
+    for i in range(4):
+        x = 3.0 + i * 1.6
+        k.box((x, 0.5, 0.4 + i * 0.2), (0.4, 9.0, 0.4), "char", rz=10 + i * 7, rx=6)
+    for i in range(9):
+        k.rock((W - 1 + rng.random() * 3, -3 + rng.random() * 8, 0.3), (1.4, 1.2, 1.0), "basalt", rough=0.3, seed=i)
+    # The crucible: a great iron bowl on legs, its lip still hot.
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            k.box((-3.5 + sx * 1.4, 1.5 + sy * 1.4, 1.1), (0.3, 0.3, 2.2), "forge_iron")
+    k.cyl((-3.5, 1.5, 2.2), 2.0, 1.6, "forge_iron", segs=12, r2=2.4)
+    k.cyl((-3.5, 1.5, 3.7), 2.2, 0.15, "ember", segs=12, glow=True)
+    k.scyl(-3.5, 1.5, 2.3, -1.0, 3.8)
+    # Ingot moulds and a frozen tongue of slag out of the doorway.
+    for i in range(5):
+        k.box((1.5 + i * 1.3, -3.5, 0.2), (0.9, 1.6, 0.4), "forge_iron")
+    k.sbox(4.1, -3.5, 3.3, 0.8, -1.0, 0.4)
+    for i in range(6):
+        k.rock((-0.5 + rng.random(), -6.5 - i * 1.1, 0.0), (1.6 - i * 0.15, 1.2, 0.35), "slag", rough=0.2, seed=20 + i)
+    # The chimney stub at the back corner with its fire-door glowing.
+    k.box((-W + 1.5, D - 1.5, 4.0), (2.2, 2.2, 8.0), "basalt_lt", taper=0.8)
+    k.sbox(-W + 1.5, D - 1.5, 1.1, 1.1, -1.0, 8.0)
+    k.box((-W + 1.5, D - 2.65, 0.9), (1.0, 0.1, 1.0), "ember", glow=True)
+    k.chest_at(-6.0, -3.0, rz=15, pal=("char", "forge_iron"))
+    for (x, y) in ((0, -9.0), (-4.0, -3.5), (5.5, 1.0), (10.5, -8.0), (-11.5, -2.0)):
+        k.guard(x, y)
+    k.lookout = [0.0, 0.0, 0.6]
+    return k
+
+def s_slagbridge():
+    """The Slag Bridge: a road of cracked basalt slabs on its own causeway over the lava river, kerbs of
+    cooled slag, iron lamp-posts with ember cages, and a broken slag-kiln (S2's hammer lies by it)."""
+    k = Kit("s_slagbridge", 702, wear=("ash", 0.6, 0.35))
+    rng = k.rng
+    L, Wd = 13.0, 3.2
+    # The deck: slabs along the road (it runs north-south across the river), sunk into the causeway.
+    y = -L
+    while y < L:
+        dl = 1.6 + rng.random() * 0.8
+        k.box((rng.random() * 0.1, y + dl / 2, -0.25), (Wd * 2 - 0.1, dl - 0.08, 0.7), "basalt_lt" if rng.random() < 0.4 else "basalt", rz=(rng.random() - 0.5) * 2)
+        y += dl
+    # Kerbs: low walls of slag either side (walk-over height, they guide, they don't trap).
+    for sx in (-1, 1):
+        for i in range(8):
+            yy = -L + 1.5 + i * 3.3
+            k.rock((sx * (Wd + 0.4), yy, 0.2), (0.9, 2.8, 0.7), "slag", rough=0.25, seed=30 + i + (5 if sx > 0 else 0))
+        k.sbox(sx * (Wd + 0.4), 0, 0.4, L - 1, -1.0, 0.5)
+    # Lamp-posts with ember cages at both ends.
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, yy = sx * (Wd + 0.4), sy * (L - 1.5)
+            k.cyl((x, yy, 0), 0.14, 3.4, "forge_iron", segs=6)
+            k.box((x, yy, 3.6), (0.5, 0.5, 0.5), "forge_iron", taper=0.7, wear=False)
+            k.box((x, yy, 3.6), (0.3, 0.3, 0.32), "ember", glow=True)
+            k.scyl(x, yy, 0.2, -1.0, 3.4)
+    # The broken kiln on the east shoulder, its door ajar on a cold hearth.
+    kx, ky = Wd + 4.0, 3.0
+    k.cyl((kx, ky, 0), 1.6, 2.8, "basalt", segs=10, r2=1.0)
+    k.box((kx - 1.6, ky, 0.7), (0.2, 1.0, 1.2), "char")
+    k.box((kx, ky, 3.0), (0.7, 0.7, 0.6), "basalt_lt", taper=0.6)
+    k.scyl(kx, ky, 1.6, -1.0, 2.8)
+    k.chest_at(-Wd - 3.0, -4.0, rz=-80, pal=("char", "forge_iron"))
+    for (x, y) in ((0, -8), (0, 8), (Wd + 4.5, -2), (-Wd - 3.5, 3), (0, -14)):
+        k.guard(x, y)
+    k.lookout = [0.0, 0.0, 0.6]
+    return k
+
+def s_spireshrine():
+    """The Spire Shrine: a ring of black-glass spires leaning in over a cracked altar of basalt, where the
+    Bellows Priests keep a brazier burning; glass shards strewn round it catch the ember light."""
+    k = Kit("s_spireshrine", 703, wear=("ash", 0.5, 0.4))
+    rng = k.rng
+    R = 7.5
+    for i in range(9):
+        a = 2 * math.pi * i / 9 + 0.17
+        if i == 4:
+            continue  # the way in
+        x, y = math.cos(a) * R, math.sin(a) * R
+        h = 6.0 + rng.random() * 5.0
+        lean = 10 + rng.random() * 8
+        k.box((x, y, h / 2 - 0.5), (1.2, 1.0, h + 1.0), "obsidian", rz=math.degrees(a) + 90, rx=-lean, taper=0.15, wear=False)
+        k.scyl(x, y, 0.7, -1.0, 3.0)
+    k.box((0, 0, 0.0), (5.0, 5.0, 0.6), "basalt_lt")
+    k.sbox(0, 0, 2.5, 2.5, -1.0, 0.3)
+    k.box((0, 0.8, 0.8), (2.6, 1.2, 1.0), "basalt")
+    k.sbox(0, 0.8, 1.3, 0.6, 0.3, 1.3)
+    k.cyl((0, 0.8, 1.3), 0.5, 0.5, "forge_iron", segs=8, r2=0.7)
+    k.box((0, 0.8, 1.9), (0.8, 0.8, 0.3), "ember", glow=True)
+    for i in range(16):
+        a = rng.random() * 2 * math.pi
+        r = 3.0 + rng.random() * 3.5
+        k.box((math.cos(a) * r, math.sin(a) * r, 0.2), (0.25, 0.25, 0.9), "obsidian", rz=rng.random() * 90, rx=(rng.random() - 0.5) * 50, taper=0.1, wear=False)
+    k.chest_at(-2.6, 2.8, rz=30, pal=("char", "forge_iron"))
+    for (x, y) in ((0, -4.5), (-4.0, 0.0), (4.0, 0.5), (0, -11.0), (3.0, 4.0)):
+        k.guard(x, y)
+    k.lookout = [0.0, 0.0, 0.6]
+    return k
+
+BUILDERS = [a_watchtower, a_ruin, a_arch, h_shrine, h_cave, h_tree, m_relay, m_depot, m_hull, s_foundry, s_slagbridge, s_spireshrine]
 
 # ------------------------------------------------------------------------------------------ scene
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -916,7 +1034,7 @@ json.dump(manifest, open(os.path.join(OUT, "sites.json"), "w"), indent=1)
 
 # Export: one GLB per planet (its prefabs at the origin, one node each: LOD0, LOD1, glow). No normals:
 # the client shades the faces flat from screen derivatives, which halves the bytes.
-for body, prefix in (("arcadia", "a_"), ("hollowmere", "h_"), ("meridian", "m_")):
+for body, prefix in (("arcadia", "a_"), ("hollowmere", "h_"), ("meridian", "m_"), ("scoria", "s_")):
     bpy.ops.object.select_all(action="DESELECT")
     for n, objs in objects.items():
         if n.startswith(prefix):

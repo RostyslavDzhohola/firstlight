@@ -6,13 +6,13 @@ import type { OutpostSite } from "./padOutposts.ts";
 
 export const SCORIA_OUTPOST: OutpostSite = {
   body: "scoria",
-  version: "1bffe5118b3972e6",
+  version: "2dcbf1ef11ac41b5",
   prefabs: [
-    { name: "s_pad", cls: "static", tris: [192, 0], height: 0.05, radius: 10.3, solids: [] },
+    { name: "s_pad", cls: "static", tris: [204, 0], height: 0.06, radius: 10.3, solids: [] },
     { name: "s_gate", cls: "static", tris: [156, 0], height: 9.3, radius: 4.55, solids: [[0, -3.391, 0, 0.781, 1.004, -1.5, 7.436, 0], [0, 3.391, 0, 0.781, 1.004, -1.5, 7.436, 0]] },
-    { name: "s_hall", cls: "static", tris: [170, 0], height: 13.5, radius: 8.08, solids: [[0, 0, 0, 6, 4.2, -1.5, 5.6, 0], [0, -2, 5.8, 1.2, 0.6, -1.5, 1.25, 0]] },
-    { name: "s_house", cls: "static", tris: [66, 0], height: 6, radius: 4.4, solids: [[0, 0, 0, 3, 2.4, -1.5, 3.8, 0]] },
-    { name: "s_lodge", cls: "static", tris: [66, 0], height: 6.4, radius: 5.12, solids: [[0, 0, 0, 3.6, 2.8, -1.5, 4.2, 0]] },
+    { name: "s_hall", cls: "static", tris: [206, 0], height: 13.5, radius: 8.08, solids: [[0, 0, 0, 6, 4.2, -1.5, 5.6, 0], [0, -2, 5.8, 1.2, 0.6, -1.5, 1.25, 0]] },
+    { name: "s_house", cls: "static", tris: [78, 0], height: 6, radius: 4.4, solids: [[0, 0, 0, 3, 2.4, -1.5, 3.8, 0]] },
+    { name: "s_lodge", cls: "static", tris: [78, 0], height: 6.4, radius: 5.12, solids: [[0, 0, 0, 3.6, 2.8, -1.5, 4.2, 0]] },
     { name: "s_shop", cls: "prop", tris: [148, 0], height: 3, radius: 2.56, solids: [[0, 0, 0, 1.8, 0.45, -1.5, 1.05, 0], [1, -1.95, -1.1, 0.12, 0.12, -1.5, 2.95, 0], [1, -1.95, 0.6, 0.12, 0.12, -1.5, 2.6, 0], [1, 1.95, -1.1, 0.12, 0.12, -1.5, 2.95, 0], [1, 1.95, 0.6, 0.12, 0.12, -1.5, 2.6, 0]] },
     { name: "s_brazier", cls: "prop", tris: [84, 0], height: 2.15, radius: 0.6, solids: [[1, 0, 0, 0.32, 0.32, -1.5, 2.15, 0]] },
     { name: "s_anvil", cls: "static", tris: [72, 0], height: 2.45, radius: 2.3, solids: [[0, 0, 0, 1.9, 1.3, -1.5, 1, 0], [0, 0, 0, 1.6, 0.6, 1, 1.5, 0]] },
