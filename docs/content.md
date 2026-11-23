@@ -683,6 +683,18 @@ Built places out in the wilds, three per planet, each with a level band, a guard
 | Relay Mast Four | Meridian | watchtower (climb to the deck, 6 m) | 13–14 | Enforcer L14 | 3 Associate L13, 1 Collector L13 | 150 · 1 · 1 | 235 |
 | The Foreclosed Depot | Meridian | ruin | 15–17 | Compliance Officer L17 | 2 Enforcer L16, 3 Associate L15, 1 Auditor L16 | 260 · 1 · 2 | 290 |
 | The Long Haul wreck | Meridian | landmark (40 m freighter hull) | 19–20 | Compliance Officer L20 | 2 Enforcer L19, 2 Auditor L19, 1 Collector L20 | 420 · 2 · 2 · rare: Windlass Crossbow 1/6 | 415 |
+| Thistledown Mill (2026-11-23) | Arcadia | ruin (windmill) | 3–4 | Linewyrm L4 | 2 Hopbit L3, 1 Sparkfly L3 | 35 · 0 · 1 | 25 |
+| The Old Toll Hall (2026-11-23) | Arcadia | hall you walk into | 5–6 | Pixel Lancer L6 | 1 Bomblet L5, 1 Linewyrm L5, 2 Sparkfly L5 | 60 · 1 · 1 | 55 |
+| The Nine Stones (2026-11-23) | Hollowmere | shrine (stone circle) | 8–9 | Cantor L9 | 2 Bonewalker L8, 2 Marsh Wisp L8 | 95 · 0 · 1 | 115 |
+| The Weeping Crypt (2026-11-23) | Hollowmere | cave kind: a crypt hall you walk into | 10–12 | Crypt Sentinel L12 | 3 Bonewalker L10, 2 Gnawer L11 | 160 · 1 · 2 | 160 |
+| Pumpworks Nine (2026-11-23) | Meridian | ruin (pump station) | 14–15 | Enforcer L15 | 3 Associate L14, 1 Collector L14 | 200 · 1 · 1 | 260 |
+| Shelter Seventeen (2026-11-23) | Meridian | shelter you walk into | 17–19 | Compliance Officer L19 | 2 Enforcer L18, 2 Auditor L17 | 340 · 1 · 2 | 350 |
+| Stillwater Observatory (2026-11-23) | Lumen | domed hall you walk into | 7–8 | Cratermaw L8 | 2 Glimmerhop L7, 2 Dustmoth L7 | 80 · 1 · 1 | 95 |
+
+The seven of 2026-11-23 (lane worlds) stand in the emptiest stretches between pads (anchors between pad 0
+and a far pad, chosen for distance from every pad, site and camp) and were appended after the first ten,
+so those keep their places. With them on the route level 5 comes at 7.8 min and the cap at 74 min;
+every check is in band (`pnpm balance`).
 
 **On the route (`pnpm balance`, review 2026-11-13 finding 3).** The balance model's route does each site
 once at its band's lower level: the discovery, one clear of the guardian and its pack (each kill at the
@@ -704,6 +716,13 @@ are smaller.
 | Relay Mast Four | 13 | 235 | 460 | 224 | 1.6 |
 | The Foreclosed Depot | 15 | 290 | 1,085 | 455 | 1.8 |
 | The Long Haul wreck | 19 | 415 | 1,180 | 630 | 1.8 |
+| Thistledown Mill | 3 | 25 | 105 | 52 | 1.6 |
+| The Old Toll Hall | 5 | 55 | 220 | 98 | 1.6 |
+| The Nine Stones | 8 | 115 | 255 | 128 | 1.6 |
+| The Weeping Crypt | 10 | 160 | 590 | 270 | 1.7 |
+| Pumpworks Nine | 14 | 260 | 490 | 280 | 1.7 |
+| Shelter Seventeen | 17 | 350 | 1,010 | 524 | 1.8 |
+| Stillwater Observatory | 7 | 95 | 380 | 154 | 1.6 |
 
 
 ### 3.8 Lumen, Arcadia's moon (new, 2026-11-13, lane sky, issue #6): the Dustborn
@@ -1385,7 +1404,7 @@ not a trademark search.
 | Wild sites (2026-11-13, §3.7) | Bellwether Watch, Emberfall Keep, Skyhook Arch, the Lantern Shrine, the Sunken Barrow, the Hollow Elm, Relay Mast Four, the Foreclosed Depot, the Long Haul wreck | OK. Plain English words and compounds; "skyhook" and "long haul" are generic terms, not titles; none names a known game, film or franchise place. |
 | Lumen (lane sky, 2026-11-13) | Lumen, the Dustborn, Glimmerhop, Dustmoth, Cratermaw, Surveyor Odile, Moonfall Pad, the Hush, the Quietfall Wreck, The Thing in the Wreck | Original or ordinary words; "Lumen" is a common Latin word for light (also a unit of light), no franchise moon or character of that name known to us. Reasoned check only |
 | Weapons (2026-11-13, lane weapons) | Winged Boarspear, Windlass Crossbow, Shepherd's Lantern | OK: ordinary words for real tools (a boar spear has wings; a windlass spans a crossbow; a shepherd carries a lantern on a crook). Rejected "Mothlight" (an experimental film title) and "Thornreach" (too close to Thornwood). The looks avoid the red-tasselled opera spear, repeating and wrist crossbows, a crozier spiral and any soul-in-a-lantern or green ring-lantern (recipe headers in `tools/blender/props3d/items`). |
-| World events, races, duel ring (2026-11-23, lane worlds, §3.10) | Starcrate Fall, Lantern Coffer, Freight Pod Drop, Moonfall Shard, Glitch Surge, Restless Night, Audit Sweep, Dust Surge, Woolback Migration, Brightfield Loop, Fenrunner's Round, Salt Mile, Low-G Lap, the Duel ring | OK: plain English, descriptive; no franchise names or near-misses |
+| World events, races, duel ring, sites (2026-11-23, lane worlds, §3.7, §3.10) | Thistledown Mill, the Old Toll Hall, the Nine Stones, the Weeping Crypt, Pumpworks Nine, Shelter Seventeen, Stillwater Observatory, Starcrate Fall, Lantern Coffer, Freight Pod Drop, Moonfall Shard, Glitch Surge, Restless Night, Audit Sweep, Dust Surge, Woolback Migration, Brightfield Loop, Fenrunner's Round, Salt Mile, Low-G Lap, the Duel ring | OK: plain English, descriptive; no franchise names or near-misses |
 
 ---
 

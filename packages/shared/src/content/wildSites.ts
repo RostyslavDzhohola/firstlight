@@ -141,6 +141,66 @@ export const WILD_SITES: readonly WildSiteDef[] = [
     chest: { coins: 110, weapons: 1, tonics: 1 },
     blurb: "A freighter broken across a crater, Arcadia hanging over it. Something nests in the hold.",
   },
+
+  // ---------------------------------------------------------------- lane worlds (2026-11-23): two more per planet, one on Lumen
+  // In the emptiest stretches between pads (far from every pad, site and camp). Three are halls you
+  // walk into (the toll hall, the crypt, the shelter) and the observatory on Lumen.
+  {
+    id: "thistledown_mill", name: "Thistledown Mill", body: "arcadia", kind: "ruin", prefab: "a_mill",
+    at: { between: [0, 8, 0.65] }, yaw: 40, levels: [3, 4],
+    guardian: { kind: "linewyrm", level: 4 },
+    pack: [{ kind: "hopbit", count: 2, level: 3 }, { kind: "sparkfly", count: 1, level: 3 }],
+    chest: { coins: 35, weapons: 0, tonics: 1 },
+    blurb: "A windmill with two sails left, alone on the downs. The Brightbits have the yard.",
+  },
+  {
+    id: "old_toll_hall", name: "The Old Toll Hall", body: "arcadia", kind: "ruin", prefab: "a_tollhall",
+    at: { between: [0, 6, 0.65] }, yaw: -60, levels: [5, 6],
+    guardian: { kind: "pixel_lancer", level: 6 },
+    pack: [{ kind: "bomblet", count: 1, level: 5 }, { kind: "linewyrm", count: 1, level: 5 }, { kind: "sparkfly", count: 2, level: 5 }],
+    chest: { coins: 60, weapons: 1, tonics: 1 },
+    blurb: "The hall where the road toll was kept. Walk in under what is left of the roof.",
+  },
+  {
+    id: "nine_stones", name: "The Nine Stones", body: "hollowmere", kind: "shrine", prefab: "h_stones",
+    at: { between: [0, 8, 0.65] }, yaw: 20, levels: [8, 9],
+    guardian: { kind: "cantor", level: 9 },
+    pack: [{ kind: "bonewalker", count: 2, level: 8 }, { kind: "marsh_wisp", count: 2, level: 8 }],
+    chest: { coins: 95, weapons: 0, tonics: 1 },
+    blurb: "A ring of slate monoliths round a split altar. One stone lies in the grass.",
+  },
+  {
+    id: "weeping_crypt", name: "The Weeping Crypt", body: "hollowmere", kind: "cave", prefab: "h_crypt",
+    at: { between: [0, 6, 0.65] }, yaw: 140, levels: [10, 12],
+    guardian: { kind: "crypt_sentinel", level: 12 },
+    pack: [{ kind: "bonewalker", count: 3, level: 10 }, { kind: "gnawer", count: 2, level: 11 }],
+    chest: { coins: 160, weapons: 1, tonics: 2 },
+    blurb: "A burial hall of black slate. The chest waits at the far end of the nave.",
+  },
+  {
+    id: "pumpworks_nine", name: "Pumpworks Nine", body: "meridian", kind: "ruin", prefab: "m_pumpworks",
+    at: { between: [0, 17, 0.65] }, yaw: 70, levels: [14, 15],
+    guardian: { kind: "enforcer", level: 15 },
+    pack: [{ kind: "associate", count: 3, level: 14 }, { kind: "collector", count: 1, level: 14 }],
+    chest: { coins: 200, weapons: 1, tonics: 1 },
+    blurb: "An Oversight pump station run dry. Its beacon still turns over the tanks.",
+  },
+  {
+    id: "shelter_seventeen", name: "Shelter Seventeen", body: "meridian", kind: "ruin", prefab: "m_shelter",
+    at: { between: [3, 10, 0.35] }, yaw: -20, levels: [17, 19],
+    guardian: { kind: "compliance_officer", level: 19 },
+    pack: [{ kind: "enforcer", count: 2, level: 18 }, { kind: "auditor", count: 2, level: 17 }],
+    chest: { coins: 340, weapons: 1, tonics: 2 },
+    blurb: "A concrete shelter with its blast door jammed open. Someone still keeps the records inside.",
+  },
+  {
+    id: "stillwater_observatory", name: "Stillwater Observatory", body: "lumen", kind: "ruin", prefab: "l_observatory",
+    at: { between: [0, 8, 0.65] }, yaw: 0, levels: [7, 8],
+    guardian: { kind: "cratermaw", level: 8 },
+    pack: [{ kind: "glimmerhop", count: 2, level: 7 }, { kind: "dustmoth", count: 2, level: 7 }],
+    chest: { coins: 80, weapons: 1, tonics: 1 },
+    blurb: "A round hall with its dome cracked open to Arcadia. Walk in; the telescope still points up.",
+  },
 ];
 
 export const WILD_SITE_BY_ID: ReadonlyMap<string, WildSiteDef> = new Map(WILD_SITES.map((s) => [s.id, s]));

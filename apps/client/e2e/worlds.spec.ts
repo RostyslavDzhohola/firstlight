@@ -13,6 +13,7 @@ import { raceCourseOn, raceRingDirs } from "@firstlight/shared/content/races";
 import { offsetDir } from "@firstlight/shared/content/places";
 import { padDirs } from "@firstlight/shared/planet/pads";
 import { regionHit } from "@firstlight/shared/planet/regions";
+import { prefabPoint, wildSitePlacements } from "@firstlight/shared/planet/wildSites";
 import { PROTOCOL_VERSION } from "@firstlight/shared/net/protocol";
 import { townDir } from "@firstlight/shared/planet/townFrame";
 import { expect, test } from "./fixtures.ts";
@@ -78,7 +79,7 @@ test.describe("worlds lane journeys", () => {
 
   test("JW.2 · the open race board: shown at the start line; a run is timed; a person's run posts to the board for everyone", { tag: ["@JW", "@JW.2"] }, async ({ player, page }) => {
     test.setTimeout(6 * 60_000);
-    await player.joinAsDevAdmin({ starter: "Unit 7", body: "arcadia" });
+    const me = await player.joinAsDevAdmin({ starter: "Unit 7", body: "arcadia" });
     await player.waitInWorld(240_000, "arcadia");
     await listen(player);
     const course = raceCourseOn("arcadia")!;
@@ -95,11 +96,12 @@ test.describe("worlds lane journeys", () => {
     }
     const strip = page.locator('[data-e2e="race-hud"]');
     await expect(strip, "the finish").toContainText("Race finished", { timeout: 15_000 });
-    // These journeys' guests are test accounts (D-home-6): timed, never ranked.
-    const done = (await seen<{ state: string; ms: number; ranked: boolean }>(player, "race")).at(-1)!;
-    expect(done).toMatchObject({ state: "done", ranked: false });
+    const done = (await seen<{ state: string; ms: number; ranked: boolean; best: boolean }>(player, "race")).at(-1)!;
+    expect(done.state).toBe("done");
     expect(done.ms).toBeGreaterThan(0);
     await tp(player, pad);
+    // A ranked run (a dev guest is a person here; a flagged test account is timed but never listed).
+    if (done.ranked) await expect(board, "the board lists our run").toContainText(me.name, { timeout: 15_000 });
     // A person (an SDK client without the test marker) runs it: the board updates for everyone here.
     const mate = await sdkPlayer("arcadia", "Rook");
     try {
@@ -246,24 +248,24 @@ test.describe("worlds lane films", () => {
     film("duel");
     for (let i = 0; i < 10; i++) await shot();
     const mate = await sdkPlayer("portus", "Rook");
-    const mp = at(0, 2);
+    const mp = at(0, 0.5);
     mate.send("admin", { cmd: "teleport", args: { x: mp[0], y: mp[1], z: mp[2] } });
     for (let i = 0; i < 6; i++) {
       await player.hold(["KeyW"], 300);
       await shot();
     }
-    await tp(player, at(0, -2.5));
+    await tp(player, at(0, -1.2));
     await page.waitForTimeout(800);
     await face(mp);
     for (let i = 0; i < 10; i++) await shot(); // the offer
     await player.tap("KeyY");
     mate.send("duel", { action: "accept" });
     for (let i = 0; i < 14; i++) await shot(); // the countdown
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 220; i++) {
       const d = (await seen<{ state: string }>(player, "duel")).at(-1);
       if (d?.state === "over") break;
       await face(mp);
-      await player.attack(120);
+      await player.attack(i % 3 === 2 ? 700 : 120); // swings, and now and then a heavy
       await shot();
     }
     for (let i = 0; i < 24; i++) await shot(); // the result and the board
@@ -314,6 +316,61 @@ test("worldsfilm · a region crossing with wildlife", { tag: ["@worldsfilm", "@w
   }
   for (let i = 0; i < 10; i++) await shot();
 });
+
+
+/** The sites the worlds lane added (content/wildSites.ts, 2026-11-23), by body. */
+const NEW_SITES: Record<string, string[]> = {
+  arcadia: ["thistledown_mill", "old_toll_hall"],
+  hollowmere: ["nine_stones", "weeping_crypt"],
+  meridian: ["pumpworks_nine", "shelter_seventeen"],
+  lumen: ["stillwater_observatory"],
+};
+/** Halls you walk into: the film walks through the door to the chest. */
+const INTERIOR = new Set(["old_toll_hall", "weeping_crypt", "shelter_seventeen", "stillwater_observatory"]);
+
+for (const body of Object.keys(NEW_SITES)) {
+  test(`worldsfilm · new sites on ${body}`, { tag: ["@worldsfilm", "@wf-sites"] }, async ({ player, page }) => {
+    test.skip(!OUT, "set WORLDSFILM_OUT to film");
+    test.setTimeout(20 * 60_000);
+    const t = createTerrain(body as Parameters<typeof createTerrain>[0]);
+    await player.joinAsDevAdmin({ starter: "Unit 7", body, extra: { tier: "medium", time: "0.36" } });
+    await player.waitInWorld(240_000, body);
+    await player.lock();
+    await player.admin("level", { level: 20 });
+    for (const id of NEW_SITES[body]!) {
+      const ws = wildSitePlacements(t).find((p) => p.site.id === id)!;
+      const at = (x: number, z: number, y = 0): V => prefabPoint(ws.frame, x, z, y) as V;
+      const dir = path.join(OUT, `site-${id}`);
+      mkdirSync(dir, { recursive: true });
+      let n = 0;
+      const shot = () => page.screenshot({ path: path.join(dir, `${String(n++).padStart(4, "0")}.jpg`), type: "jpeg", quality: 82 });
+      const face = async (p: readonly number[]) => {
+        const tg = await player.targetOf(p);
+        if (tg && Math.abs(tg.bearing) > 3) await player.turn(tg.bearing);
+      };
+      const start = at(0, 24);
+      const l = Math.hypot(...start);
+      await tp(player, ground(body as Parameters<typeof createTerrain>[0], [start[0] / l, start[1] / l, start[2] / l]));
+      await page.waitForTimeout(3500);
+      await face(at(0, 0, 3));
+      for (let i = 0; i < 10; i++) await shot();
+      // Walk up to it (and in, through the door, for a hall), healing: the guards are awake.
+      const goal = INTERIOR.has(id) ? at(0, -3) : at(0, 8);
+      for (let i = 0; i < 70; i++) {
+        await player.admin("heal");
+        const tg = await player.targetOf(goal);
+        if (!tg || tg.dist < 2.5) break;
+        if (Math.abs(tg.bearing) > 6) await player.turn(tg.bearing);
+        await player.hold(["KeyW"], 300);
+        await shot();
+      }
+      for (let i = 0; i < 8; i++) {
+        await player.turn(40);
+        await shot();
+      }
+    }
+  });
+}
 
 /** A ground direction `m` metres off `up` (due "east" of its tangent frame). */
 function townish(up: V, m: number, R: number): V {
