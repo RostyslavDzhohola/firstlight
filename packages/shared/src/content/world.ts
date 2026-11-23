@@ -162,6 +162,9 @@ export const WORLD_OBJECTS: readonly WorldObjectDef[] = [
 
   // Lumen (#6): the stranded surveyor at Moonfall Pad.
   O({ id: "guide_lumen", body: "lumen", place: "moonfall_pad", east: 4.5, north: -3, look: "guide", name: "Surveyor Odile", trigger: "interact", range: 3 }),
+
+  // Scoria (D-planet-1): Orla Clinker, the forge-scout, beside Anvil Rest's pad.
+  O({ id: "guide_scoria", body: "scoria", place: "anvil_rest", east: 4.5, north: -3, look: "guide", name: "Orla Clinker", trigger: "interact", range: 3 }),
 ];
 
 export const WORLD_OBJECT_BY_ID: ReadonlyMap<string, WorldObjectDef> = new Map(WORLD_OBJECTS.map((o) => [o.id, o]));

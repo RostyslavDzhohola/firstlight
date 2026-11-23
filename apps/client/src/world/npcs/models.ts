@@ -351,7 +351,7 @@ function auditor(): ModelDef {
 
 // ------------------------------------------------------------------------------------ wildlife
 
-const WOOL: Record<BodyId, number> = { portus: 0xf3ead2, arcadia: 0xf3ead2, hollowmere: 0x6e5040, meridian: 0xfbfaf5, lumen: 0xe8eaf0 };
+const WOOL: Record<BodyId, number> = { portus: 0xf3ead2, arcadia: 0xf3ead2, hollowmere: 0x6e5040, meridian: 0xfbfaf5, lumen: 0xe8eaf0, scoria: 0x8a8480 };
 
 function woolback(body: BodyId): ModelDef {
   const W = WOOL[body];

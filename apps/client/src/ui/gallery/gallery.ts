@@ -81,6 +81,7 @@ const HOME_MOCK: HomeData = {
       hollowmere: { players: 8, names: ["Lumen_K", "Orbit_9"] },
       meridian: { players: 3, names: ["Vexa_77"] },
       lumen: { players: 0, names: [] },
+      scoria: { players: 0, names: [] },
     },
   },
   board: {

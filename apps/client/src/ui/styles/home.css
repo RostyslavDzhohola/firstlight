@@ -107,6 +107,7 @@ body.fl-home-up #ui { visibility: hidden; }
 .fl-home__worldc--arcadia, .fl-home__onlist .is-arcadia { --c: var(--arcadia); }
 .fl-home__worldc--hollowmere, .fl-home__onlist .is-hollowmere { --c: var(--hollowmere); }
 .fl-home__worldc--meridian, .fl-home__onlist .is-meridian { --c: var(--meridian); }
+.fl-home__worldc--scoria, .fl-home__onlist .is-scoria { --c: var(--scoria); }
 
 /* leaderboard */
 .fl-home__board .fl-home__head { flex-wrap: wrap; row-gap: calc(.4 * var(--u)); }

@@ -34,7 +34,7 @@ describe("guide panels (sky review 2 and 3)", () => {
   });
 
   it("every body but Portus has a guide whose panel opens; Portus has none", () => {
-    expect(BODY_IDS.filter((b) => guideBody(b))).toEqual(["arcadia", "hollowmere", "meridian", "lumen"]);
+    expect(BODY_IDS.filter((b) => guideBody(b))).toEqual(["arcadia", "hollowmere", "meridian", "lumen", "scoria"]);
     expect(guideBody("portus")).toBe(false);
   });
 

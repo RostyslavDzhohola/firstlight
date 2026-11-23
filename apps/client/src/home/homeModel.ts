@@ -23,6 +23,7 @@ const BLURB: Record<BodyId, string> = {
   hollowmere: "The Hollow Court keeps the fen.",
   meridian: "Run by Meridian Oversight.",
   lumen: "Arcadia's moon: through the moon portal by Dawnpad.",
+  scoria: "The Kilnborn walk the lava fields.",
 };
 /** One line per world: the world cards' headline and the in-game arrival card (ui/arrivalCard.ts). */
 const LINE: Record<BodyId, string> = {
@@ -31,6 +32,7 @@ const LINE: Record<BodyId, string> = {
   hollowmere: "Violet dusk over Mourning Mere",
   meridian: "Red canyons and chrome spires",
   lumen: "Grey craters under a black sky",
+  scoria: "Lava rivers under Mount Bellows",
 };
 export const worldLine = (id: BodyId): string => LINE[id];
 /** "Levels 1–7"; Portus: "Safe · Lv 1–2" (the creeps outside its walls). */

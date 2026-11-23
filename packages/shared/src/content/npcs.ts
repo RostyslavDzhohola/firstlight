@@ -12,7 +12,7 @@ import type { BodyId, FeatureAnchor } from "../planet/bodies.ts";
 import { enemyDamageMult, enemyHpMult, killCoins, maxHp, type EnemyTier } from "./progression.ts";
 
 export type PlanetId = Exclude<BodyId, "portus">;
-export type NpcFamily = "brightbit" | "hollow" | "oversight" | "woolback" | "wolf" | "beast" | "boss" | "egg" | "lunar";
+export type NpcFamily = "brightbit" | "hollow" | "oversight" | "woolback" | "wolf" | "beast" | "boss" | "egg" | "lunar" | "kilnborn";
 export type Locomotion = "ground" | "hover" | "swim" | "wade";
 /** hostile: attacks on sight · neutral: fights back when hit · critter: flees when hit · passive: never attacks. */
 export type Temper = "hostile" | "neutral" | "critter" | "passive";
@@ -169,6 +169,8 @@ export interface NpcDef {
   segments?: number;
   /** Radio bark on notice (Oversight). */
   bark?: string;
+  /** Swarm (Slaglings): when one is struck or notices a player, its kind within this many metres joins in. */
+  swarm?: number;
 }
 
 // ------------------------------------------------------------------------------------------ rules
@@ -565,6 +567,48 @@ export const NPC_DEFS: readonly NpcDef[] = [
     ],
     drops: [weaponDrop(1 / 4)],
   },
+  // ---------------------------------------------------------------- Scoria: the Kilnborn (D-planet-1, levels 8–16)
+  // Living slag a forgotten foundry left running. Immune to lava (planet/lava.ts); each kind has its
+  // own way to fight: Slaglings swarm (a struck one rouses its whole brood), Kiln Hounds dash, a
+  // Glassback turns its armoured front to you (frontal damage hits its glass shell first) and a
+  // Bellows Priest lobs cinders from range and backs off when you close.
+  {
+    id: "slagling", name: "Slagling", planet: "scoria", family: "kilnborn", tier: "regular", temper: "hostile",
+    levels: [8, 14], hp: 20, speed: 2.6, runSpeed: 4.8, locomotion: "ground", radius: 0.4, height: 0.7, ...PERCEPTION,
+    pack: [4, 7], coinMult: 0.5, swarm: 24, respawn: "pack", model: "slagling",
+    attacks: [atk({ id: "spatter", name: "Slag Spatter", shape: "leap", weight: "light", damage: 6, telegraph: 0.5, radius: 1.4, range: 3.5, cooldown: 1.4, recovery: 0.5 })],
+    drops: [tonic(1 / 14)],
+  },
+  {
+    id: "kiln_hound", name: "Kiln Hound", planet: "scoria", family: "kilnborn", tier: "regular", temper: "hostile",
+    levels: [9, 15], hp: 44, speed: 3.2, runSpeed: 6.8, locomotion: "ground", radius: 0.55, height: 1.1, ...PERCEPTION,
+    pack: [2, 3], howl: 0.8, respawn: "pack", model: "kiln_hound",
+    attacks: [
+      atk({ id: "furnace_dash", name: "Furnace Dash", shape: "charge", weight: "light", damage: 11, telegraph: 0.6, speed: 15, length: 14, width: 1.3, range: 12, minRange: 4, cooldown: 4.5, recovery: 0.6 }),
+      atk({ id: "sear_bite", name: "Sear Bite", shape: "arc", weight: "light", damage: 8, telegraph: 0.5, radius: 2.0, angle: 80, range: 1.9, cooldown: 1.2 }),
+    ],
+    drops: [tonic(1 / 12)],
+  },
+  {
+    id: "glassback", name: "Glassback", planet: "scoria", family: "kilnborn", tier: "heavy", temper: "hostile",
+    levels: [10, 16], hp: 90, shield: 70, speed: 1.4, runSpeed: 2.2, locomotion: "ground", radius: 0.9, height: 1.4, ...PERCEPTION,
+    pack: [1, 2], steadfast: true, respawn: "pack", model: "glassback",
+    attacks: [
+      atk({ id: "glass_ram", name: "Glass Ram", shape: "arc", weight: "heavy", damage: 20, telegraph: 1.0, radius: 2.6, angle: 70, knockback: 3, range: 2.4, cooldown: 4, recovery: 0.9 }),
+      atk({ id: "shard_spray", name: "Shard Spray", shape: "ring", weight: "light", damage: 9, telegraph: 0.6, radius: 3, range: 2.8, cooldown: 3 }),
+    ],
+    drops: [weaponDrop(1 / 12)],
+  },
+  {
+    id: "bellows_priest", name: "Bellows Priest", planet: "scoria", family: "kilnborn", tier: "regular", temper: "hostile",
+    levels: [11, 16], hp: 38, speed: 2.2, runSpeed: 3.6, locomotion: "ground", radius: 0.5, height: 2.2, sight: 32, fov: 100, hearing: 14,
+    preferRange: [14, 20], relocateWithin: 8, pack: [1, 2], respawn: "pack", model: "bellows_priest",
+    attacks: [
+      atk({ id: "cinder_lob", name: "Cinder Lob", shape: "circle", weight: "light", damage: 13, telegraph: 1.2, radius: 3, count: 2, track: true, lockLead: 0.5, range: 26, minRange: 5, cooldown: 3.4 }),
+      atk({ id: "ember_bolt", name: "Ember Bolt", shape: "bolt", weight: "light", damage: 8, telegraph: 0.6, speed: 13, radius: 0.5, range: 20, cooldown: 2.4 }),
+    ],
+    drops: [tonic(1 / 8), grenade(1 / 25)],
+  },
 ];
 
 export const NPC_INDEX: ReadonlyMap<string, number> = new Map(NPC_DEFS.map((d, i) => [d.id, i]));
@@ -617,6 +661,7 @@ export const PLANET_TONIC: Record<PlanetId, { id: string; chance: number }> = {
   hollowmere: { id: "tonic_large", chance: 1 / 12 },
   meridian: { id: "tonic_large", chance: 1 / 12 },
   lumen: { id: "tonic_small", chance: 1 / 9 },
+  scoria: { id: "tonic_large", chance: 1 / 11 },
 };
 
 /** Planet cosmetic from any enemy on that planet, with pity after 3× the expected kills in one life. */
@@ -625,6 +670,7 @@ export const PLANET_COSMETIC: Record<PlanetId, { id: string; chance: number }> =
   hollowmere: { id: "crowbeak_mask", chance: 1 / 100 },
   meridian: { id: "hard_hat", chance: 1 / 75 },
   lumen: { id: "winged_cap", chance: 1 / 150 },
+  scoria: { id: "hard_hat", chance: 1 / 90 },
 };
 
 /** Additional planet rolls use independent per-life pity counters. */
@@ -633,6 +679,7 @@ export const EXTRA_PLANET_COSMETICS: Record<PlanetId, readonly { id: string; cha
   hollowmere: [{ id: "fenweave_cape", chance: 1 / 160 }],
   meridian: [],
   lumen: [],
+  scoria: [],
 };
 
 // ------------------------------------------------------------------------------------------ camps and chests
@@ -919,6 +966,37 @@ export const NPC_AREAS: readonly NpcArea[] = [
       { members: [{ kind: "dustmoth", count: [2, 3] }, { kind: "glimmerhop", count: [1, 2] }], weight: 1 },
     ],
   },
+  // ---------------------------------------------------------------- Scoria (D-planet-1): easy and hard ground side by side
+  {
+    // The basalt flats west of Anvil Rest: where an arrival's first fights are.
+    id: "cinder_flats", name: "the Cinder Flats", planet: "scoria", at: { lerp: [{ pad: 0 }, { tri: [0, 1, 2] }, 0.4] }, radius: 130, levels: [8, 10], density: 0.7,
+    groups: [
+      { members: [{ kind: "slagling", count: [4, 6] }], weight: 3 },
+      { members: [{ kind: "kiln_hound", count: [2, 2] }], weight: 1 },
+    ],
+  },
+  {
+    // Mount Bellows' western flank, in sight of the outpost walls: the hard ground next door.
+    id: "bellows_flank", name: "Bellows' flank", planet: "scoria", at: { lerp: [{ tri: [0, 4, 5] }, { pad: 0 }, 0.5] }, radius: 100, levels: [14, 16], density: 0.7,
+    groups: [
+      { members: [{ kind: "glassback", count: [1, 2] }, { kind: "slagling", count: [3, 4] }], weight: 2 },
+      { members: [{ kind: "bellows_priest", count: [1, 2] }, { kind: "kiln_hound", count: [2, 2] }], weight: 2 },
+    ],
+  },
+  {
+    id: "slagmere_shore", name: "the Slagmere shore", planet: "scoria", at: { mid: [2, 4] }, radius: 110, levels: [11, 13], density: 0.6,
+    groups: [
+      { members: [{ kind: "glassback", count: [1, 1] }, { kind: "slagling", count: [3, 5] }], weight: 2 },
+      { members: [{ kind: "kiln_hound", count: [2, 3] }], weight: 1 },
+    ],
+  },
+  {
+    id: "glasshorn", name: "the Glasshorn Spires", planet: "scoria", at: { tri: [1, 6, 7] }, radius: 120, levels: [12, 15], density: 0.6,
+    groups: [
+      { members: [{ kind: "bellows_priest", count: [1, 2] }, { kind: "slagling", count: [3, 4] }], weight: 2 },
+      { members: [{ kind: "kiln_hound", count: [2, 3] }], weight: 1 },
+    ],
+  },
 ];
 
 /** Groups outside named areas; level from the distance to the main pad across the planet's range. */
@@ -965,6 +1043,16 @@ export const PLANET_WILDS: Record<PlanetId, { density: number; groups: SpawnGrou
       { members: [{ kind: "glimmerhop", count: [2, 4] }], weight: 3 },
       { members: [{ kind: "dustmoth", count: [2, 2] }], weight: 2 },
       { members: [{ kind: "glimmerhop", count: [2, 2] }, { kind: "dustmoth", count: [1, 1] }], weight: 2 },
+    ],
+  },
+  // The forge-world: Slaglings everywhere, the rest in mixed broods.
+  scoria: {
+    density: 0.3,
+    groups: [
+      { members: [{ kind: "slagling", count: [4, 6] }], weight: 3 },
+      { members: [{ kind: "kiln_hound", count: [2, 3] }], weight: 2 },
+      { members: [{ kind: "glassback", count: [1, 1] }, { kind: "slagling", count: [2, 3] }], weight: 2 },
+      { members: [{ kind: "bellows_priest", count: [1, 1] }, { kind: "kiln_hound", count: [1, 2] }], weight: 1 },
     ],
   },
 };
@@ -1020,6 +1108,11 @@ export const ARRIVAL_GROUPS: Record<PlanetId, readonly { id: string; metres: num
   ],
   lumen: [
     { id: "lumen_hoppers", metres: 55, bearing: -15, members: [{ kind: "glimmerhop", count: 3, level: 6 }] },
+  ],
+  // Out of Anvil Rest's gate: a brood of Slaglings, and a pair of hounds a little further on.
+  scoria: [
+    { id: "anvil_slaglings", metres: 58, bearing: -10, members: [{ kind: "slagling", count: 4, level: 8 }] },
+    { id: "anvil_hounds", metres: 80, bearing: 25, members: [{ kind: "kiln_hound", count: 2, level: 8 }] },
   ],
 };
 

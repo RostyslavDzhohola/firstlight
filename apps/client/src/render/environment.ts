@@ -45,6 +45,10 @@ export interface WeatherLook {
   /** Rain sound and wind sound at full intensity. */
   rainSound: number;
   windSound: number;
+  /** Scoria (D-planet-1): motes that glow (embers) in this colour, HDR-scaled by `glow`; and the haze's tint instead of the dust's sand. */
+  glow?: number;
+  glowColor?: number;
+  tint?: number;
 }
 
 export const WEATHER_LOOKS: Record<Weather, WeatherLook> = {
@@ -54,7 +58,12 @@ export const WEATHER_LOOKS: Record<Weather, WeatherLook> = {
   drizzle: { cloud: 0.45, fogMul: 2.6, hazeMul: 2.2, fogStartMul: 0.5, drops: 0.45, fall: 4.5, len: 0.22, width: 0.008, alpha: 0.24, wind: 1, wet: 0.6, dust: 0, rainSound: 0.35, windSound: 0.1 },
   fog: { cloud: 0.4, fogMul: 4.5, hazeMul: 3, fogStartMul: 0.25, drops: 0, fall: 1, len: 0.1, width: 0.01, alpha: 0, wind: 0.5, wet: 0.2, dust: 0, rainSound: 0, windSound: 0.1 },
   dust: { cloud: 0.3, fogMul: 5, hazeMul: 4, fogStartMul: 0.3, drops: 0.8, fall: 0.6, len: 0.09, width: 0.09, alpha: 0.2, wind: 7, wet: 0, dust: 1, rainSound: 0, windSound: 1 },
+  // Scoria's ember-fall: glowing sparks drifting down out of a smoky sky (motes, lit from within).
+  embers: { cloud: 0.25, fogMul: 1.6, hazeMul: 1.5, fogStartMul: 0.8, drops: 0.55, fall: 1.1, len: 0.05, width: 0.05, alpha: 0.9, wind: 1.5, wet: 0, dust: 1, rainSound: 0, windSound: 0.35, glow: 3.2, glowColor: 0xff7a2a, tint: 0x8a4a34 },
+  // Ash haze off Mount Bellows: grey flakes and a thick grey-brown murk.
+  ash: { cloud: 0.55, fogMul: 3.4, hazeMul: 2.8, fogStartMul: 0.4, drops: 0.7, fall: 0.7, len: 0.07, width: 0.07, alpha: 0.4, wind: 2.5, wet: 0, dust: 1, rainSound: 0, windSound: 0.6, tint: 0x6a5c54 },
 };
+const DUST_TINT = new THREE.Color(0xc8925a);
 
 /** Night grade: cooler, slightly desaturated, lifted shadows (blended in by the night factor). */
 const NIGHT_GRADE: GradeParams = { slope: [0.94, 1.0, 1.12], offset: [0.01, 0.016, 0.03], power: [0.94, 0.92, 0.9], saturation: 0.9, hue: 0 };
@@ -452,6 +461,7 @@ export class Environment {
     atmo.haze.value = look.haze * lerp(1, wl.hazeMul, a);
     atmo.fogStart.value = look.fogStart * lerp(1, wl.fogStartMul, a);
     atmo.fogTintAmt.value = wl.dust * a * 0.8;
+    atmo.fogTint.value.set(wl.tint ?? DUST_TINT.getHex());
 
     // ---- lights: sun by day, moon at night, fill from the sky
     const sk = rig.sky;
@@ -492,7 +502,8 @@ export class Environment {
     d.len = wl.len;
     d.width = wl.width;
     d.alpha = wl.alpha;
-    if (wl.dust) this.rainColor.copy(atmo.fogTint.value).multiplyScalar(lerp(1.1, 0.18, night));
+    if (wl.glow) this.rainColor.setHex(wl.glowColor ?? 0xff7a2a).multiplyScalar(wl.glow * (1 + night));
+    else if (wl.dust) this.rainColor.copy(atmo.fogTint.value).multiplyScalar(lerp(1.1, 0.18, night));
     else this.rainColor.copy(RAIN_DAY).lerp(RAIN_NIGHT, night).multiplyScalar(1 + flash * 3);
     this.audio?.setWeather(wl.rainSound * a, wl.windSound * a);
     this.audio?.setNight?.(night);

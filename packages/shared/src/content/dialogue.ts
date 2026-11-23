@@ -19,6 +19,7 @@ export const CHARACTERS = {
   mabry: { name: "Sexton Mabry", object: "guide_hollowmere" },
   rook: { name: "Rook Calder", object: "guide_meridian" },
   odile: { name: "Surveyor Odile", object: "guide_lumen" },
+  orla_clinker: { name: "Orla Clinker", object: "guide_scoria" },
   sela: { name: "Sela Marchbank", object: "curator_sela" },
   juno: { name: "Juno Vale", object: "juno_vale" },
   pell: { name: "Pell Hayward", object: "shop_arcadia" },
@@ -86,6 +87,14 @@ export const DIALOGUE: readonly DialogueLine[] = [
     "If you hear something ticking in the Hush, walk the other way.",
   ]),
 
+  // Orla Clinker, the forge-scout who guides arrivals at Anvil Rest on Scoria (docs/story BIBLE §2).
+  ...D("orla_clinker", "greet", ["Welcome to Anvil Rest. Boots off the lava, eyes on the ridges.", "Rule one on Scoria: bright orange ground isn't decoration. Walk round it."]),
+  ...D("orla_clinker", "farewell", ["Ember-fall looks pretty till one lands down your collar. Keep your scarf tucked."]),
+  ...D("orla_clinker", "idle", [
+    "Mount Bellows has been clearing its throat all week. Never a calming sound.",
+    "The Kilnborn don't hate you. They just think you're unmelted ore. Subtle difference.",
+  ]),
+
   // Sela Marchbank, lamp-keeper of Portus Plaza, keeper of the Gleam Vault. Calm, exact, hard to impress.
   ...D("sela", "farewell", ["The vault will wait. It's good at waiting. I'm only adequate.", "Bring the light back with you. Not just the gleams. You."]),
   ...D("sela", "idle", [
@@ -133,7 +142,7 @@ export interface SpokenLine {
   text: string;
 }
 
-const GUIDE_CHARACTER: Record<keyof typeof GUIDES, CharacterId> = { arcadia: "lark", hollowmere: "mabry", meridian: "rook", lumen: "odile" };
+const GUIDE_CHARACTER: Record<keyof typeof GUIDES, CharacterId> = { arcadia: "lark", hollowmere: "mabry", meridian: "rook", lumen: "odile", scoria: "orla_clinker" };
 /** The character who gives a mission (its pitch is spoken in their voice). */
 export function missionSpeaker(missionId: string): CharacterId | null {
   const m = MISSIONS.find((x) => x.id === missionId);

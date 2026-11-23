@@ -1,7 +1,8 @@
 // Portal positions, shared so the server can authorise travel (review: travel bypass) and the
 // client draws them in the same place. Portus has three portals on its plaza; each planet has one
 // portal home beside its main pad. Arcadia has a second one across the pad, up to its moon Lumen,
-// and Lumen's one portal goes back down to Arcadia (#6).
+// and Lumen's one portal goes back down to Arcadia (#6). Scoria (D-planet-1) has a fourth Portus portal,
+// a plain ring on the plaza's south-west side (no masonry court), and its portal home like any planet.
 
 import type { BodyDef, BodyId } from "./bodies.ts";
 import { padDirs } from "./pads.ts";
@@ -39,6 +40,11 @@ export function tangentFrame(up: V3): { fwd: V3; right: V3 } {
   return { fwd, right: norm(right) };
 }
 
+/** The Portus portals that stand in the town's masonry courts (the rest are plain rings on the paving). */
+export const HUB_COURT_PORTALS: readonly BodyId[] = ["arcadia", "hollowmere", "meridian"];
+/** Later Portus portals, each at its own bearing round the plaza (radians, the same frame as the courts'). */
+const HUB_RING_PORTALS: readonly (readonly [BodyId, number])[] = [["scoria", (7 * Math.PI) / 6]];
+
 /** A moon's world (its portal home leads there, not to Portus) and a world's moon (a portal up to it). */
 const MOON_OF: Partial<Record<BodyId, BodyId>> = { lumen: "arcadia" };
 const MOONS: Partial<Record<BodyId, BodyId>> = { arcadia: "lumen" };
@@ -55,8 +61,8 @@ export function portalSpots(body: BodyDef, terrain: Terrain): PortalSpot[] {
   if (body.terrain.kind === "hub") {
     const up: V3 = [0, 1, 0];
     const { right, fwd } = tangentFrame(up);
-    (["arcadia", "hollowmere", "meridian"] as BodyId[]).forEach((to, i) => {
-      const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
+    const all: (readonly [BodyId, number])[] = [...HUB_COURT_PORTALS.map((to, i): [BodyId, number] => [to, (i / 3) * Math.PI * 2 + Math.PI / 6]), ...HUB_RING_PORTALS];
+    all.forEach(([to, a]) => {
       const t: V3 = [right[0] * Math.cos(a) + fwd[0] * Math.sin(a), right[1] * Math.cos(a) + fwd[1] * Math.sin(a), right[2] * Math.cos(a) + fwd[2] * Math.sin(a)];
       const dir = norm([up[0] + (t[0] * 17) / R, up[1] + (t[1] * 17) / R, up[2] + (t[2] * 17) / R]);
       make(to, dir, terrain.groundHeight(dir[0], dir[1], dir[2]), [-t[0], -t[1], -t[2]]);

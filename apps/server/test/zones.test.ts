@@ -303,6 +303,7 @@ describe("every starter's weapon on every body: refused in a safe zone, fired ou
     hollowmere: () => outGate("hollowmere"),
     meridian: () => outGate("meridian"),
     lumen: () => { throw new Error("Lumen has no walled outpost"); },
+    scoria: () => { throw new Error("Scoria is not in this list yet"); },
   };
   for (const body of ["portus", "arcadia", "hollowmere", "meridian"] as const) {
     it(`${body}: Hexwick, Brother Ash, Kappa and Unit 7`, async () => {

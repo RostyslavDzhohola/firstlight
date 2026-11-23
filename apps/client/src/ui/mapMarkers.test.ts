@@ -16,9 +16,9 @@ describe("map markers", () => {
     });
   }
 
-  it("Portus: three portals, the Exchange, the Hall and the town's landmarks; no pads", () => {
+  it("Portus: four portals, the Exchange, the Hall and the town's landmarks; no pads", () => {
     const ms = staticMarkers("portus", createTerrain("portus"));
-    expect(ms.filter((m) => m.kind === "portal").map((m) => m.to).sort()).toEqual(["arcadia", "hollowmere", "meridian"]);
+    expect(ms.filter((m) => m.kind === "portal").map((m) => m.to).sort()).toEqual(["arcadia", "hollowmere", "meridian", "scoria"]);
     expect(ms.some((m) => m.label === "Portus Exchange")).toBe(true);
     expect(ms.some((m) => m.label === "the Keep")).toBe(true);
     expect(ms.some((m) => m.kind === "pad")).toBe(false);

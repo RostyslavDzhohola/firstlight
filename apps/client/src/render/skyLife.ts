@@ -134,6 +134,7 @@ export const AURORA_COLORS: Record<BodyId, [number, number]> = {
   hollowmere: [0x9a6bff, 0xff7edb],
   meridian: [0xffb060, 0xff6a8a],
   lumen: [0x9fd8ff, 0xd0b8ff],
+  scoria: [0xff6a2a, 0xffc860],
 };
 
 export class SkyLife {

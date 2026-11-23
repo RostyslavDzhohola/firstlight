@@ -28,6 +28,8 @@ export const PROP_PALETTES: Record<BodyId, Palette> = {
   hollowmere: { bark: 0x4a3a40, leaf: 0x4f5a3c, leaf2: 0x6e6a4a, pine: 0x2f3a30, rock: 0x5a5068, rock2: 0x7a6e8c, dead: 0x5e5060, reed: 0x6b7a4a, scrub: 0x5a5a40, blossom: 0x9effd8, blossom2: 0xc8ffe8, spire: [0x5a5068] },
   meridian: { bark: 0x6a4a30, leaf: 0x8a8a4a, leaf2: 0xa89a5a, pine: 0x5a6a3a, rock: 0xa8452c, rock2: 0xc9663a, dead: 0x7a5a40, reed: 0x9a8a5a, scrub: 0x9a8048, blossom: 0xffc7a0, blossom2: 0xffe8d0, spire: [0xb24a2c, 0xd27a44, 0x8e3524, 0xe09a5a, 0xa5402a] },
   lumen: { bark: 0x5a5650, leaf: 0x8a8a84, leaf2: 0x9a9a92, pine: 0x6a6a64, rock: 0x8e8a84, rock2: 0xb4b0a8, dead: 0x6a6660, reed: 0x8a8a80, scrub: 0x8a8a80, blossom: 0xcfd8ff, blossom2: 0xeef2ff, spire: [0x8e8a84] },
+  // Scoria: ash-grey petrified trunks, black basalt and obsidian.
+  scoria: { bark: 0x8a8682, leaf: 0x5a5654, leaf2: 0x6a6664, pine: 0x4a4644, rock: 0x2a2624, rock2: 0x403a36, dead: 0x9a9690, reed: 0x5a5654, scrub: 0x4a4644, blossom: 0xff7a2a, blossom2: 0xffc060, spire: [0x141218, 0x1c1a22, 0x0e0c10] },
 };
 
 const _c = new THREE.Color();

@@ -13,7 +13,7 @@ import type { Game } from "./Game.ts";
 /** Idle remarks: how near you must be, and how often a character (and anyone at all) may make one. */
 export const IDLE = { near: 12, minDist: 3.5, perCharacterS: 50, anyS: 18, firstS: 6 } as const;
 
-const GUIDE_OF: Partial<Record<CharacterId, keyof typeof GUIDES>> = { lark: "arcadia", mabry: "hollowmere", rook: "meridian", odile: "lumen" };
+const GUIDE_OF: Partial<Record<CharacterId, keyof typeof GUIDES>> = { lark: "arcadia", mabry: "hollowmere", rook: "meridian", odile: "lumen", orla_clinker: "scoria" };
 
 /** The lines a character may greet you with: guides add GUIDES[].greeting; Sela says the line for your progress. */
 export function greetingIds(who: CharacterId, progress: { won: number; opened: boolean }): string[] {

@@ -80,6 +80,8 @@ export const GUIDES: Record<Exclude<BodyId, "portus">, GuideDef> = {
   hollowmere: { id: "guide_hollowmere", body: "hollowmere", name: "Sexton Mabry", role: "the chapel grave-keeper", greeting: "Every bell out here rings for somebody. I keep the list. Try not to be on it." },
   meridian: { id: "guide_meridian", body: "meridian", name: "Rook Calder", role: "an ex-Oversight courier", greeting: "Oversight runs this rock. I just run errands they'd rather I didn't." },
   lumen: { id: "guide_lumen", body: "lumen", name: "Surveyor Odile", role: "a stranded moon surveyor", greeting: "Jump gently. Up here you come down slower than your mistakes." },
+  // Scoria (D-planet-1; docs/story BIBLE §2): the forge-scout at Anvil Rest.
+  scoria: { id: "guide_scoria", body: "scoria", name: "Orla Clinker", role: "a forge-scout", greeting: "Welcome to Anvil Rest. Boots off the lava, eyes on the ridges." },
 };
 
 const items = (...l: [string, number][]): InvItem[] => l.map(([id, qty]) => ({ id, tier: 1, qty }));

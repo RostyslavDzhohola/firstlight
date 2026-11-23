@@ -1,5 +1,5 @@
 // The orrery menu (D-menu-1): the game's first screen as the sky itself. A star, the hub and the
-// three planets on their rings, drawn by one full-screen shader (no three.js: the page stays light
+// four planets on their rings, drawn by one full-screen shader (no three.js: the page stays light
 // before Play); the traveller turns the sky by hand and the world at the front is the chosen one.
 // Diving into the world Play would enter is Play. Everything else the home page had (boards, news,
 // sign-in) stays reachable: the account corner here drives the same buttons, and the "Almanac" link
@@ -24,10 +24,10 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform vec3 uCam, uFwd, uRight, uUp;
 uniform float uTan;
-uniform vec4 uBody[4];   // centre, radius
-uniform float uLights[4]; // how lit the night side is (who is there now)
-uniform float uFocus[4];  // 1 for the front world
-uniform float uOrbit[4];
+uniform vec4 uBody[5];   // centre, radius
+uniform float uLights[5]; // how lit the night side is (who is there now)
+uniform float uFocus[5];  // 1 for the front world
+uniform float uOrbit[5];
 out vec4 o;
 
 float hash(vec3 q) { q = fract(q * 0.3183099 + 0.1); q *= 17.0; return fract(q.x * q.y * q.z * (q.x + q.y + q.z)); }
@@ -77,6 +77,15 @@ vec4 surface(int k, vec3 n, float day) {
     vec3 glow = vec3(0.35, 1.0, 0.85) * smoothstep(0.86, 0.95, noise(n * 26.0)) * 0.07; // fungi
     return vec4(c * day + glow, 1.0 - smoothstep(0.33, 0.39, h));
   }
+  if (k == 4) { // Scoria: black basalt veined with lava rivers that glow on the night side
+    float h = fbm(n * 2.6 + 33.0);
+    float vein = 1.0 - smoothstep(0.0, 0.035, abs(fbm(n * 4.2 + 7.0) - 0.5));
+    float lake = 1.0 - smoothstep(0.30, 0.34, h);
+    vec3 c = mix(vec3(0.05, 0.045, 0.045), vec3(0.20, 0.17, 0.16), smoothstep(0.40, 0.75, h));
+    float lava = max(vein * 0.85, lake);
+    vec3 glow = vec3(1.0, 0.36, 0.06) * lava * 1.4;
+    return vec4(c * day + glow * (0.45 + 0.8 * (1.0 - day)), lava * 0.5);
+  }
   // Meridian: banded red canyons, pale salt flats, small mineral seas
   float band = fbm(vec3(n.x * 1.6, n.y * 6.5, n.z * 1.6) + 4.0);
   float h = fbm(n * 2.4 + 21.0);
@@ -88,7 +97,7 @@ vec4 surface(int k, vec3 n, float day) {
 }
 
 vec3 rim(int k) {
-  return k == 0 ? vec3(1.0, 0.82, 0.55) : k == 1 ? vec3(0.45, 0.82, 1.0) : k == 2 ? vec3(0.78, 0.45, 1.0) : vec3(1.0, 0.62, 0.36);
+  return k == 0 ? vec3(1.0, 0.82, 0.55) : k == 1 ? vec3(0.45, 0.82, 1.0) : k == 2 ? vec3(0.78, 0.45, 1.0) : k == 3 ? vec3(1.0, 0.62, 0.36) : vec3(1.0, 0.4, 0.16);
 }
 
 void main() {
@@ -112,7 +121,7 @@ void main() {
 
   // The nearest world along the ray.
   float tHit = 1e9; int hit = -1;
-  for (int k = 0; k < 4; k++) {
+  for (int k = 0; k < 5; k++) {
     vec3 oc = ro - uBody[k].xyz;
     float b = dot(oc, rd), c = dot(oc, oc) - uBody[k].w * uBody[k].w, disc = b * b - c;
     if (disc > 0.0) { float t = -b - sqrt(disc); if (t > 0.0 && t < tHit) { tHit = t; hit = k; } }
@@ -125,7 +134,7 @@ void main() {
       vec3 q = ro + rd * t;
       float rr = length(q.xz), px = t * uTan * 2.0 / uRes.y;
       float fade = 1.0 / (1.0 + t * 0.035);
-      for (int k = 0; k < 4; k++) {
+      for (int k = 0; k < 5; k++) {
         float line = 1.0 - smoothstep(0.0, 1.6 * px, abs(rr - uOrbit[k]));
         // Tick marks: twelve to a ring, like an instrument.
         float ang = atan(q.z, q.x);
@@ -148,7 +157,7 @@ void main() {
   }
 
   // Halos round the worlds (their air catching the light), then the worlds themselves.
-  for (int k = 0; k < 4; k++) {
+  for (int k = 0; k < 5; k++) {
     vec3 oc = ro - uBody[k].xyz;
     float b = dot(oc, rd);
     float d = sqrt(max(dot(oc, oc) - b * b, 0.0));
