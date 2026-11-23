@@ -609,6 +609,24 @@ export const NPC_DEFS: readonly NpcDef[] = [
     ],
     drops: [tonic(1 / 8), grenade(1 / 25)],
   },
+  // ---------------------------------------------------------------- Scoria's boss (D-planet-5; docs/story BIBLE §4)
+  // The Kilnwright: the foundry's shaping engine in the Crucible Hearth under Mount Bellows. Takes 25%
+  // except while Quenched (both Sluice Valves held 3 s: 8 s kneeling, its Crucible Core open, ×1.5).
+  {
+    id: "kilnwright", name: "The Kilnwright", planet: "scoria", family: "boss", tier: "boss", temper: "hostile",
+    levels: [16, 16], hp: 24_000, hpFixed: true, armour: 0.25, speed: 1.7, runSpeed: 2.6, locomotion: "ground", radius: 2.4, height: 6.5,
+    sight: 50, fov: 360, hearing: 50, pack: [1, 1], steadfast: true, respawn: "boss", model: "kilnwright",
+    attacks: [
+      atk({ id: "ladle_slam", name: "Ladle Slam", shape: "line", weight: "heavy", damage: 85, fixed: true, telegraph: 1.1, length: 14, width: 5, knockback: 4, range: 14, cooldown: 6, recovery: 1.0 }),
+      atk({ id: "cinder_spray", name: "Cinder Spray", shape: "bolt", weight: "light", damage: 26, fixed: true, telegraph: 0.8, count: 5, angle: 40, speed: 22, radius: 0.6, range: 30, minRange: 4, cooldown: 5 }),
+      atk({ id: "slag_pool", name: "Slag Pool", shape: "circle", weight: "heavy", damage: 50, fixed: true, telegraph: 1.2, radius: 3, count: 3, range: 40, cooldown: 8, effect: { kind: "slow", seconds: 2, amount: 0.3 } }),
+      atk({ id: "bellows_exhale", name: "Bellows Exhale", shape: "arc", weight: "heavy", damage: 25, fixed: true, telegraph: 1.1, radius: 20, angle: 90, ticks: 4, interval: 0.5, range: 20, cooldown: 10, phases: [2, 3], recovery: 0.9 }),
+      atk({ id: "tongs_sweep", name: "Tongs Sweep", shape: "ring", weight: "heavy", damage: 80, fixed: true, telegraph: 1.1, radius: 7, knockback: 5, range: 7, cooldown: 7, phases: [3], recovery: 1.0 }),
+      atk({ id: "slag_pour", name: "Slag Pour", shape: "split", weight: "lethal", damage: 300, fixed: true, trueDamage: true, telegraph: 2.0, radius: 4.5, range: 999, timed: true, every: [0, 22, 18], recovery: 0.8 }),
+      atk({ id: "kiln_shift", name: "Kiln Shift", shape: "raise", weight: "heavy", damage: 0, fixed: true, telegraph: 1.5, count: 3, summon: "slagling", summonLevel: 14, range: 999, timed: true, every: [0, 28, 0], recovery: 0.8 }),
+    ],
+    drops: coinsOnly,
+  },
 ];
 
 export const NPC_INDEX: ReadonlyMap<string, number> = new Map(NPC_DEFS.map((d, i) => [d.id, i]));
@@ -750,6 +768,19 @@ export const BOSS_DEFS: readonly BossDef[] = [
       rolls: [{ chance: 1 / 3, oneOf: ["weapon"], weaponTier: 3 }, { chance: 1 / 6, oneOf: ["wind_up_key", "signal_dish"] }, { chance: 1 / 25, oneOf: ["receiver_floodlamp"] }],
     },
     voice: { engage: "This planet is now under new management.", phase2: "Resistance has been noted on your file.", defeat: "Shutting down... pending review." },
+  },
+  {
+    // The Kilnwright (docs/story BIBLE §4): the Sluice Valves are its plates; the Rare/Legendary cosmetics
+    // the bible lists (Slagplate Apron, Damper Visor, Crucible Pack) wait for their models.
+    id: "kilnwright", body: "scoria", level: 16, phases: [0.6, 0.25], hpPerExtra: 0.35, maxCounted: 8, resetAfter: 30,
+    plates: { spacing: 30, radius: 1.1, hold: 3, window: 8, cooldown: 14, weakMult: 1.5 },
+    regen: { perSecond: 0.0025, after: 45 },
+    loot: {
+      coins: 400, xp: 3600,
+      always: [{ id: "weapon", tier: "random3", qty: 1 }, { id: "tonic_large", tier: 1, qty: 2 }],
+      rolls: [{ chance: 1 / 3, oneOf: ["weapon"], weaponTier: 2 }],
+    },
+    voice: { engage: "The mould is cold. Step onto the hearth.", phase2: "Too much dross. Burn it clean.", defeat: "The fire... still needs... a keeper." },
   },
 ];
 

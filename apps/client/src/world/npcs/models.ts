@@ -716,6 +716,55 @@ function bellowsPriest(): ModelDef {
   };
 }
 
+/**
+ * The Kilnwright (Scoria's boss, docs/story BIBLE §4): a hunched 6.5 m foundry engine of bronze and
+ * basalt in an apron of riveted slag plates; a bellows-ribbed torso breathing orange light through its
+ * slats; a broad tongs-shield on the left, a long ladle-hammer on the right; an arched iron
+ * furnace-door for a face with a damper slit; the white-hot Crucible Core behind its chest ribs (the
+ * weak point, open while Quenched). No horns, no fire whips, no crown.
+ */
+function kilnwright(): ModelDef {
+  const BRONZE = 0x8a5a2a, BASALT = 0x242022, IRON = 0x34302e, SLATS = 0x1c1816;
+  return {
+    style: "heavy", fx: EMBER, gait: 0.7,
+    parts: [
+      // Legs: thick basalt pillars with bronze knee-caps.
+      ...pair((s, k) => [
+        box(BASALT, [0.95 * s, 0.9, 0], [0.9, 1.8, 1.0], { a: k("legL", "legR"), pv: [0.95 * s, 1.8, 0] }),
+        mbox(BRONZE, [0.95 * s, 1.75, 0.45], [0.7, 0.5, 0.25], { a: k("legL", "legR"), pv: [0.95 * s, 1.8, 0] }),
+      ]),
+      // The slag-plate apron and the bellows torso, hunched forward.
+      box(SLAG, [0, 2.3, 0.2], [2.6, 1.4, 1.8], { r: [0.15, 0, 0] }),
+      ...[1.9, 2.3, 2.7].map((y) => mbox(IRON, [0, y, 1.12], [2.4, 0.08, 0.06], { d: true })),
+      box(BASALT, [0, 4.0, 0.0], [2.9, 2.2, 2.2], { r: [0.25, 0, 0] }),
+      ...[3.4, 3.8, 4.2, 4.6].map((y) => box(SLATS, [0, y, 1.13 + (y - 3.4) * 0.25], [2.4, 0.12, 0.08], { r: [0.25, 0, 0] })),
+      ...[3.6, 4.0, 4.4].map((y) => gbox(EMBER, [0, y, 1.08 + (y - 3.4) * 0.25], [2.2, 0.16, 0.04], { r: [0.25, 0, 0], i: 2.4, a: "pulse" })),
+      gsph(WHITEHOT, [0, 4.0, 1.25], [0.9, 0.9, 0.5], { tag: "weak", i: 3.2 }),
+      mbox(BRONZE, [0, 5.2, -0.2], [3.2, 0.6, 2.0], { r: [0.25, 0, 0] }),
+      // The head: an arched iron furnace-door with a damper slit that glows.
+      mbox(IRON, [0, 5.75, 0.95], [1.1, 1.2, 0.9], { a: "head", pv: [0, 5.4, 0.6] }),
+      mcyl(IRON, [0, 6.3, 0.95], [1.1, 0.9, 0.55], { r: [HALF_PI, 0, 0], a: "head", pv: [0, 5.4, 0.6] }),
+      gbox(WHITEHOT, [0, 5.75, 1.42], [0.8, 0.08, 0.03], { a: "head", pv: [0, 5.4, 0.6], i: 3.6 }),
+      mbox(BRONZE, [0, 5.4, 1.42], [1.2, 0.12, 0.05], { a: "head", pv: [0, 5.4, 0.6], d: true }),
+      // Left arm: the broad tongs-shield.
+      mbox(BRONZE, [-1.8, 4.3, 0.3], [0.7, 0.7, 0.9], { a: "armL", pv: [-1.6, 4.6, 0] }),
+      box(BASALT, [-2.0, 3.2, 0.7], [0.6, 1.8, 0.6], { a: "armL", pv: [-1.6, 4.6, 0] }),
+      mbox(IRON, [-2.2, 2.4, 1.4], [1.6, 2.0, 0.22], { a: "armL", pv: [-1.6, 4.6, 0], tag: "shield" }),
+      ...[-0.5, 0.5].map((x) => mbox(IRON, [-2.2 + x * 0.6, 1.2, 1.55], [0.18, 0.7, 0.18], { a: "armL", pv: [-1.6, 4.6, 0], d: true })),
+      // Right arm: the long-handled ladle-hammer, dripping molten glass.
+      mbox(BRONZE, [1.8, 4.3, 0.3], [0.7, 0.7, 0.9], { a: "armR", pv: [1.6, 4.6, 0] }),
+      box(BASALT, [2.0, 3.2, 0.7], [0.55, 1.8, 0.55], { a: "armR", pv: [1.6, 4.6, 0] }),
+      mcyl(IRON, [2.1, 2.2, 1.9], [0.14, 3.2, 0.14], { r: [1.1, 0, 0], a: "armR", pv: [1.6, 4.6, 0] }),
+      mcyl(IRON, [2.1, 1.3, 3.3], [0.75, 0.55, 0.75], { a: "armR", pv: [1.6, 4.6, 0] }),
+      gcyl(WHITEHOT, [2.1, 1.58, 3.3], [0.62, 0.06, 0.62], { a: "armR", pv: [1.6, 4.6, 0], i: 3.4 }),
+      gcone(EMBER, [2.1, 0.8, 3.3], [0.12, 0.5, 0.12], { r: [Math.PI, 0, 0], a: "armR", pv: [1.6, 4.6, 0], i: 2.6, d: true }),
+      // A chimney stack on its back, smoking embers.
+      cyl(BASALT, [0, 6.0, -1.2], [0.5, 1.6, 0.5]),
+      gcyl(EMBER, [0, 6.85, -1.2], [0.42, 0.08, 0.42], { i: 2.6, a: "pulse" }),
+    ],
+  };
+}
+
 // ------------------------------------------------------------------------------------ registry
 
 export function buildModels(body: BodyId): ModelDef[] {
@@ -753,6 +802,7 @@ export function buildModels(body: BodyId): ModelDef[] {
     kiln_hound: kilnHound,
     glassback,
     bellows_priest: bellowsPriest,
+    kilnwright,
   };
   return NPC_DEFS.map((d) => (byId[d.model] ?? (() => hopbit()))());
 }

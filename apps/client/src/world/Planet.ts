@@ -21,7 +21,7 @@ import { skyPlanetsFor, type SkyPlanets } from "../render/skyPlanets.ts";
 import { localFrame, type V3 } from "../render/sunFrame.ts";
 import { applyGroundLook, applyTerrainSettings, terrainMaterialFor, terrainUniforms } from "../render/terrainMaterial.ts";
 import { applyWaterLook, createWaterMesh, waterMaterialFor } from "../render/water.ts";
-import { lavaMaterialFor } from "../render/lava.ts";
+import { lavaChannelMesh, lavaMaterialFor } from "../render/lava.ts";
 import type { WorldBuild } from "../game/worldReady.ts";
 import { SiteTown } from "./SiteTown.ts";
 import { WildSites } from "./WildSites.ts";
@@ -93,6 +93,8 @@ export class Planet {
   private reqId = 0;
   private material: THREE.MeshStandardNodeMaterial;
   private waterMaterial: THREE.MeshBasicNodeMaterial;
+  /** The Crucible Hearth's lava channel (Scoria), or null. */
+  private readonly lavaChannel: THREE.Mesh | null;
   private readonly waterDummy: THREE.Mesh;
   private settings: ResolvedSettings;
   private lastStream = 0;
@@ -171,6 +173,8 @@ export class Planet {
     this.grass = new GrassSystem(this.body.radius, n, hub ? [] : padDirs(this.body), grassMask, !hub);
     this.group.add(this.grass.group);
     this.landmarks = new Landmarks(bodyId, this.body.radius);
+    this.lavaChannel = lavaChannelMesh(this.terrain);
+    if (this.lavaChannel) this.group.add(this.lavaChannel);
     this.group.add(this.landmarks.group);
     this.props = new PropSystem(bodyId);
     this.group.add(this.props.group);
@@ -464,6 +468,7 @@ export class Planet {
     for (const c of [...this.loaded.values()]) this.unload(c);
     this.grass.dispose();
     this.landmarks.dispose();
+    this.lavaChannel?.geometry.dispose();
     this.props.dispose();
     this.town?.dispose();
     this.wildSites?.dispose();

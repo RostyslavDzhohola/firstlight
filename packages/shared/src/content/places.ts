@@ -31,7 +31,7 @@ export interface PlaceDef {
   radius: number;
 }
 
-export type BossId = "tidewrath" | "hollow_king" | "receiver";
+export type BossId = "tidewrath" | "hollow_king" | "receiver" | "kilnwright";
 
 export const PLACES: readonly PlaceDef[] = [
   // ---------------------------------------------------------------- Portus (hub)
@@ -92,7 +92,7 @@ export const PLACES: readonly PlaceDef[] = [
   // the Vent Terrace stands on Bellows' crater rim toward Anvil Rest, over the Crucible Hearth (the crater floor).
   { id: "sootbough", body: "scoria", name: "Sootbough", kind: "area", at: { area: "sootbough" }, radius: 110 },
   { id: "slag_causeway", body: "scoria", name: "the Slag Causeway", kind: "area", at: { area: "slag_causeway" }, radius: 40 },
-  { id: "crucible_hearth", body: "scoria", name: "the Crucible Hearth", kind: "landmark", at: { between: [0, 5, 0.4] }, radius: 28 },
+  { id: "crucible_hearth", body: "scoria", name: "the Crucible Hearth", kind: "lair", at: { lair: "kilnwright" }, radius: 26 },
   { id: "vent_terrace", body: "scoria", name: "the Vent Terrace", kind: "landmark", at: { place: "crucible_hearth" }, toward: { pad: 0 }, dist: 60, radius: 8 },
 ];
 
@@ -112,6 +112,7 @@ export const BOSS_LAIRS: Record<BossId, { body: BodyId; place: string; name: str
   tidewrath: { body: "arcadia", place: "gull_point", name: "Tidewrath" },
   hollow_king: { body: "hollowmere", place: "hollow_nave", name: "the Hollow King" },
   receiver: { body: "meridian", place: "foreclosure_yard", name: "The Receiver" },
+  kilnwright: { body: "scoria", place: "crucible_hearth", name: "The Kilnwright" },
 };
 
 // ---------------------------------------------------------------- geometry (pure functions)
@@ -169,7 +170,7 @@ export function arcMetres(a: Dir, b: Dir, radius: number): number {
 
 const dirCache = new Map<string, Dir>();
 
-const LAIR_NPC: Record<BossId, string> = { tidewrath: "tidewrath", hollow_king: "hollow_king", receiver: "the_receiver" };
+const LAIR_NPC: Record<BossId, string> = { tidewrath: "tidewrath", hollow_king: "hollow_king", receiver: "the_receiver", kilnwright: "kilnwright" };
 const terrains = new Map<BodyId, Terrain>();
 
 /** The boss arena centre direction (terrain-derived, deterministic; shared with the NPC lane). */

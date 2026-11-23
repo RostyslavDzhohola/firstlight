@@ -152,7 +152,7 @@ describe("Easter eggs (content.md §6)", () => {
   });
 
   it("has one Hall of Firsts plaque per egg, per boss and for the Gleam Vault", () => {
-    expect(PLAQUES).toHaveLength(16);
+    expect(PLAQUES).toHaveLength(17); // + the Kilnwright (D-planet-5)
     expect(PLAQUES.at(-1)?.id).toBe(GLEAMS.firsts);
     expect(unique(PLAQUES.map((p) => p.id))).toBe(true);
   });

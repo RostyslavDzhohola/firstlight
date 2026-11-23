@@ -10,6 +10,7 @@ import { NPC_AREAS, NPC_DEFS } from "@firstlight/shared/content/npcs";
 import { MISSION_BY_ID } from "@firstlight/shared/content/missions";
 import { objectPos, WORLD_OBJECT_BY_ID } from "@firstlight/shared/content/world";
 import { placeDir } from "@firstlight/shared/content/places";
+import { bossArena } from "@firstlight/shared/content/arenas";
 import { isSafe, lavaAt } from "@firstlight/shared";
 import type { Game } from "../src/app.ts";
 import type { BodyRoom } from "../src/world/BodyRoom.ts";
@@ -123,7 +124,32 @@ describe("a Scoria room", () => {
       void ask<{ npcs: { kind: number }[] }>(one, "npcList", { cmd: "list" }).then((l) => (kinds = l.npcs.map((n) => n.kind)), () => {});
       return kinds.some((k) => kilnborn.has(k));
     }, 20_000);
-    expect(kinds.filter((k) => !kilnborn.has(k)).map((k) => NPC_DEFS[k]!.id)).toEqual([]);
+    expect(kinds.filter((k) => !kilnborn.has(k) && NPC_DEFS[k]!.id !== "kilnwright").map((k) => NPC_DEFS[k]!.id)).toEqual([]);
+  }, 60_000);
+
+  it("keeps the Kilnwright in the Crucible Hearth, with its two Sluice Valves 30 m apart on the crater floor", async () => {
+    game = await startServer();
+    NPC_TUNING.ambient = true;
+    const r = await joinAs(game, "hearth-watcher", "scoria", { starter: 0 }, "admin");
+    rooms.push(r);
+    const room = matchMaker.getLocalRoomById(r.roomId) as unknown as BodyRoom;
+    const info = await ask<{ boss: string; status: string; hp: number; maxHp: number; id: string }>(r, "bossInfo", { cmd: "boss", action: "spawn" });
+    expect(info.boss).toBe("kilnwright");
+    // 24,000 for two (one player here counts as two, content.md §4.1).
+    await waitFor(() => !!room.npcActors.get(info.id) || [...room.npcActors.values()].some((n) => NPC_DEFS[n.state.kind]!.id === "kilnwright"), 10_000);
+    const npc = [...room.npcActors.values()].find((n) => NPC_DEFS[n.state.kind]!.id === "kilnwright")!;
+    expect(npc.state.maxHp).toBe(24_000);
+    const at = [npc.state.x, npc.state.y, npc.state.z];
+    const centre = anchorDir(scoria, scoria.peaks[0]!.at);
+    const l = Math.hypot(...at);
+    expect(Math.hypot(at[0]! / l - centre[0], at[1]! / l - centre[1], at[2]! / l - centre[2]) * scoria.radius).toBeLessThan(26);
+    expect(room.bodyDef.id).toBe("scoria");
+    const arena = bossArena(terrain)!;
+    expect(arena.boss).toBe("kilnwright");
+    // 30 m apart along the ground (the angle between them on the 850 m sphere).
+    const [p0, p1] = arena.plates.map((p) => { const k = Math.hypot(...p); return p.map((v) => v / k); });
+    expect(Math.acos(p0![0]! * p1![0]! + p0![1]! * p1![1]! + p0![2]! * p1![2]!) * scoria.radius).toBeCloseTo(30, 0);
+    for (const p of arena.plates) expect(lavaAt(scoria, ...p, terrain.groundHeightAt(...p))).toBe(false);
   }, 60_000);
 });
 

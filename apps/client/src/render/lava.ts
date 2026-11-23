@@ -10,6 +10,7 @@ import { attribute, clamp, float, max, mix, normalize, positionWorld, sin, smoot
 import { atmo } from "./atmosphere.ts";
 import { detailNoiseTexture } from "./noiseTexture.ts";
 import { biplanar } from "./terrainMaterial.ts";
+import { CHANNEL_INNER, CHANNEL_OUTER, lavaCrater, type Terrain } from "@firstlight/shared";
 
 const cache = new Map<number, THREE.MeshBasicNodeMaterial>();
 
@@ -53,3 +54,42 @@ function build(level: number): THREE.MeshBasicNodeMaterial {
 
 /** A lava patch draws before the water would (it's opaque in its middle) and casts its glow into the bloom. */
 export const LAVA_RENDER_ORDER = 1;
+
+/**
+ * The Crucible Hearth's lava channel (Scoria, D-planet-1): a glowing ring draped on the crater floor's
+ * groove where planet/lava.ts burns (CHANNEL_INNER..OUTER of the crater's radius). One mesh, one draw;
+ * null on bodies without a lava crater. The caller adds it to the scene and disposes it.
+ */
+export function lavaChannelMesh(terrain: Terrain): THREE.Mesh | null {
+  const c = lavaCrater(terrain.body);
+  if (!c) return null;
+  const R = terrain.body.radius;
+  const up = new THREE.Vector3(...c.dir);
+  const ref = Math.abs(up.z) < 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+  const t1 = ref.clone().sub(up.clone().multiplyScalar(ref.dot(up))).normalize();
+  const t2 = new THREE.Vector3().crossVectors(up, t1);
+  const N = 96, pos: number[] = [], idx: number[] = [];
+  const d = new THREE.Vector3();
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    for (const k of [CHANNEL_INNER, CHANNEL_OUTER]) {
+      const m = (c.radius * k) / R;
+      d.copy(up).addScaledVector(t1, Math.cos(a) * m).addScaledVector(t2, Math.sin(a) * m).normalize();
+      const r = R + terrain.groundHeight(d.x, d.y, d.z) + 0.12;
+      pos.push(d.x * r, d.y * r, d.z * r);
+    }
+    if (i < N) {
+      const b = i * 2;
+      idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("depth", new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill(2), 1));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  const mesh = new THREE.Mesh(g, lavaMaterialFor(1));
+  mesh.name = "lavaChannel";
+  mesh.renderOrder = LAVA_RENDER_ORDER;
+  return mesh;
+}

@@ -914,6 +914,24 @@ All 9 lines total **289 characters**. ElevenLabs Voice Design (one original voic
 
 ---
 
+### 4.5 The Kilnwright, Scoria (foundry engine, level 16; D-planet-5, docs/story BIBLE §4)
+
+The Crucible Hearth: Mount Bellows' flat crater floor (~56 m across, engagement radius 26 m) ringed by
+the lava channel (it burns, §3.9). Shared rules as §4.1: HP₂ **24,000** (+35% per player past 2, up to
+8), 30 s empty reset, armour **25%** except while **Quenched**. **Cold Quench** (plates): two Sluice
+Valves 30 m apart on the floor, both held 3 s → Quenched 8 s (kneels, Crucible Core open ×1.5), valves
+lock 14 s; anti-solo regen 0.25%/s after 45 s without a Quench.
+
+| Phase | HP | Attacks (fixed damage, telegraph) |
+|---|---|---|
+| P1 Stoking | 100–60% | Ladle Slam 85, 14 × 5 m line + 4 m knockback (1.1 s); Cinder Spray 5 × 26 bolts (0.8 s); Slag Pool 3 × 50, 3 m circles + 30% slow 2 s (1.2 s) |
+| P2 The Pour | 60–25% | + Slag Pour (split) 300 true damage, 4.5 m, every 22 s (2.0 s); Bellows Exhale 90° 20 m, 25 per 0.5 s × 4 (1.1 s); Kiln Shift: 3 Slaglings L14 every 28 s |
+| P3 White Heat | < 25% | Slag Pour every 18 s; Tongs Sweep 80, 7 m ring + 5 m knockback (1.1 s); no Kiln Shift |
+
+Loot (each eligible player): 400 coins, 3,600 XP, a random T3 weapon, 2 Large Tonics; 1/3 an extra T2
+weapon. Not yet in: the Ingot Stack and Slag Pylon cover, Ladle Slam's P3 follow-up slam, and the
+cosmetic rolls (Slagplate Apron, Damper Visor, Crucible Pack: no models yet).
+
 ## 5. Missions (3 per planet, from the guide NPC at the main pad) (new)
 
 Rules (new):

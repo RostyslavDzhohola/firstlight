@@ -29,6 +29,7 @@ export const CHARACTERS = {
   tidewrath: { name: "Tidewrath", object: "tidewrath" },
   hollowking: { name: "The Hollow King", object: "hollow_king" },
   receiver: { name: "The Receiver", object: "the_receiver" },
+  kilnwright: { name: "The Kilnwright", object: "kilnwright" },
 } as const;
 export type CharacterId = keyof typeof CHARACTERS;
 
@@ -158,7 +159,7 @@ export function missionSpeaker(missionId: string): CharacterId | null {
   if (!m) return null;
   return CHARACTER_BY_OBJECT.get(missionGiver(m)) ?? null;
 }
-const BOSS_CHARACTER: Record<string, CharacterId> = { tidewrath: "tidewrath", hollow_king: "hollowking", the_receiver: "receiver" };
+const BOSS_CHARACTER: Record<string, CharacterId> = { tidewrath: "tidewrath", hollow_king: "hollowking", the_receiver: "receiver", kilnwright: "kilnwright" };
 
 /** Spoken ids for the lines that live in other catalogues. */
 export const spokenId = {

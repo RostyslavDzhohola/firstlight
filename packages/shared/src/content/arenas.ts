@@ -312,13 +312,43 @@ function receiver(terrain: Terrain): ArenaLayout {
   };
 }
 
+/**
+ * The Kilnwright (Scoria, D-planet-5): the Crucible Hearth, Mount Bellows' flat crater floor (~56 m
+ * across, ringed by the lava channel, planet/lava.ts). The axis points at Anvil Rest (the Vent Terrace
+ * side); the two Sluice Valves stand 30 m apart across it; Slaglings crawl in from the rim vents.
+ */
+function kilnwright(terrain: Terrain): ArenaLayout {
+  const body = BODIES.scoria;
+  const R = body.radius;
+  const dir = anchorDir(body, body.peaks[0]!.at);
+  const axis = tangentToward(dir, padDirs(body)[0]!);
+  const side = cross(dir, axis);
+  const at = (a: number, b: number) => ground(terrain, walk(dir, axis, a, side, b, R));
+  return {
+    boss: "kilnwright",
+    body: "scoria",
+    centre: ground(terrain, dir),
+    up: [dir[0], dir[1], dir[2]],
+    radius: 26,
+    axis,
+    side,
+    home: at(-6, 0),
+    homeFacing: axis,
+    plates: [at(0, -15), at(0, 15)],
+    plateRadius: 1.1,
+    cover: [],
+    summons: [at(20, -10), at(-20, 10), at(-20, -10)],
+    roam: 14,
+  };
+}
+
 const cache = new WeakMap<Terrain, ArenaLayout | null>();
 
 /** The boss arena on this terrain's body, or null (Portus). Cached per terrain. */
 export function bossArena(terrain: Terrain): ArenaLayout | null {
   if (cache.has(terrain)) return cache.get(terrain)!;
   const id = terrain.body.id;
-  const a = id === "arcadia" ? tidewrath(terrain) : id === "hollowmere" ? hollowKing(terrain) : id === "meridian" ? receiver(terrain) : null;
+  const a = id === "arcadia" ? tidewrath(terrain) : id === "hollowmere" ? hollowKing(terrain) : id === "meridian" ? receiver(terrain) : id === "scoria" ? kilnwright(terrain) : null;
   cache.set(terrain, a);
   return a;
 }
