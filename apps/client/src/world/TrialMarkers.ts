@@ -388,3 +388,12 @@ export function trialWarmupHook(scene: THREE.Object3D, at: () => THREE.Vector3):
     },
   };
 }
+
+/**
+ * The trial markers' two materials and their geometries, for other world markers (world events, open
+ * races, the duel ring) to draw with: no new material or pipeline, and the warm-up already covers them.
+ * Colour them per instance (InstancedMesh.setColorAt).
+ */
+export function trialMarkerKit() {
+  return { solid: material(), soft: softMaterial(), geos: geometries() };
+}

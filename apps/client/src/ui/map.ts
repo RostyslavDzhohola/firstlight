@@ -16,7 +16,7 @@ import { el } from "./dom.ts";
 import { layoutMapLabels, type MapLabel } from "./mapLabels.ts";
 import { mapAtlas, type ViewImage } from "./mapAtlas.ts";
 import { atlasResolution } from "./mapRaster.ts";
-import { missionTargets, staticMarkers, type MapMarker } from "./mapMarkers.ts";
+import { currentMapGuides, missionTargets, staticMarkers, type MapMarker } from "./mapMarkers.ts";
 import { guideTargets } from "../game/onboardingTargets.ts";
 import { mapView, metresPerPixel, placeUnder, pointerToCanvas, project, resizeView, screenAngle, unproject, zoomView, type MapView, type Projected } from "./mapView.ts";
 import { arrow, diamond, star } from "./minimapMarkers.ts";
@@ -463,6 +463,13 @@ export class MapPanel extends Panel {
       if (!visible(s)) continue;
       star(ctx, s.x, s.y - 14, 8, "#ffd166");
       if (t.label) label(`mission:${t.id}`, `★ ${t.label}`, { x: s.x, y: s.y - 14 }, "#ffe2a0", 2, 9);
+    }
+    // Other systems' stars (world events, open races, the duel ring), in their own colours.
+    for (const t of currentMapGuides()) {
+      const s = project(v, t.dir, { x: 0, y: 0, z: 0 });
+      if (!visible(s)) continue;
+      star(ctx, s.x, s.y - 14, 9, t.colour);
+      label(`guide:${t.id}`, t.label, { x: s.x, y: s.y - 14 }, t.colour, 3, 10);
     }
 
     // Party members.

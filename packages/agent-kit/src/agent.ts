@@ -24,14 +24,14 @@ import { NF, NPC_DEFS } from "@firstlight/shared/content/npcs";
 import { towardDir } from "@firstlight/shared/content/places";
 import { STARTERS, WEAPON_BY_ID, WEAPONS, type TierStats, type WeaponDef } from "@firstlight/shared/content/weapons";
 import { AGENT_HEADER } from "@firstlight/shared/net/agents";
-import { NET, PHRASES, PROTOCOL_VERSION, type CastMsg, type InvItem, type PlayResponse, type SpellEvent, type TrialMsg, type YouState } from "@firstlight/shared/net/protocol";
+import { NET, PHRASES, PROTOCOL_VERSION, type CastMsg, type InvItem, type PlayResponse, type SpellEvent, type TrialMsg, type WorldEventMsg, type YouState } from "@firstlight/shared/net/protocol";
 import { PF } from "@firstlight/shared/net/schema";
 import { CLOSE } from "@firstlight/shared/net/social";
 import { PORTAL_REACH } from "@firstlight/shared/planet/portals";
 import { inReach } from "@firstlight/shared/content/world";
 import { shopSpotAt } from "@firstlight/shared/content/shops";
 import { AgentError, claimName, fixedToken, guestSession, type TokenSource } from "./auth.ts";
-import { summarize, type Observation, type ObservedCreature, type ObservedItem, type ObservedMission, type ObservedPlace, type ObservedSpells, type ObservedTree, type ObservedTrial } from "./observe.ts";
+import { summarize, type Observation, type ObservedCreature, type ObservedItem, type ObservedMission, type ObservedPlace, type ObservedSpells, type ObservedTree, type ObservedTrial, type ObservedWorldEvent } from "./observe.ts";
 import { attackShape, bystanderAtRisk, type Bystander } from "./collateral.ts";
 import { addScaled, bearingOfDir, bearingTo, cross, dirOfBearing, dist, dot, groundDistance, len, norm, scale, sub, tangent, turn, type V3 } from "./vec.ts";
 import { createNavigator, type Navigator } from "./nav.ts";
@@ -198,6 +198,8 @@ export class FirstlightAgent {
   private world: BodyWorld = bodyWorld("portus");
   private readonly walker = new Walker(this.world);
   private you: You | null = null;
+  /** World events on this body, by id (the `worldEvent` messages). */
+  private readonly worldEvents = new Map<string, { msg: WorldEventMsg; at: number }>();
   private displayName = "";
   private seq = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -585,6 +587,15 @@ export class FirstlightAgent {
       case "trial":
         this.onTrial(m as TrialMsg);
         break;
+      case "worldEvent": {
+        // Public world events (the server's worldEvents.ts): kept until a few seconds after they end.
+        const e = m as WorldEventMsg;
+        const known = this.worldEvents.has(e.id);
+        this.worldEvents.set(e.id, { msg: e, at: Date.now() });
+        if (!known && !["done", "failed", "gone"].includes(e.state)) this.note("toast", `world event: ${e.name} (${e.kind}, level ${e.level})${e.near ? ` near ${e.near}` : ""}`);
+        if (e.xp !== undefined) this.note("toast", `world event ${e.name} won: +${e.xp} XP, +${e.coins ?? 0} coins`);
+        break;
+      }
       case "spell":
         this.onSpell(m as SpellEvent);
         break;
@@ -952,8 +963,27 @@ export class FirstlightAgent {
       offers,
       hunt,
       events: fresh.map((e) => ({ ago: round1((now - e.at) / 1000), type: e.type, text: e.text })),
+      worldEvents: this.observedWorldEvents(place, serverNow, now),
     };
     return { ...obs, summary: summarize(obs, o.maxSummaryBytes) };
+  }
+
+  private observedWorldEvents(place: (id: string, name: string, at: readonly number[]) => ObservedPlace, serverNow: number, now: number): ObservedWorldEvent[] {
+    const out: ObservedWorldEvent[] = [];
+    for (const [id, e] of this.worldEvents) {
+      const m = e.msg;
+      const over = m.state === "done" || m.state === "failed" || m.state === "gone";
+      if (over && now - e.at > 10_000) {
+        this.worldEvents.delete(id);
+        continue;
+      }
+      if (over) continue;
+      const what = m.kind === "skyfall" ? (m.state === "falling" ? "a cache is falling here; guards come with it" : "kill the guards round the cache")
+        : m.kind === "surge" ? (m.state === "waiting" ? `step inside its ${m.radius} m ring to start the waves` : "stay in the ring and clear the waves")
+        : "kill the Dusk Wolves chasing the herd and stay near it until it arrives";
+      out.push({ ...place(`event:${id}`, m.name, m.pos), kind: m.kind, state: m.state, level: m.level, progress: m.progress, goal: m.goal, radius: m.radius, left: Math.max(0, Math.round((m.endsAt - serverNow) / 1000)), what });
+    }
+    return out.sort((a, b) => a.dist - b.dist);
   }
 
   private safeSpot(pos: V3): { pos: V3; name: string } | null {
@@ -1089,6 +1119,14 @@ export class FirstlightAgent {
       case "safe": {
         const s = this.safeSpot(pos);
         return s ? fixed(s.pos, s.name, 2) : { error: { ok: false, reason: "no safe zone known" } };
+      }
+      case "event": {
+        const live = [...this.worldEvents.values()].map((e) => e.msg).filter((m) => m.state !== "done" && m.state !== "failed" && m.state !== "gone");
+        const ev = tail ? live.find((m) => m.id === tail) : nearest(live, (m) => m.pos);
+        if (!ev) return { error: { ok: false, reason: "no world event", hint: "observe().worldEvents lists the live ones; one starts every few minutes" } };
+        const eid = ev.id;
+        // A herd moves: follow its latest position.
+        return { at: () => this.worldEvents.get(eid)?.msg.pos ?? null, label: ev.name, within: ev.kind === "surge" ? Math.max(2, ev.radius / 2) : 4 };
       }
       case "curator":
       case "sela":

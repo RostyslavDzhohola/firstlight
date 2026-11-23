@@ -80,3 +80,6 @@ CLIENT_SYSTEMS.push(createTreeClient);
 CLIENT_SYSTEMS.push(createRegionCards);
 // Wild lane (#7): ambient wildlife (birds, grazers, fish rings, night insects) through the NPC part batcher.
 CLIENT_SYSTEMS.push(createWildlife);
+// Worlds lane (2026-11-23): world events (banner, feed, compass, map, the ring, beam and falling cache).
+import { createWorldEventClient } from "./WorldEventClient.ts";
+CLIENT_SYSTEMS.push(createWorldEventClient);

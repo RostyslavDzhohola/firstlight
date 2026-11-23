@@ -58,6 +58,7 @@
 .fl-moment.is-gleam { --accent: #9ff3ff; }
 .fl-moment.is-gleam .fl-moment__t { letter-spacing: .14em; text-transform: uppercase; font-weight: 500; }
 .fl-moment.is-vault, .fl-moment.is-medal { --accent: var(--hero-gold); }
+.fl-moment.is-event { --accent: #ff9a5c; }
 .fl-moment.is-medal .fl-moment__icon, .fl-moment.is-vault .fl-moment__icon { background: linear-gradient(180deg, rgba(70, 44, 14, .8), rgba(24, 16, 8, .8)); }
 
 /* ---------------------------------------------------------------- arrival title card (upper middle; never takes input) */
