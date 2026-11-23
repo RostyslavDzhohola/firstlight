@@ -267,7 +267,8 @@ export class CharacterPanel extends Panel {
         el("span", "rw", row, `${stepLabel(def)}${where}`);
         const state = held.find((m) => m.id === def.id);
         if (!state && requirementMet(def, held)) {
-          el("span", "quote", row, `“${def.pitch}”`).style.margin = "0";
+          // The offer, unless it's what they just said (the panel's quote).
+          if (this.line !== def.pitch) el("span", "quote", row, `“${def.pitch}”`).style.margin = "0";
           const btn = el("button", "btn", row, "Accept");
           btn.dataset.e2e = `accept-${def.id}`;
           btn.onclick = () => this.accept(def.id);

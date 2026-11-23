@@ -46,6 +46,8 @@
 .fl-moment__t { font: 600 var(--t-xl)/1.05 var(--font-display); letter-spacing: .05em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fl-moment__r { display: flex; align-items: center; gap: calc(.4 * var(--u)); font: 500 var(--t-xs)/1.3 var(--font-body); color: var(--fog-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fl-moment__r .fl-key { flex: none; }
+/* A story step's moment carries its giver's whole line and the next giver (2026-11-23): it wraps. */
+.fl-moment.is-story .fl-moment__r { display: block; white-space: normal; max-width: calc(34 * var(--u)); }
 /* The light sweep: one pass of a soft bar across the frame. */
 .fl-moment__sweep { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; pointer-events: none; background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--accent) 26%, transparent) 45%, rgba(255, 255, 255, .2) 50%, color-mix(in srgb, var(--accent) 26%, transparent) 55%, transparent); transform: translateX(-110%); animation: fl-moment-sweep 900ms var(--ease-out) 180ms both; }
 @keyframes fl-moment-sweep { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
