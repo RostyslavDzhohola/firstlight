@@ -218,13 +218,13 @@ export const BODIES: Record<BodyId, BodyDef> = {
     ],
     peaks: [
       // Its crater floor is the Crucible Hearth (the boss arena, about 60 m across).
-      { name: "Mount Bellows", at: { tri: [0, 4, 5] }, height: 250, radius: 300, crater: { radius: 62, depth: 42 } },
+      { name: "Mount Bellows", at: { between: [0, 5, 0.4] }, height: 250, radius: 300, crater: { radius: 62, depth: 42 } },
       { name: "Glasshorn Spires", at: { tri: [1, 6, 7] }, height: 70, radius: 110 },
     ],
     rivers: [
       // From Bellows' foot down to Crucible Lake (the Slag Causeway crosses it near the lake), and south past Slagmere.
-      { name: "the Firerun", from: { tri: [0, 4, 5] }, to: { tri: [0, 3, 5] }, width: 9, depth: 3, start: 0.42, crossings: [0.72] },
-      { name: "the Cinder Vein", from: { tri: [0, 4, 5] }, to: { tri: [2, 4, 8] }, width: 7, depth: 2.5, start: 0.3 },
+      { name: "the Firerun", from: { between: [0, 5, 0.4] }, to: { tri: [0, 3, 5] }, width: 9, depth: 3, start: 0.5, crossings: [0.75] },
+      { name: "the Cinder Vein", from: { between: [0, 5, 0.4] }, to: { tri: [2, 4, 8] }, width: 7, depth: 2.5, start: 0.3 },
     ],
     levels: [8, 16],
     lava: true,

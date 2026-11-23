@@ -36,7 +36,7 @@ interface ResolvedRiver {
 }
 
 /** A river crossing's half width (m along the river) where its causeway stands dry over the lava. */
-export const CROSSING_HALF = 6;
+export const CROSSING_HALF = 9;
 
 function cross(a: Dir, b: Dir): [number, number, number] {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -137,7 +137,9 @@ export function createTerrain(bodyOrId: BodyDef | BodyId): Terrain {
           const c = k.crater;
           const q = d / c.radius;
           const rim = k.amount * (1 - c.radius / k.radius) ** 1.7;
-          const v = q < 1 ? rim - c.depth * (1 - smoothstep(0.45, 1, q)) : k.amount * t ** 1.7 * (0.9 + 0.1 * ridge);
+          let v = q < 1 ? rim - c.depth * (1 - smoothstep(0.45, 1, q)) : k.amount * t ** 1.7 * (0.9 + 0.1 * ridge);
+          // The Hearth's lava channel (planet/lava.ts CHANNEL_INNER..OUTER): a shallow groove round the floor.
+          if (q > 0.42 && q < 0.52) v -= 0.9 * Math.max(0, 1 - ((q - 0.47) / 0.035) ** 2);
           h += v + 7 * Math.exp(-((q - 1) * (q - 1)) / 0.04);
         } else {
           h += k.amount * t * t * (3 - 2 * t) * ridge;

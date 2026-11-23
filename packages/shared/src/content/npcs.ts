@@ -968,16 +968,25 @@ export const NPC_AREAS: readonly NpcArea[] = [
   },
   // ---------------------------------------------------------------- Scoria (D-planet-1): easy and hard ground side by side
   {
-    // The basalt flats west of Anvil Rest: where an arrival's first fights are.
-    id: "cinder_flats", name: "the Cinder Flats", planet: "scoria", at: { lerp: [{ pad: 0 }, { tri: [0, 1, 2] }, 0.4] }, radius: 130, levels: [8, 10], density: 0.7,
+    // Sootbough (docs/story BIBLE §3): the petrified forest between Anvil Rest and Crucible Lake, where
+    // an arrival's first fights are and S1's Slaglings nest.
+    id: "sootbough", name: "Sootbough", planet: "scoria", at: { lerp: [{ pad: 0 }, { tri: [0, 3, 5] }, 0.45] }, radius: 110, levels: [8, 12], density: 0.75,
     groups: [
-      { members: [{ kind: "slagling", count: [4, 6] }], weight: 3 },
+      { members: [{ kind: "slagling", count: [4, 6] }], weight: 4 },
       { members: [{ kind: "kiln_hound", count: [2, 2] }], weight: 1 },
     ],
   },
   {
-    // Mount Bellows' western flank, in sight of the outpost walls: the hard ground next door.
-    id: "bellows_flank", name: "Bellows' flank", planet: "scoria", at: { lerp: [{ tri: [0, 4, 5] }, { pad: 0 }, 0.5] }, radius: 100, levels: [14, 16], density: 0.7,
+    // The Slag Causeway: the dry basalt road across the Firerun near Crucible Lake, toward Mount Bellows.
+    id: "slag_causeway", name: "the Slag Causeway", planet: "scoria", at: { lerp: [{ between: [0, 5, 0.4] }, { tri: [0, 3, 5] }, 0.75] }, radius: 70, levels: [10, 14], density: 0.8,
+    groups: [
+      { members: [{ kind: "kiln_hound", count: [2, 3] }], weight: 2 },
+      { members: [{ kind: "glassback", count: [1, 1] }, { kind: "slagling", count: [2, 3] }], weight: 2 },
+    ],
+  },
+  {
+    // Mount Bellows' upper flank, above Anvil Rest: the hard ground next door to the easy.
+    id: "bellows_flank", name: "Bellows' flank", planet: "scoria", at: { lerp: [{ between: [0, 5, 0.4] }, { pad: 0 }, 0.3] }, radius: 80, levels: [14, 16], density: 0.7,
     groups: [
       { members: [{ kind: "glassback", count: [1, 2] }, { kind: "slagling", count: [3, 4] }], weight: 2 },
       { members: [{ kind: "bellows_priest", count: [1, 2] }, { kind: "kiln_hound", count: [2, 2] }], weight: 2 },

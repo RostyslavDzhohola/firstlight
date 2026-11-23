@@ -84,7 +84,7 @@ export const PLACES: readonly PlaceDef[] = [
 
   // ---------------------------------------------------------------- Scoria (the forge-world, levels 8–16; D-planet-1)
   { id: "anvil_rest", body: "scoria", name: "Anvil Rest", kind: "pad", at: { pad: 0 }, radius: 12 },
-  { id: "mount_bellows", body: "scoria", name: "Mount Bellows", kind: "landmark", at: { tri: [0, 4, 5] }, radius: 300 },
+  { id: "mount_bellows", body: "scoria", name: "Mount Bellows", kind: "landmark", at: { between: [0, 5, 0.4] }, radius: 300 },
   { id: "crucible_lake", body: "scoria", name: "Crucible Lake", kind: "landmark", at: { tri: [0, 3, 5] }, radius: 115 },
   { id: "slagmere", body: "scoria", name: "Slagmere", kind: "landmark", at: { mid: [2, 4] }, radius: 80 },
   { id: "glasshorn_spires", body: "scoria", name: "the Glasshorn Spires", kind: "landmark", at: { tri: [1, 6, 7] }, radius: 110 },
