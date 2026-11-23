@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHARACTERS, DIALOGUE, dialogueFor, hasSlots, missionSpeaker, SPOKEN_LINES, textKey, type CharacterId } from "./dialogue.ts";
+import { CHARACTERS, DIALOGUE, dialogueFor, hasSlots, missionSpeaker, SPOKEN_LINES, STORY_CAST, textKey, type CharacterId } from "./dialogue.ts";
 import { BOSS_DEFS } from "./npcs.ts";
 import { MISSIONS } from "./missions.ts";
 import { WORLD_OBJECT_BY_ID } from "./world.ts";
@@ -11,6 +11,12 @@ describe("dialogue", () => {
     for (const [id, c] of Object.entries(CHARACTERS) as [CharacterId, (typeof CHARACTERS)[CharacterId]][]) {
       if (bosses.has(c.object)) continue;
       expect(WORLD_OBJECT_BY_ID.get(c.object)?.name, id).toContain(c.name);
+      // The story cast (characters.json) has five idle lines each and talks with its steps' lines.
+      if (STORY_CAST.includes(id)) {
+        expect(dialogueFor(id, "idle").length, id).toBe(5);
+        expect(WORLD_OBJECT_BY_ID.get(c.object)?.look, id).toBe("character");
+        continue;
+      }
       expect(dialogueFor(id, "farewell").length, id).toBeGreaterThan(0);
       expect(dialogueFor(id, "idle").length, id).toBeGreaterThan(0);
       // Sela's greeting is her progress line (gleams.ts), the guides' first is GUIDES[].greeting.
@@ -31,6 +37,10 @@ describe("dialogue", () => {
 
   it("every mission's offer has a speaker, and every boss line is spoken", () => {
     for (const m of MISSIONS) expect(missionSpeaker(m.id), m.id).not.toBeNull();
+    // Story steps: the offer and the four other lines, each spoken by the step's giver.
+    for (const m of MISSIONS.filter((x) => x.chain)) {
+      for (const k of ["accept", "progress", "complete", "after"]) expect(SPOKEN_LINES.find((l) => l.id === `mission.${m.id}.${k}`)?.speaker, `${m.id}.${k}`).toBe(missionSpeaker(m.id));
+    }
     for (const b of BOSS_DEFS) for (const t of ["engage", "phase2", "defeat"]) expect(SPOKEN_LINES.some((l) => l.id === `boss.${b.id}.${t}`)).toBe(true);
   });
 

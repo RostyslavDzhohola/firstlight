@@ -4,15 +4,22 @@
 
 import type { BodyId } from "../planet/bodies.ts";
 import type { InvItem } from "../net/protocol.ts";
+import type { ChainId } from "./chains.ts";
+import { STORY_MISSIONS } from "./storyMissions.ts";
 
 export type MissionType = "hunt" | "find" | "reach" | "race" | "defend" | "collect";
-export type MissionId = "A1" | "A2" | "A3" | "H1" | "H2" | "H3" | "M1" | "M2" | "M3" | "A4" | "H4" | "T1" | "T2" | "T3" | "L1";
+export type MissionId = "A1" | "A2" | "A3" | "H1" | "H2" | "H3" | "M1" | "M2" | "M3" | "A4" | "H4" | "T1" | "T2" | "T3" | "L1"
+  // 2026-11-23, the writer's story (storyMissions.ts, chains.ts)
+  | "P1" | "P2" | "P4" | "AC1" | "AC2" | "AC3" | "HM1" | "HM2" | "HM3" | "LM1" | "LM2" | "LM3"
+  | "MR1" | "MR2" | "MR3" | "MR4" | "XW1" | "XW2" | "XW3" | "XW5" | "XW6";
 
 export interface HuntTarget {
   /** NPC def id as emitted in kill events by the NPC lane (e.g. "hopbit"). */
   npcKind: string;
   count: number;
   label: string;
+  /** This target's spawn area, instead of the mission's `place` (null: anywhere). */
+  place?: string | null;
 }
 
 export interface MissionDef {
@@ -58,6 +65,20 @@ export interface MissionDef {
   pitch: string;
   /** What the mission routes the player toward (content.md §5). */
   routes: string;
+  /** A step of a mission chain (chains.ts): the chain, its step number, and the step it requires done this life. */
+  chain?: ChainId;
+  step?: number;
+  requires?: MissionId;
+  /** The giver's other lines for a story step (the offer is `pitch`; dialogue.ts speaks them). */
+  lines?: StepLines;
+}
+
+/** What a story step's giver says besides the offer: on accepting, while it runs, on completing, and after. */
+export interface StepLines {
+  accept: string;
+  progress: string;
+  complete: string;
+  after: string;
 }
 
 export interface DefendWave {
@@ -229,6 +250,8 @@ export const MISSIONS: readonly MissionDef[] = [
     pitch: "See the moon? There's a hauler crashed up there, and something's nesting in it. The moon portal is right behind me.",
     routes: "Through the moon portal by Dawnpad; on Lumen, follow the crater rims to the broken hauler.",
   },
+  // ---------------------------------------------------------------- 2026-11-23: the writer's story (storyMissions.ts)
+  ...STORY_MISSIONS,
 ];
 
 export const MISSION_BY_ID: ReadonlyMap<string, MissionDef> = new Map(MISSIONS.map((m) => [m.id, m]));
@@ -276,8 +299,12 @@ export const MISSION_NPC_KINDS: readonly string[] = [...new Set(MISSIONS.flatMap
  * wilds and admin spawns) is for, ignoring quotas, or -1. The mission's place, if any, must match.
  */
 export function huntTargetIndex(def: MissionDef, npcKind: string, area: string | null): number {
-  if (!def.hunt || (def.hunt.place && area !== def.hunt.place)) return -1;
-  return def.hunt.targets.findIndex((t) => t.npcKind === npcKind);
+  if (!def.hunt) return -1;
+  return def.hunt.targets.findIndex((t) => {
+    if (t.npcKind !== npcKind) return false;
+    const place = t.place !== undefined ? t.place : def.hunt!.place;
+    return !place || area === place;
+  });
 }
 
 /**

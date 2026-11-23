@@ -81,6 +81,10 @@ export const PLACES: readonly PlaceDef[] = [
   // ---------------------------------------------------------------- Lumen (Arcadia's moon, levels 6–9)
   { id: "moonfall_pad", body: "lumen", name: "Moonfall Pad", kind: "pad", at: { pad: 0 }, radius: 12 },
   { id: "the_hush", body: "lumen", name: "the Hush", kind: "landmark", at: { mid: [3, 7] }, radius: 50 },
+
+  // ---------------------------------------------------------------- 2026-11-23, the writer's story (storyMissions.ts)
+  // HM3 The Low Pitch: a dry rise on Mourning Mere's shore, toward Lanternfall, clear of Ferryman's Isle.
+  { id: "choir_arch", body: "hollowmere", name: "the ruined choir-arch", kind: "landmark", at: { place: "mourning_mere" }, east: -91, north: 53, radius: 8 },
 ];
 
 export const PLACE_BY_ID: ReadonlyMap<string, PlaceDef> = new Map(PLACES.map((p) => [p.id, p]));

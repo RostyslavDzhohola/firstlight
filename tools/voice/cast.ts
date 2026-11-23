@@ -30,6 +30,18 @@ export const CAST: Record<SpeakerId, CastVoice> = {
   tidewrath: { voice: "am_onyx", speed: 0.9, fx: "asetrate=19200,aresample=24000,lowpass=f=2200,apad=pad_dur=0.3", note: "pitched down, under water" },
   hollowking: { voice: "bm_fable", speed: 0.88, fx: "asetrate=21600,aresample=24000,apad=pad_dur=0.8,aecho=0.8:0.6:180|360:0.32|0.18", note: "slowed, crypt echo" },
   receiver: { voice: "am_eric", speed: 0.95, fx: "highpass=f=380,lowpass=f=3000,acompressor=threshold=0.1:ratio=6,apad=pad_dur=0.2", note: "PA system" },
+  // The writer's story (2026-11-23, characters.json): each differs from whoever stands near them.
+  bramwell: { voice: [["bm_george", 0.5], ["bm_lewis", 0.5]], speed: 0.98, note: "quiet older scholar (Portus, by the Hall)" },
+  maren: { voice: "af_jessica", speed: 1.05, note: "brisk craftswoman (Portus)" },
+  davy: { voice: [["am_michael", 0.6], ["am_puck", 0.4]], speed: 1.14, note: "fast, curious youth (Portus)" },
+  rowan: { voice: [["am_onyx", 0.6], ["am_fenrir", 0.4]], speed: 0.88, note: "slow, gravelly fence-mender (Arcadia)" },
+  pippa: { voice: "af_river", speed: 1.02, note: "warm, breezy dyer (Arcadia)" },
+  maud: { voice: [["bf_alice", 0.6], ["bf_lily", 0.4]], speed: 0.94, note: "crisp, half-whispered bell-tuner (Hollowmere)" },
+  gideon: { voice: [["bm_daniel", 0.7], ["am_fenrir", 0.3]], speed: 0.9, note: "unhurried old boatman (Hollowmere)" },
+  tomas: { voice: [["am_eric", 0.5], ["am_onyx", 0.5]], speed: 1.0, note: "dry, clipped mechanic (Lumen)" },
+  vera: { voice: "af_nova", speed: 0.92, note: "calm, measured sky-counter (Lumen)" },
+  nadia: { voice: "af_alloy", speed: 1.05, note: "crisp, sardonic ex-auditor (Meridian)" },
+  harlan: { voice: [["am_fenrir", 0.6], ["am_echo", 0.4]], speed: 0.88, note: "laconic salt-hauler (Meridian)" },
   // Residents (residentLines.ts VOICES).
   brindle: { voice: "am_fenrir", speed: 0.95, note: "gruff hunter" },
   tamsin: { voice: "af_heart", speed: 0.95, note: "dreamy cartographer" },

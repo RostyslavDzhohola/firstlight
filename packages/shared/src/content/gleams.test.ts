@@ -14,7 +14,8 @@ import { MISSIONS } from "./missions.ts";
 import { TRAINING_DUMMIES } from "./onboarding.ts";
 import { objectPos, surfaceDistance, WORLD_OBJECT_BY_ID, WORLD_OBJECTS } from "./world.ts";
 
-const SITES = MISSIONS.flatMap((m) => [...(m.race?.rings ?? []), ...(m.collect?.pieces ?? []), ...(m.defend ? [m.defend.beacon] : [])].map((id) => ({ m, o: WORLD_OBJECT_BY_ID.get(id)! })));
+// The story's chain sites are checked the same way in story.test.ts.
+const SITES = MISSIONS.filter((m) => !m.chain).flatMap((m) => [...(m.race?.rings ?? []), ...(m.collect?.pieces ?? []), ...(m.defend ? [m.defend.beacon] : [])].map((id) => ({ m, o: WORLD_OBJECT_BY_ID.get(id)! })));
 
 describe("trial sites", () => {
   it("are dry, outside safe zones, clear of structures, boss arenas and egg parts", () => {

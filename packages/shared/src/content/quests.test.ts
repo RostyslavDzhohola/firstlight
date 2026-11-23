@@ -22,7 +22,11 @@ const itemExists = (id: string) => WEAPON_BY_ID.has(id) || COSMETIC_BY_ID.has(id
 describe("missions (content.md §5)", () => {
   it("keeps the 9 original guide missions first (ids by index), one hunt, find and reach per planet", () => {
     expect(MISSIONS.slice(0, 9).map((m) => m.id)).toEqual([...ERRAND_MISSIONS]);
-    expect(MISSIONS.map((m) => m.id)).toEqual([...ERRAND_MISSIONS, "A4", "H4", "T1", "T2", "T3", "L1"]);
+    expect(MISSIONS.map((m) => m.id)).toEqual([
+      ...ERRAND_MISSIONS, "A4", "H4", "T1", "T2", "T3", "L1",
+      // 2026-11-23, the writer's story (storyMissions.ts)
+      "P1", "P2", "P4", "AC1", "AC2", "AC3", "HM1", "HM2", "HM3", "LM1", "LM2", "LM3", "MR1", "MR2", "MR3", "MR4", "XW1", "XW2", "XW3", "XW5", "XW6",
+    ]);
     expect(unique(MISSIONS.map((m) => m.id))).toBe(true);
     for (const body of PLANET_IDS) {
       const ms = MISSIONS.slice(0, 9).filter((m) => m.body === body);
@@ -42,8 +46,11 @@ describe("missions (content.md §5)", () => {
     expect(nine.reduce((s, m) => s + m.reward.coins, 0)).toBe(1630);
     expect(MISSIONS.slice(0, 14).reduce((s, m) => s + m.reward.xp, 0)).toBe(14940);
     expect(MISSIONS.slice(0, 14).reduce((s, m) => s + m.reward.coins, 0)).toBe(2395);
-    expect(MISSIONS.reduce((s, m) => s + m.reward.xp, 0)).toBe(15590);
-    expect(MISSIONS.reduce((s, m) => s + m.reward.coins, 0)).toBe(2505);
+    expect(MISSIONS.slice(0, 15).reduce((s, m) => s + m.reward.xp, 0)).toBe(15590);
+    expect(MISSIONS.slice(0, 15).reduce((s, m) => s + m.reward.coins, 0)).toBe(2505);
+    // The story's 21 steps on the existing bodies (docs/story/missions.json as written).
+    expect(MISSIONS.slice(15).reduce((s, m) => s + m.reward.xp, 0)).toBe(24970);
+    expect(MISSIONS.slice(15).reduce((s, m) => s + m.reward.coins, 0)).toBe(3995);
   });
 
   it("gives the Three Gleams from Sela Marchbank in Portus: one trial per planet, each a different new type", () => {
@@ -79,7 +86,16 @@ describe("missions (content.md §5)", () => {
       // A hunt with no place counts kills anywhere on the body: its wilds and its wild sites' guardians and packs too.
       const sites = m.hunt.place ? [] : wildSitesOn(m.body).flatMap((s) => [s.guardian.kind, ...s.pack.map((p) => p.kind)]);
       const spawnable = new Set([...areas.flatMap(kinds), ...sites, ...(m.hunt.place ? [] : PLANET_WILDS[m.body].groups.flatMap((g) => g.members.map((x) => x.kind)))]);
-      for (const t of m.hunt.targets) expect(spawnable.has(t.npcKind), `${m.id}: ${t.npcKind} spawns in ${m.hunt.place ?? m.body}`).toBe(true);
+      for (const t of m.hunt.targets) {
+        if (t.place === undefined) {
+          expect(spawnable.has(t.npcKind), `${m.id}: ${t.npcKind} spawns in ${m.hunt.place ?? m.body}`).toBe(true);
+          continue;
+        }
+        // A target with its own place (or none: anywhere on the body) spawns there.
+        const own = NPC_AREAS.filter((a) => a.planet === m.body && (!t.place || a.id === t.place));
+        const anywhere = t.place ? [] : PLANET_WILDS[m.body].groups.flatMap((g) => g.members.map((x) => x.kind));
+        expect(new Set([...own.flatMap(kinds), ...anywhere]).has(t.npcKind), `${m.id}: ${t.npcKind} spawns in ${t.place ?? m.body}`).toBe(true);
+      }
       // A hunt that leads to a wild site: the site is on the mission's body and one of its targets lives there.
       if (m.hunt.site) {
         const site = wildSitesOn(m.body).find((s) => s.id === m.hunt!.site);

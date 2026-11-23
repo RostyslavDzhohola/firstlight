@@ -10,7 +10,7 @@
 
 import { BOSS_DEFS } from "./npcs.ts";
 import { GLEAMS } from "./gleams.ts";
-import { GUIDES, MISSIONS, missionGiver } from "./missions.ts";
+import { GUIDES, MISSIONS, missionGiver, type StepLines } from "./missions.ts";
 import { RESIDENT_LINES, type Voice } from "./residentLines.ts";
 
 /** A named character who speaks, keyed by the world object you talk to (content/world.ts). */
@@ -27,8 +27,27 @@ export const CHARACTERS = {
   tidewrath: { name: "Tidewrath", object: "tidewrath" },
   hollowking: { name: "The Hollow King", object: "hollow_king" },
   receiver: { name: "The Receiver", object: "the_receiver" },
+  // 2026-11-23, the writer's story (docs/story/characters.json; world objects in storyWorld.ts)
+  bramwell: { name: "Bramwell Holt", object: "bramwell_holt" },
+  maren: { name: "Maren Kettle", object: "maren_kettle" },
+  davy: { name: "Davy Calkin", object: "davy_calkin" },
+  rowan: { name: "Rowan Bale", object: "rowan_bale" },
+  pippa: { name: "Pippa Fallow", object: "pippa_fallow" },
+  maud: { name: "Maud Corbel", object: "maud_corbel" },
+  gideon: { name: "Gideon Rush", object: "gideon_rush" },
+  tomas: { name: "Tomas Kerr", object: "tomas_kerr" },
+  vera: { name: "Vera Halstead", object: "vera_halstead" },
+  nadia: { name: "Nadia Pelham", object: "nadia_pelham" },
+  harlan: { name: "Harlan Croft", object: "harlan_croft" },
 } as const;
 export type CharacterId = keyof typeof CHARACTERS;
+
+/**
+ * The writer's story cast (2026-11-23): they have idle lines only. Pressing E at one, they say what
+ * fits (game/npcTalk.ts storyLine): the offer of a step they have for you, its progress line while
+ * you're on it, the after line of the last one you finished, else an idle line.
+ */
+export const STORY_CAST: readonly CharacterId[] = ["bramwell", "maren", "davy", "rowan", "pippa", "maud", "gideon", "tomas", "vera", "nadia", "harlan"];
 
 export const CHARACTER_BY_OBJECT: ReadonlyMap<string, CharacterId> = new Map(
   (Object.keys(CHARACTERS) as CharacterId[]).map((c) => [CHARACTERS[c].object, c]),
@@ -112,6 +131,96 @@ export const DIALOGUE: readonly DialogueLine[] = [
   ...D("ostrow", "greet", ["Waystation Supply. Take a number. You are the number. Go ahead.", "Purchase, return, or complaint? Complaints are closed."]),
   ...D("ostrow", "farewell", ["Transaction complete. Please exit through the dangerous part.", "Your receipt is the feeling of being better armed."]),
   ...D("ostrow", "idle", ["Form twelve-B, request for shade. Denied. Again."]),
+
+  // ---------------------------------------------------------------- 2026-11-23, the writer's story (characters.json)
+  // Bramwell Holt, Keeper of the Hall of Firsts (Portus). Quietly enthusiastic, scholarly, fond of footnotes.
+  ...D("bramwell", "idle", [
+    "Every plaque in the Hall is warm today. Brass shouldn't hold heat without a fire.",
+    "I keep the names straight. Somebody has to, or the worlds start repeating themselves.",
+    "Funny thing about old maps: the margins usually tell more truth than the drawing.",
+    "Sela lights the lamps, Juno balances the till, and I dust the history. Fair trade.",
+    "If you spot a three-notch stamp out past the portals, write it down. Please.",
+  ]),
+  // Maren Kettle, Portal Glazier (Portus). Brisk, practical, glass and masonry metaphors.
+  ...D("maren", "idle", [
+    "Hear that hum in the stonework? Good stone doesn't sing unless it's stressed.",
+    "Never rush an anneal. Cool glass too fast and it remembers the grudge.",
+    "Everyone walks through the arches; nobody checks the mortar.",
+    "Portus holds together because three of us keep our hands dirty. Don't tell Juno.",
+    "Bring me clean stone and I'll keep the roads open. Simple bargain.",
+  ]),
+  // Davy Calkin, Harbour Bell-Runner (Portus). Fast, curious, answers his own questions.
+  ...D("davy", "idle", [
+    "Fresh off a portal? Which one? Wait, let me guess by the mud on your boots.",
+    "Fifteen hundred coins for a Horse Whistle. I've got forty-two. Practically halfway.",
+    "I'd go to Scoria myself today, really, only somebody has to mind the supply board.",
+    "Saw a Woolback right outside the East Gate earlier. Bold little thing. Stared right at me.",
+    "If you hear anything odd out past the arches, tell me first. Bramwell takes forever to react.",
+  ]),
+  // Rowan Bale, Fence-Mender (Dawnpad). Slow, gravelly, dry country humour.
+  ...D("rowan", "idle", [
+    "Fixed that stone wall Tuesday. Wednesday it was two paces closer to the lake. Cheeky rock.",
+    "Lark watches the sheep. I watch the fence. Fence usually behaves better.",
+    "Square rocks, square bugs, round hill. Somebody got tired halfway through building Arcadia.",
+    "Don't sit on a warm voxel brick. It'll hum your trousers right off the bench.",
+    "Good fence takes plumb line, sweat, and not asking why the clover glows after rain.",
+  ]),
+  // Pippa Fallow, Woolback Dyer and Kite-Tailor (Dawnpad). Warm, breezy, distracted by the wind.
+  ...D("pippa", "idle", [
+    "Wind's from the west today. Marigold weather, definitely not indigo weather.",
+    "If I stitch a banner wide enough, Odile might see it from Lumen and wave back.",
+    "Woolback tufts take clover dye lovely, once you convince the Woolback to hold still.",
+    "Saw a Bramblehorn on the ridge this morning. Very polite. I walked the other way fast.",
+    "Pell says nobody buys kite silk. Pell has clearly never watched Lark lose a kite.",
+  ]),
+  // Maud Corbel, Bell-Tuner (Lanternfall). Crisp, rhythmic, half-whispered.
+  ...D("maud", "idle", [
+    "Listen. Flat by half a note. Even the bog knows something is pulling sharp.",
+    "A cracked bell still rings, only it tells the wrong news.",
+    "Mabry counts the names; I count the echoes. Lately there are more echoes than names.",
+    "Bronze remembers the furnace it came from. Ours is remembering very loudly tonight.",
+    "Step softly past the posts. Good iron hates a careless boot.",
+  ]),
+  // Gideon Rush, Retired Fen-Boatman (Lanternfall). Unhurried, wry, calm about alarming facts.
+  ...D("gideon", "idle", [
+    "Never trust clear water in a bog. If you can see the mud, the mud can see you.",
+    "My knees retired five years back. My curiosity hasn't filed its notice yet.",
+    "Fenstalker's out in the shallows again. Leave it its fish and it'll leave you your ribs.",
+    "Folks ask what's under my skiff. Timber and moss, mostly. No need to look.",
+    "Nell sells good lamp oil. Buy two tins if the fog's sitting low on the reeds.",
+  ]),
+  // Tomas Kerr, Salvage Mechanic (Moonfall Pad). Dry, clipped, gentle about broken machines.
+  ...D("tomas", "idle", [
+    "Quarter gravity makes heavy salvage easy until it drifts off into a crater.",
+    "Odile named the wreck Quietfall. Fair name. Engines cut dead before she even grazed dust.",
+    "Glimmerhops chew copper insulation. Don't ask why. Just keep your boots moving.",
+    "Oversight builds freighters cheap and bolts the cargo locks twice. Tells you plenty.",
+    "Look up at Arcadia long enough and you forget this rock is mostly broken glass and silt.",
+  ]),
+  // Vera Halstead, Sky-Counter (Moonfall Pad). Calm, measured, softly awed.
+  ...D("vera", "idle", [
+    "Three seconds of dim, every hour on the hour. Arcadia doesn't notice. Up here you can't miss it.",
+    "No wind, no clouds, no excuses for a sloppy measurement.",
+    "Odile talks to her instruments. I mostly listen to the sky. Between us we're good company.",
+    "Look past Arcadia's rim when the dark settles. There's a red ember out there that wasn't bright last month.",
+    "Walk gently. Footprints stay here until a Cratermaw decides to rearrange the crater.",
+  ]),
+  // Nadia Pelham, Former Oversight Line-Auditor (Waystation Nine). Crisp, sardonic.
+  ...D("nadia", "idle", [
+    "Oversight calls it resource alignment. Everywhere else calls it theft with a letterhead.",
+    "Rook steals their memos; I read the spreadsheets. Trust me, the spreadsheets are scarier.",
+    "Ostrow still asks for form numbers out of habit. Took me six months to stop doing the same.",
+    "Look at those billboards. Nobody out here buys anything. Ask yourself what the wiring's really for.",
+    "Keep moving on the salt flats. Standing still counts as loitering, and loitering gets mortared.",
+  ]),
+  // Harlan Croft, Salt-Hauler (Waystation Nine). Laconic, dry as chalk.
+  ...D("harlan", "idle", [
+    "Salt eats boots. Oversight eats everything else. Buy spare laces.",
+    "Long Haul's still half full of copper. Just got a lot of angry suits sitting on it.",
+    "Dunebreaker rolls straight. Step sideways, keep your chin up, don't wave red cloth.",
+    "Met an Associate once with a cracked visor. Looked tired. Didn't think clones got tired.",
+    "Shade's worth ten coins an hour out here. Ostrow'd charge twenty.",
+  ]),
 ];
 
 export const DIALOGUE_BY_ID: ReadonlyMap<string, DialogueLine> = new Map(DIALOGUE.map((l) => [l.id, l]));
@@ -146,9 +255,14 @@ const BOSS_CHARACTER: Record<string, CharacterId> = { tidewrath: "tidewrath", ho
 export const spokenId = {
   guideGreeting: (body: keyof typeof GUIDES) => `${GUIDE_CHARACTER[body]}.greet.0`,
   mission: (id: string) => `mission.${id}`,
+  /** A story step's other lines (missions.ts StepLines): `mission.<id>.accept` … `.after`. */
+  step: (id: string, kind: keyof StepLines) => `mission.${id}.${kind}`,
   gleams: (k: keyof typeof GLEAMS.lines | "greeting") => `sela.${k}`,
   boss: (bossId: string, trigger: "engage" | "phase2" | "defeat") => `boss.${bossId}.${trigger}`,
 };
+
+/** The story steps' lines beyond the offer, in the order a player hears them. */
+export const STEP_KINDS: readonly (keyof StepLines)[] = ["accept", "progress", "complete", "after"];
 
 /** A line with a slot ({you}, {place}…) can't be recorded once, so only slot-free lines are spoken. */
 export const hasSlots = (text: string) => /\{[a-z]+\}/.test(text);
@@ -158,6 +272,7 @@ export const SPOKEN_LINES: readonly SpokenLine[] = [
   ...(Object.keys(GUIDES) as (keyof typeof GUIDES)[]).map((b) => ({ id: spokenId.guideGreeting(b), speaker: GUIDE_CHARACTER[b], text: GUIDES[b].greeting })),
   ...DIALOGUE.map((l) => ({ id: l.id, speaker: l.who, text: l.text })),
   ...MISSIONS.map((m) => ({ id: spokenId.mission(m.id), speaker: missionSpeaker(m.id)!, text: m.pitch })),
+  ...MISSIONS.flatMap((m) => (m.lines ? STEP_KINDS.map((k) => ({ id: spokenId.step(m.id, k), speaker: missionSpeaker(m.id)!, text: m.lines![k] })) : [])),
   { id: spokenId.gleams("greeting"), speaker: "sela", text: GLEAMS.greeting },
   ...(Object.keys(GLEAMS.lines) as (keyof typeof GLEAMS.lines)[]).map((k) => ({ id: spokenId.gleams(k), speaker: "sela" as const, text: GLEAMS.lines[k] })),
   ...BOSS_DEFS.flatMap((b) =>

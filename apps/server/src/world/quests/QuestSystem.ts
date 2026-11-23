@@ -11,6 +11,7 @@ import { COSMETIC_BY_ID, COSMETIC_SLOTS, isEggItem, isExtraCosmetic, itemName, i
 import { MEDAL_BY_ID, MEDAL_RULES } from "@firstlight/shared/content/medals";
 import { ERRAND_MISSIONS, huntCredit, huntTargetIndex, MISSION_BY_ID, missionGiver, missionGoal, trackedMission, type MissionDef } from "@firstlight/shared/content/missions";
 import { GLEAMS, gleamsWon } from "@firstlight/shared/content/gleams";
+import { requirementMet } from "@firstlight/shared/content/chains";
 import { offsetDir, padName, placeDir } from "@firstlight/shared/content/places";
 import { BOSS_FIRSTS, EGG_BY_ID, type EggId } from "@firstlight/shared/content/secrets";
 import { buyBlock, SHOP_SPOTS, shopSpotAt, type ShopSpot } from "@firstlight/shared/content/shops";
@@ -736,11 +737,15 @@ export class QuestSystem implements RoomSystem {
       this.toast(a, `Mission abandoned: ${def.name}`, "info");
       return;
     }
-    // The giver hands it out: the planet's guide, or Sela Marchbank in Portus for the Three Gleams.
+    // The giver hands it out: the planet's guide, Sela Marchbank in Portus for the Three Gleams, or a
+    // story character (storyWorld.ts) for a chain step, wherever the step is played.
     const giver = WORLD_OBJECT_BY_ID.get(missionGiver(def))!;
-    if (giver.body !== this.body) return c.send("denied", { action: "mission", reason: def.giver ? "giver elsewhere" : "wrong planet" });
-    if (!this.near(a, giver, 3)) return c.send("denied", { action: "mission", reason: def.giver ? "giver too far" : "too far" });
+    const who = { who: giver.name, where: giver.body };
+    if (giver.body !== this.body) return c.send("denied", { action: "mission", reason: def.giver ? "giver elsewhere" : "wrong planet", ...who });
+    if (!this.near(a, giver, 3)) return c.send("denied", { action: "mission", reason: def.giver ? "giver too far" : "too far", ...who });
     if (have) return c.send("denied", { action: "mission", reason: have.done ? "done this life" : "active" });
+    // A chain step (chains.ts) waits for the step it requires, done in this life.
+    if (!requirementMet(def, list)) return c.send("denied", { action: "mission", reason: "requires", needs: MISSION_BY_ID.get(def.requires!)?.name ?? def.requires });
     const counts = def.hunt ? def.hunt.targets.map(() => 0) : def.collect ? def.collect.pieces.map(() => 0) : null;
     list.push({ id, progress: 0, done: false, ...(counts ? { counts } : {}) });
     a.youDirty = true;

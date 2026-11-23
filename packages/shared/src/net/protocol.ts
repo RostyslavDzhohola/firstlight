@@ -269,7 +269,7 @@ export type ServerMessages = {
   swing: { by: string; weapon: number; heavy: boolean; hits: number };
   /** The server refused an action (`reason` is short and human-readable). */
   /** A request was refused. `req`: the number a `cast` was sent with, when it had one. */
-  denied: { action: string; reason: string; req?: number };
+  denied: { action: string; reason: string; req?: number; /** mission refusals: the giver's name and body (2026-11-23) */ who?: string; where?: string; /** "requires": the step to finish first */ needs?: string };
   /** Admins: the real character is saved and may move into the sandbox now (join it through /api/play with `sandbox`). */
   sandbox: { home: BodyId };
   /** To the attacker only: a hit landed on an NPC that took no damage (spawning, evading, a shield). */

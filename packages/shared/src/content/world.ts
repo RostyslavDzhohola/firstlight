@@ -10,6 +10,7 @@ import { MAIN_PAD, offsetDir, place, placeDir } from "./places.ts";
 import { SHOP_SPOT_BY_ID, SHOP_SPOTS, type ShopSpot } from "./shops.ts";
 import type { EggId } from "./secrets.ts";
 import type { MissionId } from "./missions.ts";
+import { STORY_OBJECTS } from "./storyWorld.ts";
 
 /** How a player uses it: press E nearby, walk into it, shoot it, or look only. */
 export type Trigger = "interact" | "enter" | "shoot" | "none";
@@ -20,7 +21,9 @@ export type ObjectLook =
   | "bowl" | "cabinet" | "button" | "plaque" | "burrow" | "lantern" | "ferry" | "chest"
   | "rope" | "well" | "altar" | "safe" | "poster" | "mirror" | "lamp" | "hatch" | "pod"
   // 2026-11-12, the new objective types and the Three Gleams (gleams.ts)
-  | "ring" | "beacon" | "shard" | "curator" | "vault";
+  | "ring" | "beacon" | "shard" | "curator" | "vault"
+  // 2026-11-23, the writer's story (storyWorld.ts): a named character who talks, and a find mission's relic
+  | "character" | "relic";
 
 export interface WorldObjectDef {
   id: string;
@@ -162,6 +165,9 @@ export const WORLD_OBJECTS: readonly WorldObjectDef[] = [
 
   // Lumen (#6): the stranded surveyor at Moonfall Pad.
   O({ id: "guide_lumen", body: "lumen", place: "moonfall_pad", east: 4.5, north: -3, look: "guide", name: "Surveyor Odile", trigger: "interact", range: 3 }),
+
+  // ---------------------------------------------------------------- 2026-11-23: the writer's story (storyWorld.ts)
+  ...STORY_OBJECTS,
 ];
 
 export const WORLD_OBJECT_BY_ID: ReadonlyMap<string, WorldObjectDef> = new Map(WORLD_OBJECTS.map((o) => [o.id, o]));
