@@ -62,3 +62,6 @@ SYSTEM_FACTORIES.push(createResidentSpeech);
 SYSTEM_FACTORIES.push(createFunnelSystem);
 // Progress lane (#81): the build tree (spend, respec, `you.tree`); its effects are read where each number is used.
 SYSTEM_FACTORIES.push(createTreeSystem);
+// Worlds lane (2026-11-23): public world events (skyfall, surge, herd) on bodies in WORLD_EVENT_BODIES.
+import { createWorldEventSystem } from "./worldEvents.ts";
+SYSTEM_FACTORIES.push(createWorldEventSystem);

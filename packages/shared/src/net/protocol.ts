@@ -331,7 +331,38 @@ export type ServerMessages = {
   news: { kind: "gleam" | "vault"; name: string; mission?: string };
   /** A resident said a line (`speak`), rendered by the server, to everyone within 30 m. `to`: the session it answers. Older clients ignore it. */
   speech: { by: string; text: string; to?: string; line: string };
+  /** A world event (content/worldEvents.ts) started, moved, changed or ended; every event live on the body is sent again on join. Older clients ignore it. */
+  worldEvent: WorldEventMsg;
 };
+
+/**
+ * One world event as everyone on the body sees it. `pos` is where it is now (the landing spot, the
+ * ring's centre, the herd's middle); `from` is where a skyfall's trail starts, `to` a herd's goal.
+ * `endsAt` (server ms epoch): when a falling cache lands, or when the event ends if nobody comes.
+ * `progress`/`goal`: guards down, waves cleared, or herd left of how many. `xp`/`coins`: on `done`,
+ * sent to each paid player alone, their share.
+ */
+export interface WorldEventMsg {
+  id: string;
+  kind: "skyfall" | "surge" | "herd";
+  name: string;
+  blurb: string;
+  state: "falling" | "waiting" | "live" | "done" | "failed" | "gone";
+  pos: [number, number, number];
+  radius: number;
+  level: number;
+  /** The wild site it is near (its name), if any. */
+  near: string | null;
+  endsAt: number;
+  progress: number;
+  goal: number;
+  /** Surge: players inside the ring now. */
+  inside?: number;
+  from?: [number, number, number];
+  to?: [number, number, number];
+  xp?: number;
+  coins?: number;
+}
 
 /**
  * A timed-objective attempt (missions race / defend / collect). `leftMs` is the clock left when sent

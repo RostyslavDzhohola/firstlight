@@ -11,6 +11,8 @@ import {
 } from "./model.ts";
 import { BLOCK_CAP, buildStats, TREE } from "../../packages/shared/src/content/tree.ts";
 import { WISHFALL } from "../../packages/shared/src/content/spells.ts";
+import { WILD_SITES } from "../../packages/shared/src/content/wildSites.ts";
+import { WORLD_EVENT_KINDS, WORLD_EVENT_MINUTES, worldEventKinds, worldEventXp } from "../../packages/shared/src/content/worldEvents.ts";
 
 export interface Check {
   id: string;
@@ -64,6 +66,9 @@ export const TELEGRAPH_S = 1.2;
 export const BUILD_EDGE: [number, number] = [1, 1.45];
 /** #81: through a guard, a build's nodes let at least this share of what a plain guard lets through (a guard is never a wall). */
 export const GUARD_KEEP = 0.5;
+
+/** World events (content §3.10): a share per minute of the event against farming per minute at its level. */
+export const EVENT_RATE: [number, number] = [0.5, 2];
 
 /** Every band check, in one model run (the model's per-run memo: model.ts oneRun). */
 export function checks(): Check[] {
@@ -158,6 +163,21 @@ function allChecks(): Check[] {
     const nb = (prog[i - 1]!.minutes + prog[i + 1]!.minutes) / 2;
     const k = r.minutes / nb;
     add({ id: `xp.step.L${r.level}`, what: `L${r.level} minutes ÷ neighbours' mean`, value: fmt(k), band: "≤ 2 and ≤ 15 min", ok: k <= 2 && r.minutes <= 15, source: "D-balance-1 (no level twice its neighbours)" });
+  }
+  // --- world events (content §3.10): one share over the event's usual minutes ÷ farming XP per minute at
+  // that level, at every level an event can run (its sites' upper bands). Above the band, joining events
+  // would beat the route; below it, nobody would walk over.
+  const eventLevels = [...new Set(WILD_SITES.filter((s) => worldEventKinds(s.body).length).map((s) => s.levels[1]))].filter((L) => L < 20);
+  for (const kind of WORLD_EVENT_KINDS) {
+    let lo = Infinity, hi = 0;
+    for (const L of eventLevels) {
+      const row = prog.find((r) => r.level === L);
+      if (!row || !row.xpPerMin) continue;
+      const k = worldEventXp(kind, L) / WORLD_EVENT_MINUTES[kind] / row.xpPerMin;
+      lo = Math.min(lo, k);
+      hi = Math.max(hi, k);
+    }
+    add({ id: `event.${kind}.rate`, what: `${kind}: a share per minute ÷ farming XP per minute (lowest–highest over levels ${eventLevels.join(", ")})`, value: `${fmt(lo)}–${fmt(hi)}`, band: `${EVENT_RATE[0]}–${EVENT_RATE[1]}`, ok: inBand(lo, ...EVENT_RATE) && inBand(hi, ...EVENT_RATE), source: "worlds lane (D-worlds-2): XP per hour stays in band" });
   }
   for (const a of affordability(prog)) {
     const slack = a.item.startsWith("Heavy") ? 3 : 1;
