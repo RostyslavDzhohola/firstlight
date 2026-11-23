@@ -19,6 +19,8 @@ import { applyLabelFade } from "../render/labelFade.ts";
 import { applyOccluderFade } from "../render/occluderFade.ts";
 import { TOWN_BODY } from "@firstlight/shared/planet/sites";
 import { KEEPER_STALL, type StallBox } from "./stallCamera.ts";
+import { CosmeticRig } from "../render/Cosmetics.ts";
+import { CAST_LOOKS, useMaterials } from "./storyCast.ts";
 import mirrorWallUrl from "./assets/mirror-wall.png?no-inline";
 import mirrorGlassUrl from "./assets/mirror-glass.png?no-inline";
 
@@ -157,6 +159,8 @@ const ICONS: Record<string, string> = { dew: "◇", root: "⋎", bloom: "✿", r
 
 export interface QuestWorldState {
   activeMissions: Set<string>;
+  /** Story characters with a step the player can take now (a marker floats over them). */
+  givers?: ReadonlySet<string>;
   cosmeticsExtras?: boolean;
   /** Gleams won this life (gleams.ts): the Gleam Vault lights one socket per gleam. */
   gleams?: number;
@@ -174,6 +178,9 @@ interface Prop {
   facing?: THREE.Vector3;
   /** The Gleam Vault's three sockets (lit per gleam won). */
   sockets?: THREE.Mesh[];
+  /** A story character's catalogue cosmetics, and the marker over them while they have a step for you. */
+  rig?: CosmeticRig;
+  marker?: THREE.Object3D;
 }
 
 
@@ -194,6 +201,7 @@ export class QuestWorld {
 
   constructor(scene: THREE.Scene, body: BodyId, terrain: Terrain) {
     this.body = body;
+    useMaterials((c, o) => std(c, { ...o, fade: true })); // props dissolve with their character (D-view-5)
     scene.add(this.group);
     for (const def of objectsOn(body)) {
       const p = objectPos(def, (x, y, z) => terrain.groundHeight(x, y, z));
@@ -223,7 +231,7 @@ export class QuestWorld {
    */
   private faceInward() {
     for (const p of this.props) {
-      if (p.def.look !== "keeper" && p.def.look !== "guide" && p.def.look !== "hall" && p.def.look !== "curator" && p.def.look !== "vault") continue;
+      if (p.def.look !== "keeper" && p.def.look !== "guide" && p.def.look !== "hall" && p.def.look !== "curator" && p.def.look !== "vault" && p.def.look !== "character") continue;
       const up = p.pos.clone().normalize();
       const anchor = this.body === "portus" ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(...placeDir(p.def.place));
       const toward = anchor.multiplyScalar(p.pos.length()).sub(p.pos);
@@ -307,6 +315,38 @@ export class QuestWorld {
         const l = label(d.name, "The Three Gleams · E to talk", "#ffe6a8");
         l.position.set(0, 2.75, 0);
         r.add(l);
+        break;
+      }
+      case "character": {
+        // A story character (2026-11-23, world/storyCast.ts): their look on the shared rig, their
+        // cosmetics and prop, their name and role, and a gold marker while they have a step for you.
+        const cast = CAST_LOOKS[d.id] ?? { palette: 0, starter: 1, look: 0, wear: "", role: "", prop: null };
+        p.npc = new AvatarView(cast.palette, cast.starter, cast.look);
+        p.npc.root.userData.occluderFade = true;
+        this.group.add(p.npc.root);
+        if (cast.wear) (p.rig = new CosmeticRig(p.npc)).set(cast.wear);
+        if (cast.prop) p.npc.attach(cast.prop.socket, cast.prop.build());
+        const l = label(d.name, `${cast.role} · E to talk`);
+        l.position.set(0, 2.5, 0);
+        r.add(l);
+        const marker = new THREE.Group();
+        marker.add(mesh(new THREE.OctahedronGeometry(0.16, 0), glow(0xffd27a, 3), 0, 0, 0));
+        marker.add(mesh(new THREE.ConeGeometry(0.09, 0.3, 4), glow(0xffd27a, 3), 0, -0.3, 0).rotateX(Math.PI));
+        marker.position.set(0, 3.25, 0);
+        marker.visible = false;
+        r.add(marker);
+        p.marker = marker;
+        p.spin = marker;
+        break;
+      }
+      case "relic": {
+        // A find mission's relic (story steps): a small brass thing glowing on a flat stone, with a beam.
+        r.add(mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.22, 7), std(0x6a6470, { rough: 0.95 }), 0, 0.11, 0));
+        const item = mesh(new THREE.OctahedronGeometry(0.16, 0), std(0xc9a46a, { metal: 0.7, emissive: 0.5 }), 0, 0.6, 0);
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 6, 12, 1, true), glow(0xffd166, 1.2, 0.18));
+        beam.position.y = 3;
+        r.add(item, beam);
+        p.bob = item;
         break;
       }
       case "vault": {
@@ -597,7 +637,11 @@ export class QuestWorld {
       if (p.def.egg && EGG_BY_ID.get(p.def.egg)?.extra) p.root.visible = !!st.cosmeticsExtras;
       if (p.def.mission) p.root.visible = st.activeMissions.has(p.def.mission);
       if (p.bob) p.bob.position.y = (p.def.look === "ferry" ? 0.3 : p.def.look === "altar" ? 2.4 : p.def.look === "bowl" ? 1.0 : p.def.look === "keeper" ? 1.3 : 0.6) + Math.sin(this.t * 2 + p.pos.x) * 0.06;
-      if (p.spin) p.spin.rotation.y = p.def.look === "curator" ? this.t * 0.7 : Math.sin(this.t * 0.8) * 0.4;
+      if (p.spin) p.spin.rotation.y = p.def.look === "curator" || p.def.look === "character" ? this.t * 0.7 : Math.sin(this.t * 0.8) * 0.4;
+      if (p.marker) {
+        p.marker.visible = !!st.givers?.has(p.def.id);
+        p.marker.position.y = 3.25 + Math.sin(this.t * 2.2) * 0.08;
+      }
       if (p.sockets) {
         const n = st.gleams ?? 0;
         const lit = [0xffd166, 0x8fe8ff, 0xff9ec4];
@@ -617,7 +661,10 @@ export class QuestWorld {
 
   /** Leaving the body: NPC figures, then every geometry, label texture and one-off material here. */
   dispose() {
-    for (const p of this.props) p.npc?.dispose();
+    for (const p of this.props) {
+      p.rig?.dispose();
+      p.npc?.dispose();
+    }
     this.group.removeFromParent();
     disposeTree(this.group, (r) => shared.has(r));
     this.hallTexture = null;

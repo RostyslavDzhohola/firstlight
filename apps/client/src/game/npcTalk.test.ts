@@ -18,3 +18,17 @@ describe("who says what", () => {
     expect(pickLine([], undefined)).toBeNull();
   });
 });
+
+describe("the story cast (2026-11-23)", () => {
+  it("says the offer of a step they have for you, else the progress of yours, else the after line, else an idle line", async () => {
+    const { storyLineIds } = await import("./npcTalk.ts");
+    expect(storyLineIds("bramwell_holt", [])).toEqual(["mission.XW1"]);
+    expect(storyLineIds("bramwell_holt", [{ id: "XW1", done: false }])).toEqual(["mission.XW1.progress"]);
+    expect(storyLineIds("bramwell_holt", [{ id: "XW1", done: true }])).toEqual(["mission.XW1.after"]);
+    // The hand-off: Tomas on Lumen offers the main quest's second step before his own chain.
+    expect(storyLineIds("tomas_kerr", [{ id: "XW1", done: true }])).toEqual(["mission.XW2"]);
+    expect(storyLineIds("tomas_kerr", [])).toEqual(["mission.LM1"]);
+    // Someone who gives nothing: their idle lines.
+    expect(storyLineIds("davy_calkin", [])).toEqual(DIALOGUE.filter((l) => l.who === "davy" && l.kind === "idle").map((l) => l.id));
+  });
+});

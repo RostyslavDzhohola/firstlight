@@ -6,6 +6,7 @@
 
 import type { BodyId } from "@firstlight/shared";
 import { MISSION_BY_ID, missionGoal, trackedMission } from "@firstlight/shared/content/missions";
+import { stepLabel } from "@firstlight/shared/content/chains";
 import type { MissionLine } from "./hud.ts";
 import { missionColour } from "./missionColour.ts";
 
@@ -46,7 +47,8 @@ export function trackerRows(missions: readonly TrackerMission[], body: BodyId, o
     return {
       id: m.id,
       title: def.name,
-      detail: elsewhere ? `On ${cap(def.body)} · ${def.objective}` : def.objective,
+      // A story step names its chain and step (2026-11-23): "The Draft of First Light · 1 of 7 · …".
+      detail: `${def.chain ? `${stepLabel(def)} · ` : ""}${elsewhere ? `On ${cap(def.body)} · ${def.objective}` : def.objective}`,
       progress: m.done ? "Done" : `${m.progress}/${m.goal ?? missionGoal(def)}`,
       state: m.done ? "done" : m === tracked ? "tracked" : "open",
       ...(m === trial ? { trial: true } : {}),

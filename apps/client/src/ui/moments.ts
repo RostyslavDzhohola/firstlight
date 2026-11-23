@@ -8,6 +8,8 @@ import { GLEAMS, gleamsWon } from "@firstlight/shared/content/gleams";
 import { isExtraCosmetic, itemName } from "@firstlight/shared/content/items";
 import { MEDAL_BY_ID } from "@firstlight/shared/content/medals";
 import { MISSION_BY_ID, type MissionDef } from "@firstlight/shared/content/missions";
+import { CHAIN_BY_ID, nextStep } from "@firstlight/shared/content/chains";
+import { WORLD_OBJECT_BY_ID } from "@firstlight/shared/content/world";
 import { SPELLS, type SpellDef } from "@firstlight/shared/content/spells";
 import type { InvItem } from "@firstlight/shared/net/protocol";
 import type { SoundName } from "../audio/sounds.ts";
@@ -15,7 +17,7 @@ import { spellGains } from "../game/spellInfo.ts";
 import { playerMaxHp } from "@firstlight/shared/content/tree";
 import { HOTKEYS } from "../game/keys.ts";
 
-export type MomentKind = "level" | "spell" | "mission" | "trial" | "gleam" | "vault" | "medal";
+export type MomentKind = "level" | "spell" | "mission" | "trial" | "gleam" | "vault" | "medal" | "story";
 
 export interface Moment {
   kind: MomentKind;
@@ -116,6 +118,8 @@ export function missionMoments(id: string, xp: number, coins: number, missions: 
   const out: Moment[] = [];
   if (isTimed(def)) out.push({ kind: "trial", kicker: "Trial won", title: def.name, reward: rewardLine(xp, coins, [trialFeat(def), items].filter(Boolean).join(" · ")), sprite: "trophy", ms: HOLD_MS });
   else out.push({ kind: "mission", kicker: "Mission complete", title: def.name, reward: rewardLine(xp, coins, items), sprite: "flag", ms: HOLD_MS });
+  const story = storyMoment(def);
+  if (story) out.push(story);
   if (def.trial) {
     const total = GLEAMS.trials.length;
     const won = Math.min(total, gleamsWon([...missions.filter((m) => m.id !== id), { id, done: true }]));
@@ -125,6 +129,22 @@ export function missionMoments(id: string, xp: number, coins: number, missions: 
     });
   }
   return out;
+}
+
+/**
+ * A story step done (2026-11-23, chains.ts): the chapter, the step's name and its giver's completion
+ * line, with who gives the next step and where ("Next: Tomas Kerr on Lumen").
+ */
+export function storyMoment(def: MissionDef): Moment | null {
+  const chain = def.chain ? CHAIN_BY_ID.get(def.chain) : undefined;
+  if (!chain || !def.lines) return null;
+  const next = nextStep(def.id);
+  const g = next?.giver ? WORLD_OBJECT_BY_ID.get(next.giver) : undefined;
+  const where = g ? ` · Next: ${g.name} ${g.body === "portus" ? "in Portus" : `on ${g.body[0]!.toUpperCase()}${g.body.slice(1)}`}` : "";
+  return {
+    kind: "story", kicker: `${chain.name} · ${def.step} of ${chain.steps}`, title: def.name, sprite: "flag", ms: HOLD_LONG_MS + 1400,
+    reward: `“${def.lines.complete}”${where}`,
+  };
 }
 
 /** The server's `medal`. */
@@ -165,6 +185,7 @@ export const MOMENT_SOUNDS: Readonly<Record<MomentKind, readonly SoundCue[]>> = 
   gleam: [{ name: "ward", gain: 0.6, rate: 1.5 }, { name: "coins", gain: 0.6, rate: 1.5, at: 160 }, { name: "coins", gain: 0.6, rate: 1.9, at: 320 }],
   vault: [{ name: "portal", gain: 0.6, rate: 1.3 }, { name: "levelUp", gain: 0.8, rate: 0.8, at: 200 }, { name: "coins", at: 480 }],
   medal: [{ name: "levelUp", gain: 0.8, rate: 1.33 }, { name: "coins", gain: 0.7, rate: 0.8, at: 170 }],
+  story: [{ name: "ward", gain: 0.45, rate: 0.9 }],
 };
 
 // ------------------------------------------------------------------------------------------- queue

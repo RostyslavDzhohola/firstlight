@@ -18,6 +18,9 @@ import { spellCost, spellEffect, spellPower } from "../game/spellInfo.ts";
 import { SPELLS } from "@firstlight/shared/content/spells";
 import { LEVEL_CAP } from "@firstlight/shared/content/progression";
 import { GLEAMS, gleamsWon, selaLine } from "@firstlight/shared/content/gleams";
+import { CHAINS, chainProgress, chainView, requirementMet, stepLabel, type StepState } from "@firstlight/shared/content/chains";
+import { WORLD_OBJECT_BY_ID } from "@firstlight/shared/content/world";
+import { CAST_LOOKS } from "../world/storyCast.ts";
 import type { InvItem } from "@firstlight/shared/net/protocol";
 import type { Game } from "../game/Game.ts";
 import type { Hud, YouPlus } from "./hud.ts";
@@ -144,11 +147,14 @@ export function guideBody(body: BodyId): body is Exclude<BodyId, "portus"> {
   return body !== "portus" && !!GUIDES[body as Exclude<BodyId, "portus">];
 }
 
-/** Who gives a mission and where, for a "given by" line ("Lark on Arcadia"). */
-function giverWhere(id: string): string {
-  const g = Object.values(GUIDES).find((x) => x.id === id);
-  return g ? `${g.name} on ${BODIES[g.body].name}` : id === GLEAMS.curator.id ? `${GLEAMS.curator.name} in Portus` : id;
+/** Who gives a mission and where, for a "given by" line ("Lark on Arcadia", "Bramwell Holt in Portus"). */
+export function giverWhere(id: string): string {
+  const o = WORLD_OBJECT_BY_ID.get(id);
+  if (!o) return id;
+  return `${o.name} ${o.body === "portus" ? "in" : "on"} ${BODIES[o.body].name}`;
 }
+
+const STEP_MARK: Record<StepState, string> = { done: "✓", active: "▶", open: "!", locked: "·", later: "·" };
 
 /**
  * A guide's panel: the missions this guide hands out (accept / abandon), then the missions on this
@@ -184,7 +190,7 @@ export class GuidePanel extends Panel {
         }
       });
     }
-    for (const def of MISSIONS.filter((m) => m.body === this.body && missionGiver(m) !== g.id && !m.trial)) {
+    for (const def of MISSIONS.filter((m) => m.body === this.body && missionGiver(m) !== g.id && !m.trial && !m.chain)) {
       missionCard(body, def, you, (row) => {
         el("span", "rw", row, `${giverWhere(missionGiver(def))} gives this one.`);
       });
@@ -234,10 +240,54 @@ export class CuratorPanel extends Panel {
   }
 }
 
+/**
+ * A story character's panel (2026-11-23, chains.ts): the chain steps they give, in order. A step you
+ * can take now has Accept; one still waiting says which step it waits for; one on another world says
+ * which. The quote is what they said as you walked up (game/npcTalk.ts storyLineIds).
+ */
+export class CharacterPanel extends Panel {
+  /** The character's world object id, and what they said as you walked up. */
+  who = "";
+  line: string | null = null;
+
+  render() {
+    const o = WORLD_OBJECT_BY_ID.get(this.who);
+    const you = this.you();
+    const b = this.box;
+    b.innerHTML = "";
+    if (!o) return;
+    el("h2", "", b, o.name.toUpperCase());
+    el("p", "sub", b, `${CAST_LOOKS[o.id]?.role ?? ""}${o.body === "portus" ? " · Portus Plaza" : ` · ${BODIES[o.body].name}`}`);
+    if (this.line) el("p", "quote", b, `“${this.line}”`);
+    const body = el("div", "body", b);
+    const held = you?.missions ?? [];
+    for (const def of missionsFrom(o.id)) {
+      missionCard(body, def, you, (row) => {
+        const where = def.body !== o.body ? ` · played on ${BODIES[def.body].name}` : "";
+        el("span", "rw", row, `${stepLabel(def)}${where}`);
+        const state = held.find((m) => m.id === def.id);
+        if (!state && requirementMet(def, held)) {
+          el("span", "quote", row, `“${def.pitch}”`).style.margin = "0";
+          const btn = el("button", "btn", row, "Accept");
+          btn.dataset.e2e = `accept-${def.id}`;
+          btn.onclick = () => this.accept(def.id);
+        } else if (!state) {
+          el("span", "rw", row, `After “${MISSION_BY_ID.get(def.requires!)?.name ?? def.requires}”`);
+        } else if (!state.done) {
+          el("button", "btn ghost", row, "Abandon").onclick = () => send(this.game, "mission", { action: "abandon", id: def.id });
+        }
+      });
+    }
+    const foot = el("div", "foot", b);
+    el("span", "", foot, "Chain steps open one after another, and start over when you die.");
+    el("button", "btn ghost", foot, "Close").onclick = () => this.close();
+  }
+}
+
 // ---------------------------------------------------------------- journal
 
 export class JournalPanel extends Panel {
-  private tab: "missions" | "spells" | "medals" | "wardrobe" | "sites" = "missions";
+  private tab: "story" | "missions" | "spells" | "medals" | "wardrobe" | "sites" = "missions";
   protected closeKeys = ["KeyJ"];
 
   show(tab?: JournalPanel["tab"]) {
@@ -254,7 +304,7 @@ export class JournalPanel extends Panel {
     const title = you?.title ? MEDALS.find((m) => m.id === you.title)?.title : null;
     el("div", "sub", head, title ? `Title: ${title}` : "No title worn");
     const tabs = el("div", "tabs", b);
-    for (const t of ["missions", "spells", "medals", "wardrobe", "sites"] as const) {
+    for (const t of ["story", "missions", "spells", "medals", "wardrobe", "sites"] as const) {
       const x = el("button", `tab${this.tab === t ? " on" : ""}`, tabs, t[0]!.toUpperCase() + t.slice(1));
       x.onclick = () => {
         this.tab = t;
@@ -262,7 +312,8 @@ export class JournalPanel extends Panel {
       };
     }
     const body = el("div", "body", b);
-    if (this.tab === "missions") this.renderMissions(body, you);
+    if (this.tab === "story") this.renderStory(body, you);
+    else if (this.tab === "missions") this.renderMissions(body, you);
     else if (this.tab === "spells") this.renderSpells(body, you);
     else if (this.tab === "medals") this.renderMedals(body, you);
     else if (this.tab === "sites") this.renderSites(body, you);
@@ -283,12 +334,12 @@ export class JournalPanel extends Panel {
       uiSettings.set({ missionsCollapsed: !uiSettings.get().missionsCollapsed });
       this.render();
     };
-    if (!mine.length) el("p", "sub", body, "No missions yet. Each planet's guide waits at its main pad: Lark on Arcadia, Sexton Mabry on Hollowmere, Rook Calder on Meridian. In Portus Plaza, Sela Marchbank gives the three trials of the Three Gleams.");
+    if (!mine.length) el("p", "sub", body, "No missions yet. In Portus Plaza, Bramwell Holt by the Hall of Firsts starts the main quest, The Draft of First Light, and Sela Marchbank gives the three trials of the Three Gleams. Each planet's guide waits at its main pad: Lark on Arcadia, Sexton Mabry on Hollowmere, Rook Calder on Meridian.");
     for (const m of mine) {
       const def = MISSION_BY_ID.get(m.id);
       if (!def) continue;
       missionCard(body, def, you, (row) => {
-        el("span", "rw", row, `${def.body[0]!.toUpperCase()}${def.body.slice(1)} · ${def.trial ? `${GLEAMS.name}, trial ${def.trial}` : def.guide}`);
+        el("span", "rw", row, `${def.body[0]!.toUpperCase()}${def.body.slice(1)} · ${def.trial ? `${GLEAMS.name}, trial ${def.trial}` : def.chain ? `${stepLabel(def)}, from ${def.guide}` : def.guide}`);
         if (!m.done) {
           const tracked = missionTrack.chosen === def.id;
           const t = el("button", `btn${tracked ? "" : " ghost"}`, row, tracked ? "Tracking" : "Track");
@@ -303,6 +354,33 @@ export class JournalPanel extends Panel {
       });
     }
     el("div", "rw", body, `${mine.filter((m) => m.done).length} of ${MISSIONS.length} missions done this life.`).style.marginTop = "8px";
+  }
+
+  /**
+   * The story (2026-11-23, chains.ts): the main quest first, then every chain, each with its steps:
+   * done, the one you're on, the one to take next (who gives it, on which world), those still locked,
+   * and the ones waiting for a world that isn't open yet.
+   */
+  private renderStory(body: HTMLElement, you: YouPlus | null) {
+    const held = you?.missions ?? [];
+    el("p", "sub", body, "Chains of missions told across the worlds. Each step opens when the one before it is done, and they start over when you die.");
+    for (const c of CHAINS) {
+      const card = el("div", `mission chain${c.main ? " main" : ""}`, body);
+      card.dataset.e2e = `chain-${c.id}`;
+      const { done, next } = chainProgress(c, held);
+      const top = el("div", "top", card);
+      el("b", "", top, c.main ? `${c.name} · main quest` : c.name);
+      el("span", "ty", top, `${done} / ${c.steps}`);
+      el("div", "obj", card, c.blurb);
+      for (const s of chainView(c, held)) {
+        const giver = s.def ? giverWhere(s.def.giver ?? "") : s.giver;
+        const where = s.state === "later" ? `${s.body[0]!.toUpperCase()}${s.body.slice(1)}: opens with that world` : `${BODIES[s.body as BodyId]?.name ?? s.body} · from ${giver}`;
+        const line = el("div", `rw step ${s.state}`, card, `${STEP_MARK[s.state]} ${s.step}. ${s.name} — ${where}`);
+        line.dataset.e2e = `step-${s.def?.id ?? `${c.id}-${s.step}`}`;
+        if (s === next) line.style.fontWeight = "700";
+      }
+      if (next) el("div", "rw way", card, next.state === "active" ? `On it: ${next.def!.objective}` : `Next: talk to ${next.def ? giverWhere(next.def.giver ?? "") : next.giver}`);
+    }
   }
 
   /** #79: each spell's numbers at your level, and what the next level adds. */

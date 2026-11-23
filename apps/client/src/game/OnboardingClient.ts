@@ -10,6 +10,8 @@ import * as THREE from "three/webgpu";
 import { BODIES, portalSpots, type PortalSpot } from "@firstlight/shared";
 import { ONBOARDING } from "@firstlight/shared/content/onboarding";
 import { GUIDES } from "@firstlight/shared/content/missions";
+import { MAIN_CHAIN, chainMissions } from "@firstlight/shared/content/chains";
+import { objectPos, WORLD_OBJECT_BY_ID } from "@firstlight/shared/content/world";
 import type { YouState } from "@firstlight/shared/net/protocol";
 import { WEAPONS, type TierStats, type WeaponDef } from "@firstlight/shared/content/weapons";
 import { config, flags } from "../config.ts";
@@ -66,8 +68,16 @@ export class OnboardingClient implements ClientSystem {
   private lastTrainAt = -Infinity;
   /** Where the card's arrow and the compass point now (the nearest dummy, or the Arcadia portal after the end). */
   private way: { label: string; at: V3 } | null = null;
-  /** The Arcadia portal's centre: where the tutorial sends you next. */
+  /** The Arcadia portal's centre: where the tutorial sends you once you have the main quest. */
   private readonly next: V3 | null;
+  /** Bramwell Holt, who starts the main quest (2026-11-23): where the tutorial sends you first. */
+  private readonly story: { label: string; at: V3; mission: string } | null;
+  /** The end card points at Bramwell until the main quest's first step is taken, then at the Arcadia portal. */
+  private afterTutorial(): { label: string; at: V3 } | null {
+    const held = this.game.hud.you?.missions ?? [];
+    if (this.story && !held.some((m) => m.id === this.story!.mission)) return this.story;
+    return this.next ? { label: "Arcadia portal", at: this.next } : null;
+  }
   /** CombatClient hook: the tutorial's tips or its last card are up (the "Progress not saved" toast waits). */
   private readonly busy = () => this.active || !!this.hud;
   /** The card's current step (updated every frame while the tutorial runs). */
@@ -76,9 +86,10 @@ export class OnboardingClient implements ClientSystem {
   /** Map and minimap: the dummies still standing during the attack step (#31), then the Arcadia portal. */
   private readonly targets = (): GuideTarget[] => {
     if (this.active) return dummyTargets(this.step, this.dummies.dummies.map((d) => d.down));
-    if (!this.ended || !this.next) return [];
-    const l = Math.hypot(this.next[0], this.next[1], this.next[2]) || 1;
-    return [{ id: "next:arcadia", dir: [this.next[0] / l, this.next[1] / l, this.next[2] / l], label: "Arcadia portal" }];
+    const way = this.ended ? this.afterTutorial() : null;
+    if (!way) return [];
+    const l = Math.hypot(way.at[0], way.at[1], way.at[2]) || 1;
+    return [{ id: way.label === "Arcadia portal" ? "next:arcadia" : "next:story", dir: [way.at[0] / l, way.at[1] / l, way.at[2] / l], label: way.label }];
   };
   /** The compass carries the card's way (#68, #70). */
   private readonly compassGuide = (): CompassMarker[] => (this.way ? [{ key: "tutorial", label: this.way.label, colour: "var(--photon)", pos: this.way.at, kind: "guide" }] : []);
@@ -105,6 +116,10 @@ export class OnboardingClient implements ClientSystem {
     this.portals = portalSpots(BODIES[ONBOARDING.BODY], game.planet.terrain);
     const arcadia = this.portals.find((x) => x.to === "arcadia");
     this.next = arcadia ? [arcadia.center[0], arcadia.center[1], arcadia.center[2]] : null;
+    const first = chainMissions(MAIN_CHAIN.id)[0];
+    const holt = first?.giver ? WORLD_OBJECT_BY_ID.get(first.giver) : undefined;
+    const t = game.planet.terrain;
+    this.story = holt && first && holt.body === ONBOARDING.BODY ? { label: `${holt.name} · the main quest`, at: objectPos(holt, (x, y, z) => t.groundHeight(x, y, z)), mission: first.id } : null;
     const room = game.net.room!;
     // Game.enterBody waits for our schema player before creating the body systems.
     const userId = (room.state as any).players?.get(room.sessionId)?.userId ?? "";
@@ -311,7 +326,7 @@ export class OnboardingClient implements ClientSystem {
       const next = nextDummy(this.dummies.dummies.map((d) => d.down), [p.x, p.y, p.z]);
       const at = next === null ? null : this.dummies.chest(next, _a);
       if (at && at.distanceTo(p) < ONBOARDING.NEAR_M) way = { label: "Training dummy", at: [at.x, at.y, at.z] };
-    } else if (this.ended && this.next) way = { label: "Arcadia portal", at: this.next };
+    } else if (this.ended) way = this.afterTutorial();
     this.way = way;
     if (!this.hud) return;
     if (!way) return this.hud.setWay(null);

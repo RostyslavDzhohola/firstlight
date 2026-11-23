@@ -15,7 +15,9 @@ import type { AvatarView } from "../render/Avatars.ts";
 import { CosmeticRig, Nameplates } from "../render/Cosmetics.ts";
 import { PlateBars } from "../render/plates.ts";
 import { MapPanel } from "../ui/map.ts";
-import { AdminConsole, CuratorPanel, GuidePanel, guideBody, JournalPanel, KeypadPanel, MissionTracker, Panel } from "../ui/panels.ts";
+import { AdminConsole, CharacterPanel, CuratorPanel, GuidePanel, guideBody, JournalPanel, KeypadPanel, MissionTracker, Panel } from "../ui/panels.ts";
+import { missionsFrom } from "@firstlight/shared/content/missions";
+import { openStepsFrom } from "@firstlight/shared/content/chains";
 import { gleamsWon } from "@firstlight/shared/content/gleams";
 import { ShopPanel } from "../ui/shop.ts";
 import { QuestWorld } from "../world/QuestWorld.ts";
@@ -46,6 +48,7 @@ const DENIED: Record<string, string> = {
   "mission:wrong planet": "That guide's missions are on another planet",
   "mission:giver elsewhere": "Sela Marchbank gives the trials of the Three Gleams in Portus Plaza",
   "mission:giver too far": "Stand next to Sela Marchbank to take a trial",
+  "mission:requires": "That step waits for the one before it",
   "title:not earned": "You haven't earned that medal yet",
 };
 
@@ -55,6 +58,8 @@ export class QuestClient implements ClientSystem {
   private readonly shop: ShopPanel;
   private readonly guide: GuidePanel | null;
   private readonly curator: CuratorPanel | null;
+  /** The story characters' panel (chain steps; ui/panels.ts CharacterPanel). */
+  private readonly character: CharacterPanel;
   private readonly journal: JournalPanel;
   private readonly keypad: KeypadPanel;
   private readonly map: MapPanel;
@@ -88,6 +93,7 @@ export class QuestClient implements ClientSystem {
     this.shop = new ShopPanel(game);
     this.guide = guideBody(body) ? new GuidePanel(game, body) : null;
     this.curator = body === "portus" ? new CuratorPanel(game) : null;
+    this.character = new CharacterPanel(game);
     this.journal = new JournalPanel(game);
     this.keypad = new KeypadPanel(game);
     this.map = new MapPanel(game);
@@ -97,7 +103,7 @@ export class QuestClient implements ClientSystem {
     this.console = new AdminConsole(game);
     this.talk = new NpcTalk(game);
     this.talkers = this.interactables.filter((o) => CHARACTER_BY_OBJECT.has(o.def.id)).map((o) => ({ id: o.def.id, pos: o.pos }));
-    for (const p of [this.shop, this.guide, this.curator]) {
+    for (const p of [this.shop, this.guide, this.curator, this.character]) {
       if (!p) continue;
       p.onClosed = () => this.talk.farewell();
       p.onAccept = (id) => this.talk.offer(id);
@@ -117,12 +123,16 @@ export class QuestClient implements ClientSystem {
       pendingStage = { n: m.n, all: false };
       void this.game.travel(m.body);
     });
-    room.onMessage("denied", (m: { action: string; reason: string }) => {
+    room.onMessage("denied", (m: { action: string; reason: string; who?: string; where?: string; needs?: string }) => {
       if (m.action === "track") return this.trackSync.denied(); // retried quietly with the latest choice
-      const text = DENIED[`${m.action}:${m.reason}`];
+      // Story steps (chains.ts): who gives it and where, or which step comes first.
+      const story = m.action === "mission" && m.who && m.who !== "Sela Marchbank" && m.reason.startsWith("giver") ? (m.reason === "giver elsewhere" ? `${m.who} gives that one, ${m.where === "portus" ? "in Portus" : `on ${m.where![0]!.toUpperCase()}${m.where!.slice(1)}`}` : `Stand next to ${m.who} to take that one`) : null;
+      const text = story ?? (m.reason === "requires" && m.needs ? `That step waits for “${m.needs}”` : DENIED[`${m.action}:${m.reason}`]);
       if (text) this.game.hud.toast(text, "warn");
     });
-    for (const t of ["medal", "missionDone", "shop"]) room.onMessage(t, () => {});
+    for (const t of ["medal", "shop"]) room.onMessage(t, () => {});
+    // A story step done: its giver's completion line, heard wherever you are (ui/moments.ts shows it).
+    room.onMessage("missionDone", (m: { id: string }) => this.talk.completed(m.id));
     room.send("questSync", {});
     // Review #3: one send in flight, the latest choice wins, refusals and lost sends are retried.
     const sync = (this.trackSync = new TrackSync((id) => room.send("track", { id })));
@@ -195,6 +205,15 @@ export class QuestClient implements ClientSystem {
   }
 
   private use(o: WorldObjectDef) {
+    if (o.look === "character") {
+      // A story character says what fits (npcTalk.ts storyLineIds); one who gives steps opens them.
+      const pos = this.interactables.find((x) => x.def === o)?.pos;
+      const said = pos ? this.talk.greet({ id: o.id, pos }) : null;
+      if (!missionsFrom(o.id).length) return;
+      this.character.who = o.id;
+      this.character.line = (said && SPOKEN_BY_ID.get(said)?.text) || null;
+      return this.character.open();
+    }
     if (o.look === "keeper" || o.look === "guide" || o.look === "curator") {
       // The character greets you as their panel opens (game/npcTalk.ts); the guide's panel quotes it.
       const pos = this.interactables.find((x) => x.def === o)?.pos;
@@ -216,7 +235,7 @@ export class QuestClient implements ClientSystem {
     const you = g.hud.you;
     const active = new Set((you?.missions ?? []).filter((m) => !m.done).map((m) => m.id));
     this.talk.update(dt, this.talkers, !!Panel.current || !!g.combat.deadUntilRespawn);
-    this.world.update(dt, { activeMissions: active, cosmeticsExtras: !!you?.cosmeticsExtras, gleams: you?.gleamVault ? 0 : gleamsWon(you?.missions ?? []) });
+    this.world.update(dt, { activeMissions: active, cosmeticsExtras: !!you?.cosmeticsExtras, gleams: you?.gleamVault ? 0 : gleamsWon(you?.missions ?? []), givers: this.giversFor(you?.missions ?? null) });
     const trial = trialSeen()?.msg;
     this.tracker.update(you, this.game.bodyId, trial && (trial.state === "running" || trial.state === "paused") ? trial.id : null);
     if (you !== this.lastYou) {
@@ -241,6 +260,16 @@ export class QuestClient implements ClientSystem {
     }
 
     this.syncAvatars();
+  }
+
+  private giversKey: unknown = undefined;
+  private giversNow: ReadonlySet<string> = new Set();
+  /** The story characters on this body with a step the player can take now (their marker shows). */
+  private giversFor(held: readonly { id: string; done: boolean }[] | null): ReadonlySet<string> {
+    if (held === this.giversKey) return this.giversNow;
+    this.giversKey = held;
+    this.giversNow = new Set(held ? this.interactables.filter((o) => o.def.look === "character" && openStepsFrom(o.def.id, held).length > 0).map((o) => o.def.id) : []);
+    return this.giversNow;
   }
 
   private rig(avatar: AvatarView): CosmeticRig {

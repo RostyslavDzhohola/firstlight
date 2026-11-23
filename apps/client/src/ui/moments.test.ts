@@ -160,3 +160,18 @@ describe("the banner queue", () => {
     expect(q.paused).toBe(false);
   });
 });
+
+describe("a story step's moment (2026-11-23)", () => {
+  it("names the chapter, the completion line and who gives the next step where", async () => {
+    const { storyMoment } = await import("./moments.ts");
+    const { MISSION_BY_ID } = await import("@firstlight/shared/content/missions");
+    const xw1 = storyMoment(MISSION_BY_ID.get("XW1")!)!;
+    expect(xw1).toMatchObject({ kind: "story", kicker: "The Draft of First Light · 1 of 7", title: "The Scorched Margin" });
+    expect(xw1.reward).toContain("Take Dawnpad's moon portal");
+    expect(xw1.reward).toContain("Next: Tomas Kerr on Lumen");
+    expect(storyMoment(MISSION_BY_ID.get("XW6")!)!.reward).not.toContain("Next:"); // the finale is on Scoria
+    expect(storyMoment(MISSION_BY_ID.get("A1")!)).toBeNull();
+    // The mission banner comes first, then the story's.
+    expect(missionMoments("XW1", 220, 65).map((x) => x.kind)).toEqual(["mission", "story"]);
+  });
+});

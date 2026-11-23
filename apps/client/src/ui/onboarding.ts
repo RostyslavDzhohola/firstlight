@@ -266,7 +266,7 @@ export class OnboardingHud {
     const k = el("span", "fl-onb__step-k", c, "Tutorial complete · ");
     el("b", "", k, `+${xp} XP`);
     el("h2", "", c, "You're ready");
-    rich(el("p", "", c), "The **Spark** medal is yours: wear its title from the journal (**J**). **Next:** walk into the **Arcadia** portal (levels 1–7). The arrow below and the compass point the way.");
+    rich(el("p", "", c), "The **Spark** medal is yours: wear its title from the journal (**J**). **Next:** talk to **Bramwell Holt** by the Hall of Firsts: he starts the main quest. Then walk into the **Arcadia** portal (levels 1–7). The arrow below and the compass point the way.");
     if (this.repoUrl) this.repoLinks(c, this.repoUrl);
   }
 

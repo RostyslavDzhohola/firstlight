@@ -4,8 +4,9 @@
 // authored one (shared content/dialogue.ts), spoken from where they stand (audio/speech.ts).
 
 import * as THREE from "three/webgpu";
-import { CHARACTER_BY_OBJECT, CHARACTERS, dialogueFor, missionSpeaker, spokenId, type CharacterId } from "@firstlight/shared/content/dialogue";
-import { GUIDES } from "@firstlight/shared/content/missions";
+import { CHARACTER_BY_OBJECT, CHARACTERS, dialogueFor, missionSpeaker, spokenId, STORY_CAST, type CharacterId } from "@firstlight/shared/content/dialogue";
+import { GUIDES, MISSION_BY_ID, MISSIONS, missionGiver } from "@firstlight/shared/content/missions";
+import { canTake } from "@firstlight/shared/content/chains";
 import { gleamsWon, selaLine } from "@firstlight/shared/content/gleams";
 import { preload, say, speechOf } from "../audio/speech.ts";
 import type { Game } from "./Game.ts";
@@ -20,6 +21,26 @@ export function greetingIds(who: CharacterId, progress: { won: number; opened: b
   if (who === "sela") return [spokenId.gleams(selaLine(progress.won, progress.opened))];
   const guide = GUIDE_OF[who];
   return [...(guide ? [spokenId.guideGreeting(guide)] : []), ...dialogueFor(who, "greet").map((l) => l.id)];
+}
+
+type Held = readonly { id: string; done: boolean }[];
+
+/**
+ * What a story character (dialogue.ts STORY_CAST) says when you press E at them: the offer of a step
+ * they have for you now (the main quest's first), else the progress line of the one you're on, else
+ * the after line of the last one you finished with them, else one of their idle lines. Ids, in
+ * preference order (the first is said; idle lines are a choice).
+ */
+export function storyLineIds(objectId: string, held: Held): string[] {
+  const mine = MISSIONS.filter((m) => missionGiver(m) === objectId).sort((a, b) => Number(b.chain === "first_draft") - Number(a.chain === "first_draft"));
+  const open = mine.find((m) => canTake(m, held));
+  if (open) return [spokenId.mission(open.id)];
+  const active = mine.find((m) => held.some((h) => h.id === m.id && !h.done));
+  if (active?.lines) return [spokenId.step(active.id, "progress")];
+  const done = [...mine].reverse().find((m) => m.lines && held.some((h) => h.id === m.id && h.done));
+  if (done) return [spokenId.step(done.id, "after")];
+  const who = CHARACTER_BY_OBJECT.get(objectId);
+  return who ? dialogueFor(who, "idle").map((l) => l.id) : [];
 }
 
 /** One of `ids`, never `last` again when there is a choice. */
@@ -70,7 +91,7 @@ export class NpcTalk {
     const at = this.mouth(o.pos);
     this.current = { who, at };
     const you = this.game.hud.you;
-    const ids = greetingIds(who, { won: gleamsWon(you?.missions ?? []), opened: !!you?.gleamVault });
+    const ids = STORY_CAST.includes(who) ? storyLineIds(o.id, you?.missions ?? []) : greetingIds(who, { won: gleamsWon(you?.missions ?? []), opened: !!you?.gleamVault });
     // A talk resets the idle clock: no muttering right after a conversation.
     this.idleNext.set(who, this.t + IDLE.perCharacterS);
     return this.say(who, "greet", ids, at);
@@ -85,11 +106,18 @@ export class NpcTalk {
     if (c && !speechOf(this.game.audio).busy(c.who)) this.say(c.who, "farewell", dialogueFor(c.who, "farewell").map((l) => l.id), c.at);
   }
 
-  /** You accepted a mission: its giver says the offer. */
+  /** You accepted a mission: its giver says the offer (a story step's giver, its accept line). */
   offer(missionId: string) {
     const who = missionSpeaker(missionId);
     const at = this.current?.at ?? null;
-    if (who && at) this.speak(who, spokenId.mission(missionId), at);
+    const id = MISSION_BY_ID.get(missionId)?.lines ? spokenId.step(missionId, "accept") : spokenId.mission(missionId);
+    if (who && at) this.speak(who, id, at);
+  }
+
+  /** A story step was completed: its giver's completion line, heard wherever you are (a moment shows it too). */
+  completed(missionId: string) {
+    const who = missionSpeaker(missionId);
+    if (who && MISSION_BY_ID.get(missionId)?.lines) say(this.game.audio, spokenId.step(missionId, "complete"), { name: CHARACTERS[who].name, key: who });
   }
 
   /** The body's systems are going: these characters stop talking, and nothing they were loading plays later. */
@@ -115,7 +143,8 @@ export class NpcTalk {
       if (d > IDLE.near * 2) continue;
       if (!this.preloaded.has(who)) {
         this.preloaded.add(who);
-        preload(this.game.audio, [...greetingIds(who, { won: 0, opened: false }), ...dialogueFor(who, "farewell").map((l) => l.id)]);
+        const held = this.game.hud.you?.missions ?? [];
+        preload(this.game.audio, STORY_CAST.includes(who) ? storyLineIds(o.id, held) : [...greetingIds(who, { won: 0, opened: false }), ...dialogueFor(who, "farewell").map((l) => l.id)]);
       }
       if (d < IDLE.minDist || d > IDLE.near || this.t < (this.idleNext.get(who) ?? IDLE.firstS)) continue;
       if (!best || d < best.d) best = { who, o, d };
