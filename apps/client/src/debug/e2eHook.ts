@@ -832,6 +832,8 @@ export function installE2eHook(win: Window & typeof globalThis): void {
         const v = interactables.find((i) => i.def.look === "vault");
         return o ? { name: o.def.name ?? null, ...target(...o.pos), vault: v ? target(...v.pos) : null, vaultOpened: !!you?.gleamVault } : null;
       })(),
+      // The story's characters here (2026-11-23, storyWorld.ts): the live sessions walk to them.
+      characters: interactables.filter((i) => i.def.look === "character").map((o) => ({ id: o.def.id, name: o.def.name ?? "", ...target(...o.pos) })),
       // The running race / defend / collect attempt (the server's latest `trial` message), its HUD
       // line and clock left, and the world object it leads to.
       trial: (() => {

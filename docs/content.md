@@ -952,6 +952,54 @@ opens for you." · "The vault hums when you come near. It can feel what you carr
 three. Go on, the vault is listening." · "The vault knows your face now. Win them again in another life and
 it will open again."
 
+
+### 5.2 Mission chains: the writer's story (2026-11-23, lane story-build; code `packages/shared/src/content/chains.ts`, `storyMissions.ts`, `storyWorld.ts`; script `docs/story/`)
+
+Rules:
+- A chain step is a mission with `chain`, `step` and `requires`. The step's giver refuses it (`denied {reason: "requires", needs}`) until the step it requires is done **in this life**; like every mission it resets on rebirth, so a new life starts each chain over. Steps are saved with the character like other missions.
+- A step can be given by a character on another world than the one it is played on (Maren Kettle and Bramwell Holt in Portus, like Sela's trials), and a chain can hand off between givers (the main quest: Bramwell → Tomas Kerr on Lumen → Bramwell → Nadia Pelham on Meridian).
+- **The Draft of First Light** is the main quest. A player who finishes the tutorial is pointed at Bramwell Holt (end card arrow, compass, map) until its first step is taken, then at the Arcadia portal. The journal's **Story** tab shows every chain with its steps (done, on it, open, locked, or waiting for a world that isn't open yet) and who gives the next one where. Finishing a step shows a story moment with the giver's completion line (spoken by them) and who gives the next step where.
+- A story character with a step you can take now has a gold marker over their head. Pressing E at one: the offer of that step, else the progress line of the step you're on, else the after line of the last one you finished, else an idle line. Characters who give nothing still talk.
+
+| # | Chain · step | Giver (where) | Played on | Type | Name | Objective | Rec. Lv | Reward |
+|---|---|---|---|---|---|---|---|---|
+| P1 | The Cracked Arch · 1/4 | Maren Kettle (Portus) | Arcadia | collect | Dew-Cut Quartz | 5 quartz chips on Glasswater Lake's south meadow shore (untimed) | 2–5 | 150 XP, 50 coins |
+| P2 | The Cracked Arch · 2/4 | Maren Kettle (Portus) | Hollowmere | find | Fen-Silt Putty | The tin of bog-silt on the path down to the Fen jetty | 7–10 | 750 XP, 130 coins |
+| P4 | The Cracked Arch · 4/4 | Maren Kettle (Portus) | Meridian | defend | A Borrowed Spark | Annealing beacon on Brinewater Lake's shore, 14 m ring, 60 s (10 s grace); waves at L14: 2 Associates at 2 s, 2 Collectors at 22 s, 2 Associates and an Enforcer at 42 s | 13–16 | 2,200 XP, 320 coins, 2 Large Tonics |
+| AC1 | The Singing Bricks · 1/3 | Rowan Bale (Dawnpad) | Arcadia | hunt | Stone-Eaters | Kill 5 Sparkflies in Pinewhistle Wood | 2–4 | 110 XP, 40 coins, 2 Small Tonics |
+| AC2 | The Singing Bricks · 2/3 | Rowan Bale | Arcadia | find | The Plumb-Cube | The Surveyor's Plumb-Cube in the rubble on Highscore Hill's west slope | 4–6 | 240 XP, 70 coins |
+| AC3 | The Singing Bricks · 3/3 | Rowan Bale | Arcadia | defend | Hold the Wall | Boundary lantern 55 m from Blockyard Camp, 14 m ring, 60 s; waves at L6: 3 Hopbits at 2 s, 2 Sparkflies at 22 s, a Pixel Lancer and 2 Hopbits at 42 s | 5–7 | 380 XP, 100 coins, 1 Large Tonic |
+| HM1 | The Unrung Note · 1/3 | Maud Corbel (Lanternfall) | Hollowmere | collect | Cracked Clappers | 5 bronze clappers across Whisper Fen (untimed) | 6–9 | 650 XP, 115 coins |
+| HM2 | The Unrung Note · 2/3 | Maud Corbel | Hollowmere | hunt | Dampening the Choir | Kill 6 Bonewalkers (anywhere on Hollowmere) and 2 Bone Archers at Saint Orrin's ruin | 8–11 | 920 XP, 155 coins, 1 Large Tonic |
+| HM3 | The Unrung Note · 3/3 | Maud Corbel | Hollowmere | reach | The Low Pitch | The 8 m trigger at the ruined choir-arch on Mourning Mere's shore (new place `choir_arch`) | 10–13 | 1,200 XP, 195 coins |
+| LM1 | Dead Weight · 1/3 | Tomas Kerr (Moonfall Pad) | Lumen | collect | Scattered Ballast | 6 hull-plates 22–30 m round Moonfall Pad, within 150 s of the first | 6–8 | 550 XP, 100 coins |
+| LM2 | Dead Weight · 2/3 | Tomas Kerr | Lumen | race | Low-G Relay | 7 rings on a 55 m loop round the Hush (~345 m), in order, within 70 s of ring 1 | 7–9 | 700 XP, 125 coins |
+| LM3 | Dead Weight · 3/3 | Tomas Kerr | Lumen | hunt | Clear the Hold | Kill 5 Dustmoths and 4 Glimmerhops (the pointer leads to the Quietfall Wreck) | 8–9 | 850 XP, 145 coins, 1 Large Tonic |
+| MR1 | Off the Ledger · 1/4 | Nadia Pelham (Waystation Nine) | Meridian | hunt | Line Inspection | Kill 6 Associates and 2 Collectors in the Cinder Canyons | 12–15 | 1,850 XP, 280 coins |
+| MR2 | Off the Ledger · 2/4 | Nadia Pelham | Meridian | collect | Unfiled Requisitions | 6 relay-cards 30–50 m round the Foreclosed Depot, within 180 s of the first | 14–17 | 2,350 XP, 345 coins |
+| MR3 | Off the Ledger · 3/4 | Nadia Pelham | Meridian | find | The Siphon Blueprint | The copper routing-ledger at the foot of the Chrome Spires (Waystation side) | 15–18 | 2,650 XP, 380 coins, 2 Large Tonics |
+| MR4 | Off the Ledger · 4/4 | Nadia Pelham | Meridian | defend | Void the Invoice | Jammer beacon on the Glasspan Salt Flats, 14 m ring, 75 s; waves at L17: 3 Associates at 2 s, 2 Auditors at 22 s, an Enforcer and 2 Associates at 42 s, a Compliance Officer and 2 Collectors at 58 s | 16–19 | 3,000 XP, 430 coins, 2 Large Tonics |
+| XW1 | The Draft of First Light · 1/7 | Bramwell Holt (Portus) | Arcadia | find | The Scorched Margin | The Brass Survey Pin in the clover 33 m west of the lone oak | 3–6 | 220 XP, 65 coins |
+| XW2 | The Draft of First Light · 2/7 | Tomas Kerr (Lumen) | Lumen | reach | What Ticks in the Hush | The 10 m trigger at the centre of the Hush | 6–9 | 650 XP, 115 coins, 1 Large Tonic |
+| XW3 | The Draft of First Light · 3/7 | Bramwell Holt (Portus) | Hollowmere | find | The Borrowed Bell | The Foundry Tuning-Plate on the Tolling Tower's hill, 15 m below its top | 8–11 | 950 XP, 160 coins |
+| XW5 | The Draft of First Light · 5/7 | Bramwell Holt (Portus) | Meridian | hunt | The Siphon Trunk | Kill 4 Auditors on The Last Billboard mesa and 2 Enforcers under the Chrome Spires | 13–16 | 2,100 XP, 310 coins |
+| XW6 | The Draft of First Light · 6/7 | Nadia Pelham (Meridian) | Meridian | race | The Original Invoice | 8 breaker-rings in a line down the Cinder Canyons (~315 m), in order, within 85 s of ring 1 | 14–17 | 2,500 XP, 365 coins, 2 Large Tonics |
+
+Not built yet (Scoria, the planet lane's world): P3 Cold Black Glass (The Cracked Arch · 3), XW4 Follow the Heat and XW7 Steady the Draft (The Draft of First Light · 4 and 7), the Maker's Stamp chain (SC1–SC4) and Orla Clinker's S1–S3. Until they land, P4 requires P2 and XW5 requires XW3; the journal lists the Scoria steps as "opens with that world".
+
+**Totals:** the 21 steps pay **24,970 XP and 3,995 coins per life**; all 36 missions **40,560 XP and 6,500 coins**, more than the 33,570 XP from level 1 to the cap (§1.1). This moves no `pnpm balance` band: the route model (tools/balance/model.ts MISSION_LEVEL) still credits only the nine guide missions, so its level times are those of a player who skips the story. A player who does every story step at its recommended level needs roughly 25,000 XP less from kills over a life; the cap comes correspondingly sooner. The rewards are the writer's, kept as written.
+
+**Changes from the script, each the smallest that keeps the beat** (the script: `docs/story/missions.json`):
+- P3 and XW4 (on Scoria) aren't built: P4 requires P2 and XW5 requires XW3 until they are (above).
+- P2's tin, XW1's pin and AC2's cube would sit within 30 m of an Easter-egg part (the ghost ferry at the Fen jetty, the burrow at the lone oak, the riddle cabinet on Highscore Hill): moved to 33–36 m away on the side toward the pad, objectives reworded ("on the path down to the Fen jetty", "in the clover west of the lone oak", "on Highscore Hill's west slope"); the spoken lines are unchanged.
+- HM2: Saint Orrin's camp holds 3 Bonewalkers (a camp respawns in 300 s), so the 6 Bonewalkers count anywhere on Hollowmere; the 2 Bone Archers still count only at the ruin.
+- XW5: no Enforcer spawns on The Last Billboard mesa (only Auditors), so its 2 Enforcers count in the Chrome Spires / Oversight Lobby area; the 4 Auditors still count on the mesa.
+- LM3 counts Dustmoths and Glimmerhops anywhere on Lumen and points to the Quietfall Wreck (a wild site, not a spawn area), like L1.
+- XW3's plate "at the base of the Tolling Tower" sits 15 m from the tower's top on its hill (the tower top is the place's centre, H3's reach).
+- HM3's "ruined choir-arch" is a new place on a dry rise of Mourning Mere's shore (the mere's centre is water), 105 m out toward Lanternfall.
+- The defend beacons' 14 m rings and the waves' levels (AC3 L6, P4 L14, MR4 L17: each step's recommended low end) are the trials' (§5); the script gave no wave level.
+- MR2's relay-cards sit 30–50 m round the Foreclosed Depot wild site, placed from the Cinder Canyons' centre (checked against the site's position in `story.test.ts`).
+
 ---
 
 ## 6. Easter eggs (4 per planet)
@@ -1211,6 +1259,28 @@ leads at least one role and none leads all, and that no starter duel is more lop
 | Music combat layer | in when you hit something or something hits you, out 5 s after the last hit (fades over about 1 s) |
 | Music night variant | follows the sky's night factor: pad cutoff −45 %, theme an octave lower and 35 % softer, arpeggio −60 %, high bells |
 
+### 8.9 The story cast (2026-11-23, lane story-build; code `packages/shared/src/content/storyWorld.ts`, `dialogue.ts` STORY_CAST, client `apps/client/src/world/storyCast.ts`; script `docs/story/characters.json`)
+
+Eleven characters on the existing bodies, each inside the safe ring where the script puts them, on clear floor ≥ 8 m from the pad centre, off paths and stalls, ≥ 7 m from portals and ≥ 4 m from every other character and object you use (checked in `packages/shared/src/content/story.test.ts`). Each wears the shared humanoid rig with a palette, a starter body, catalogue cosmetics and one prop of primitives; the label's second line is their role. E talks (§5.2); five idle lines each (the nearest within 12 m says one now and then, §8.8). Voices: `tools/voice/cast.ts`, each unlike whoever stands near them.
+
+| Character | Where (place: east, north m) | Look: palette · body · wears · prop | Voice (Kokoro) | Gives |
+|---|---|---|---|---|
+| Bramwell Holt, Keeper of the Hall of Firsts | Portus Plaza −16, −7 (steps of the Hall) | Ivory · Hexwick · brass loupe on the brow | bm_george + bm_lewis, 0.98 | The Draft of First Light 1, 3, 5 |
+| Maren Kettle, Portal Glazier | Portus Plaza −20.4, 12.3 (Hollowmere portal court) | Ember · Hexwick · a pane of teal glass | af_jessica, 1.05 | The Cracked Arch |
+| Davy Calkin, Harbour Bell-Runner | Portus Plaza 21.3, 10.8 (toward the East Gate) | Sand · Hinoko · Woolly Beanie, canvas messenger bag | am_michael + am_puck, 1.14 | — |
+| Rowan Bale, Fence-Mender | Dawnpad 22.7, 16.5 (wall toward Clover Fields) | Moss · Kappa · wooden mallet | am_onyx + am_fenrir, 0.88 | The Singing Bricks |
+| Pippa Fallow, Woolback Dyer and Kite-Tailor | Dawnpad −6.3, −12.2 (by the Trading Post) | Ivory · Hinoko · marigold-and-indigo kite on her back | af_river, 1.02 | — |
+| Maud Corbel, Bell-Tuner | Lanternfall 9, −4 (near Sexton Mabry) | Dusk · Hexwick · bronze tuning fork | bf_alice + bf_lily, 0.94 | The Unrung Note |
+| Gideon Rush, Retired Fen-Boatman | Lanternfall −30.7, −22.3 (Whisper Fen side) | Sand · Brother Ash · Wide Straw Hat, punting-pole with a brass hook | bm_daniel + am_fenrir, 0.90 | — |
+| Tomas Kerr, Salvage Mechanic | Moonfall Pad −4, −9 (near Odile) | Ivory · Unit 7 Scout · heavy wrench | am_eric + am_onyx, 1.00 | Dead Weight; The Draft of First Light 2 |
+| Vera Halstead, Sky-Counter | Moonfall Pad 8, 7 (the rim, watching Arcadia) | Midnight · Hexwick · brass quadrant | af_nova, 0.92 | — |
+| Nadia Pelham, Former Oversight Line-Auditor | Waystation Nine −18.5, 9 (behind Waystation Supply) | Midnight · Unit 7 Trooper · steel clipboard | af_alloy, 1.05 | Off the Ledger; The Draft of First Light 6 |
+| Harlan Croft, Salt-Hauler | Waystation Nine −12, −5.5 (pad rim) | Sand · Brother Ash · amber twin-lens goggles | am_fenrir + am_echo, 0.88 | — |
+
+The five Scoria characters (Orla Clinker, Amos Tallow, Marta Braze, Kester Shale, Ruth Sinter) come with the planet lane's world.
+
+**Portus rumours:** the script's eight rumours are resident lines on a new `rumour` topic (residentLines.ts STORY_RUMOURS; one per resident voice, the first four twice). In Portus a resident's greeting is followed half the time by a rumour instead of what it is doing (`tools/agent/resident-talk.ts`).
+
 ## 9. Asset sources
 
 **Rule (D):** code is MIT and our own art is CC BY 4.0. Keep a manifest per file: author, URL, licence,
@@ -1291,6 +1361,7 @@ not a trademark search.
 | Wild sites (2026-11-13, §3.7) | Bellwether Watch, Emberfall Keep, Skyhook Arch, the Lantern Shrine, the Sunken Barrow, the Hollow Elm, Relay Mast Four, the Foreclosed Depot, the Long Haul wreck | OK. Plain English words and compounds; "skyhook" and "long haul" are generic terms, not titles; none names a known game, film or franchise place. |
 | Lumen (lane sky, 2026-11-13) | Lumen, the Dustborn, Glimmerhop, Dustmoth, Cratermaw, Surveyor Odile, Moonfall Pad, the Hush, the Quietfall Wreck, The Thing in the Wreck | Original or ordinary words; "Lumen" is a common Latin word for light (also a unit of light), no franchise moon or character of that name known to us. Reasoned check only |
 | Weapons (2026-11-13, lane weapons) | Winged Boarspear, Windlass Crossbow, Shepherd's Lantern | OK: ordinary words for real tools (a boar spear has wings; a windlass spans a crossbow; a shepherd carries a lantern on a crook). Rejected "Mothlight" (an experimental film title) and "Thornreach" (too close to Thornwood). The looks avoid the red-tasselled opera spear, repeating and wrist crossbows, a crozier spiral and any soul-in-a-lantern or green ring-lantern (recipe headers in `tools/blender/props3d/items`). |
+| The writer's story (2026-11-23, `docs/story/BIBLE.md` §7) | Bramwell Holt, Maren Kettle, Davy Calkin, Rowan Bale, Pippa Fallow, Maud Corbel, Gideon Rush, Tomas Kerr, Vera Halstead, Nadia Pelham, Harlan Croft; Orla Clinker, Amos Tallow, Marta Braze, Kester Shale, Ruth Sinter, The Cooling Rack; Sootbough, The Slag Causeway, The Vent Terrace, The Crucible Hearth, the ruined choir-arch; The Kilnwright; The Light-Draft, Pour-Tender, Slag-Skimmer; chains The Draft of First Light, The Cracked Arch, The Singing Bricks, The Unrung Note, Dead Weight, The Maker's Stamp, Off the Ledger; missions Dew-Cut Quartz, Fen-Silt Putty, Cold Black Glass, A Borrowed Spark, Stone-Eaters, The Plumb-Cube, Hold the Wall, Cracked Clappers, Dampening the Choir, The Low Pitch, Scattered Ballast, Low-G Relay, Clear the Hold, The First Rubbing, Stoked to Burst, The Ember Run, Read the Mould, Line Inspection, Unfiled Requisitions, The Siphon Blueprint, Void the Invoice, The Scorched Margin, What Ticks in the Hush, The Borrowed Bell, Follow the Heat, The Siphon Trunk, The Original Invoice, Steady the Draft | OK, the writer's reasoned check (BIBLE.md §7: ordinary given names with trade, craft and nature surnames; original compounds; no keys, gates, egg-hunt or scoreboard-book wording). Rejected in drafting: Toby Pike, Pippa Wren, Hester Vane, Nadia Kestrel, Vera Lune, Torin Slag, Finnick/Soren Tallow, Selma Braze, Cinderwood/Ashwood/Emberwood, Vulcan/Surtr/Ragnaros/Embermaw (reasons in BIBLE.md). Built so far: everything but the Scoria names, which come with the planet lane |
 
 ---
 

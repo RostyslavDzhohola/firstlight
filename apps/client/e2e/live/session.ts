@@ -374,6 +374,14 @@ function makeCommands(player: Player, consoleErrors: string[]): { commands: Reco
         if (!n) throw new Error("no live hostile in view");
         return { ...byNpc(n.t.id), label: `${n.t.name ?? n.t.kind} ${n.t.id}` };
       }
+      case "character": {
+        // A story character by id or name (2026-11-23): Bramwell Holt, Maren Kettle…
+        const q = arg.toLowerCase();
+        const c = s.characters?.find((x) => x.id === arg || x.name.toLowerCase().includes(q));
+        if (!c) throw new Error(`no story character matching "${arg}" here`);
+        const pick = (x: Snap) => x.characters?.find((o) => o.id === c.id) ?? null;
+        return { label: c.name, pick, arrived: (x) => near(2.5)(pick(x)) };
+      }
       case "npc": {
         const q = arg.toLowerCase();
         const n = nearest(s.npcs, (x: Npc) => !x.dead && (x.id === arg || x.kind.toLowerCase() === q || (x.name ?? "").toLowerCase().includes(q)));
@@ -387,7 +395,7 @@ function makeCommands(player: Player, consoleErrors: string[]): { commands: Reco
         return { label: `player ${p.name}`, pick: (x) => x.players?.find((o) => o.id === p.id) ?? null, arrived: (x) => near(3)(x.players?.find((o) => o.id === p.id) ?? null) };
       }
       default:
-        throw new Error(`unknown target "${spec ?? ""}": pad, guide, curator, vault, mission, gate, dummy, hostile, npc:<id|kind|name>, player:<name>`);
+        throw new Error(`unknown target "${spec ?? ""}": pad, guide, curator, vault, character:<id|name>, mission, gate, dummy, hostile, npc:<id|kind|name>, player:<name>`);
     }
   };
 

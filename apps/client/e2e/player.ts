@@ -92,6 +92,8 @@ export interface Snap {
   quests?: Quest[];
   /** Portus: Sela Marchbank (the Three Gleams) and the Gleam Vault. */
   curator?: (Target & { name: string | null; vault: Target | null; vaultOpened: boolean }) | null;
+  /** The story's characters on this body (2026-11-23). */
+  characters?: (Target & { id: string; name: string })[];
   trial?: TrialSnap | null;
   you?: { xp: number; xpToNext: number; coins: number; level: number; dead: boolean } | null;
   weapon?: { id: string; name: string; delivery: string; range: number; tier: number; slot: number } | null;
