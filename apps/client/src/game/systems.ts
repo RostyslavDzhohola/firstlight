@@ -86,3 +86,6 @@ CLIENT_SYSTEMS.push(createWorldEventClient);
 // Worlds lane: the open race course (rings, start post, board panel, run strip, map star).
 import { createRaceClient } from "./RaceClient.ts";
 CLIENT_SYSTEMS.push(createRaceClient);
+// Worlds lane: the duel ring in Portus (the ring, the Y/N offer, the fight strip and the wins board).
+import { createDuelClient } from "./DuelClient.ts";
+CLIENT_SYSTEMS.push(createDuelClient);

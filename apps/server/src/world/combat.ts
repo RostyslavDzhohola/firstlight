@@ -63,6 +63,12 @@ export interface CombatHost {
    * deals to a warded player is taken from the ward first. Returns the damage that gets through.
    */
   wards?: { absorb(target: PlayerActor, amount: number, attacker: PlayerActor | NpcActor): number };
+  /**
+   * Duels (set by duels.ts in Portus): `allows` false keeps anyone else's hands off a fighter and a
+   * fighter's off anyone else; `knockOut` true turns a blow that would kill a fighter into the duel's
+   * end (combat sets 1 HP before asking; the duel then heals both).
+   */
+  duels?: { allows(a: Actor | null, b: Actor): boolean; knockOut(target: PlayerActor, attacker: Actor | null): boolean };
 }
 
 /**
@@ -180,6 +186,7 @@ function safeNow(host: CombatHost | undefined, a: PlayerActor, now: number): boo
 
 /** Can `a` hurt `b` right now? Safe zones protect both ways; protection after login/respawn. */
 export function canHurt(a: Actor | null, b: Actor, now: number, host?: CombatHost): boolean {
+  if (host?.duels && !host.duels.allows(a, b)) return false;
   if (b.kind === "player") {
     if (b.dead) return false;
     if (safeNow(host, b, now)) return false;
@@ -786,6 +793,11 @@ export function dealDamage(host: CombatHost, attacker: PlayerActor | NpcActor | 
       target.lastBreathReadyAt = now + s * 1000;
       target.client?.send("toast", { text: "Last Breath!", kind: "warn" });
     }
+  }
+  // A duel's blow that would kill knocks out instead (duels.ts): nobody dies or drops anything.
+  if (target.kind === "player" && target.state.hp <= 0 && host.duels) {
+    target.state.hp = 1; // first: the duel's end heals the fighters from here
+    if (!host.duels.knockOut(target, attacker)) target.state.hp = 0;
   }
   // NPC credit counts HP actually removed (an overkill hit can't outrank earlier damage).
   if (target.kind === "npc") target.onDamaged?.(hpBefore - target.state.hp, attacker?.id ?? "");

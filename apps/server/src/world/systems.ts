@@ -68,3 +68,6 @@ SYSTEM_FACTORIES.push(createWorldEventSystem);
 // Worlds lane: the open race course on each body in RACE_COURSES, with its saved board (race_time).
 import { createRaceSystem } from "./races.ts";
 SYSTEM_FACTORIES.push(createRaceSystem);
+// Worlds lane: the duel ring in Portus (opt-in fights inside the safe town; nobody drops or dies).
+import { createDuelSystem } from "./duels.ts";
+SYSTEM_FACTORIES.push(createDuelSystem);

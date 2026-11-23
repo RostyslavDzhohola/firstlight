@@ -185,6 +185,8 @@ export type ClientMessages = {
    * "locked" (the node above isn't taken), "points", "dead", "nothing", "safe zone", "coins", "try again" (the save failed; nothing changed).
    */
   tree: { action: "spend"; node: string } | { action: "respec" };
+  /** The duel ring in Portus (content/duels.ts; at most 5 a second): accept or decline the offer you were made. */
+  duel: { action: "accept" | "decline" };
 };
 
 export interface SpeakMsg {
@@ -337,7 +339,26 @@ export type ServerMessages = {
   race: RaceMsg;
   /** The open race course's board: the saved best times (people only) and this world copy's session bests. On join and on change. */
   raceBoard: RaceBoardMsg;
+  /** The duel ring in Portus: its state for everyone on the body (offer, countdown, fight, over, idle). Older clients ignore it. */
+  duel: DuelMsg;
+  /** The duel ring's board: wins this session, most first. */
+  duelBoard: { rows: { name: string; wins: number }[] };
 };
+
+/**
+ * The duel ring's state. `a` and `b` are the two in it (session ids and names); `accepted` lists who
+ * has accepted an offer; `at` is the server time (ms epoch) the countdown ends (countdown) or the
+ * offer / fight runs out (offer, fight). `over`: `winner` (null: a draw), `reason`.
+ */
+export interface DuelMsg {
+  state: "idle" | "offer" | "countdown" | "fight" | "over";
+  a?: { id: string; name: string };
+  b?: { id: string; name: string };
+  accepted?: string[];
+  at?: number;
+  winner?: string | null;
+  reason?: "ko" | "time" | "left" | "declined";
+}
 
 /**
  * A run on the open race course. `next` is the index of the ring to pass next (of `of` rings),
