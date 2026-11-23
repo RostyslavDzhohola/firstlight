@@ -5,10 +5,11 @@
 import { SHOP_SPOTS } from "@firstlight/shared/content/shops";
 import { BODIES, padDirs, portalSpots, type BodyId, type Terrain } from "@firstlight/shared";
 import { wildSitePlacements } from "@firstlight/shared/planet/wildSites";
-import { GUIDES, MISSION_BY_ID } from "@firstlight/shared/content/missions";
+import { GUIDES, MISSION_BY_ID, MISSIONS } from "@firstlight/shared/content/missions";
+import { CHAIN_BY_ID } from "@firstlight/shared/content/chains";
 import { anchorDir } from "@firstlight/shared/planet/pads";
 import { BOSS_LAIRS, padName, place, placeDir, placesOn } from "@firstlight/shared/content/places";
-import { objectDir, WORLD_OBJECT_BY_ID } from "@firstlight/shared/content/world";
+import { objectDir, WORLD_OBJECT_BY_ID, WORLD_OBJECTS } from "@firstlight/shared/content/world";
 import { townDir } from "@firstlight/shared/planet/townFrame";
 import type { V3 } from "../social/compassMath.ts";
 
@@ -77,6 +78,12 @@ export function staticMarkers(body: BodyId, terrain: Terrain): MapMarker[] {
     const sela = WORLD_OBJECT_BY_ID.get("curator_sela");
     if (sela) out.push({ id: "guide:curator_sela", kind: "guide", dir: objectDir(sela), label: "Sela Marchbank · the Three Gleams", priority: 2 });
     for (const [name, e, n] of PORTUS_SPOTS) out.push({ id: `town:${name}`, kind: "town", dir: townDir(e, n, def.radius), label: name, priority: 1 });
+  }
+  // The story's chain givers (2026-11-23, storyWorld.ts): who to talk to for which chain.
+  for (const o of WORLD_OBJECTS) {
+    if (o.body !== body || o.look !== "character") continue;
+    const chains = [...new Set(MISSIONS.filter((m) => m.giver === o.id && m.chain).map((m) => CHAIN_BY_ID.get(m.chain!)!.name))];
+    if (chains.length) out.push({ id: `guide:${o.id}`, kind: "guide", dir: objectDir(o), label: `${o.name} · ${chains.join(", ")}`, priority: 2 });
   }
   for (const s of portalSpots(def, terrain)) {
     out.push({ id: `portal:${s.to}`, kind: "portal", dir: s.dir, label: body === "portus" ? `${BODIES[s.to].name} portal` : `Portal to ${BODIES[s.to].name}`, priority: 3, to: s.to });

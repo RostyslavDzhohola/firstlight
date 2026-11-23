@@ -17,7 +17,7 @@ import { GUIDES } from "./missions.ts";
 import { SHOP_SPOTS } from "./shops.ts";
 import { GLEAMS } from "./gleams.ts";
 
-export const LINE_TOPICS = ["greet", "doing", "where", "tip", "follow", "boss", "truce", "thanks", "gg"] as const;
+export const LINE_TOPICS = ["greet", "doing", "where", "tip", "follow", "boss", "truce", "thanks", "gg", "rumour"] as const;
 export type LineTopic = (typeof LINE_TOPICS)[number];
 
 export const VOICES = ["brindle", "tamsin", "marlo", "juniper", "garnet", "hesper", "sable", "corbin", "wendell", "odessa", "ptolemy", "isla"] as const;
@@ -31,6 +31,18 @@ export interface ResidentLine {
   /** Tips: the listener levels it fits. */
   levels?: readonly [number, number];
 }
+
+/** The writer's Portus rumours, nudging toward the story's characters without spoiling anything. */
+export const STORY_RUMOURS: readonly string[] = [
+  "Hear the portal stones humming? Maren Kettle says it isn't weather—she needs clean rock from past the arches.",
+  "Bramwell Holt's been muttering over the Hall of Firsts ledger all morning. Swears the brass is warm to the touch.",
+  "New arch opened hot—Scoria, they call it. Ash trees, black glass lakes, and a guide named Orla who laughs at lava.",
+  "Rowan Bale down on Arcadia claims the square rocks on Highscore Hill are walking closer to Dawnpad every night.",
+  "Maud Corbel on Hollowmere says every bog-bell dropped half a pitch at once. Sexton Mabry didn't even look surprised.",
+  "Word off Arcadia's moon is a salvage man named Tomas dug into the Quietfall—and the hull burned from inside.",
+  "An ex-auditor named Nadia turned up at Waystation Nine minus her badge. Rook Calder's grinning like it's holiday.",
+  "They say Mount Bellows on Scoria never had an off-switch—and something huge is still hammering down inside the crater.",
+];
 
 export const COMPASS_WORDS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"] as const;
 
@@ -289,6 +301,11 @@ export const RESIDENT_LINES: readonly ResidentLine[] = [
   ...L("isla", "truce", ["Truce. I'm saving my energy for Juniper."]),
   ...L("isla", "thanks", ["Thanks. You didn't see me. Thanks again."]),
   ...L("isla", "gg", ["GG. Not my best. Better than Juniper's, though."]),
+
+  // ---------------------------------------------------------------- 2026-11-23, the writer's story
+  // The eight Portus rumours (docs/story/characters.json `rumours`): what residents pass on in Portus
+  // after their greeting (tools/agent/resident-talk.ts). One each, the first four twice over.
+  ...STORY_RUMOURS.flatMap((text, i) => [VOICES[i]!, ...(i < 4 ? [VOICES[8 + i]!] : [])].map((voice) => ({ id: `${voice}.rumour.1`, voice, topic: "rumour" as const, text }))),
 ];
 
 export const LINE_BY_ID: ReadonlyMap<string, ResidentLine> = new Map(RESIDENT_LINES.map((l) => [l.id, l]));

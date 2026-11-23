@@ -46,6 +46,14 @@ describe("the scripted brain", () => {
     expect(a1).not.toBe(a2);
   });
 
+  it("in Portus, half the time a rumour of the story after its greeting (never on a planet)", async () => {
+    const hi = await scriptedBrain(() => 0.9).answer(ctx({ kind: "near" }));
+    expect(hi.map((s) => LINE_BY_ID.get(s.line)!.topic)).toEqual(["greet", "rumour"]);
+    const planet = obs({ self: { body: "arcadia", level: 3, zone: "safe" }, hunt: null });
+    const there = await scriptedBrain(() => 0.9).answer(ctx({ kind: "near" }, 3, planet));
+    expect(there.map((s) => LINE_BY_ID.get(s.line)!.topic)).toEqual(["greet", "doing"]);
+  });
+
   it("on a planet: the guide for a newcomer, the way home for one who has outgrown it", () => {
     const planet = obs({ self: { body: "arcadia", level: 3, zone: "safe" }, portals: [{ id: "portal:portus", to: "portus", dist: 9, bearing: 0 }], guide: { name: "Lark", dist: 5, bearing: 97 }, hunt: null });
     expect(placesFor(planet, 2)[0]).toMatchObject({ place: "Lark", dist: 5, dir: "east" });

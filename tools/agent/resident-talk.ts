@@ -90,7 +90,8 @@ export function scriptedBrain(rng: () => number = Math.random): Brain {
       const push = (id: string | null, extra: Omit<Say, "line"> = {}) => id && out.push({ line: id, ...extra });
       if (trigger.kind === "near") {
         push(pick(voice, "greet", to.level));
-        push(pick(voice, "doing", to.level));
+        // In Portus, half the time a rumour instead of what it's doing (the writer's story, 2026-11-23).
+        push(pick(voice, obs.self.body === "portus" && rng() >= 0.5 ? "rumour" : "doing", to.level));
         return out;
       }
       const topic = PHRASE_TOPIC[trigger.phrase];
@@ -138,7 +139,7 @@ export interface ModelStats {
 /** The short prompt: who the resident is, what just happened, and the lines it may choose from. */
 export function modelPrompt(ctx: TalkContext): { system: string; user: string; candidates: Map<string, Omit<Say, "line"> | null> } {
   const level = ctx.to.level;
-  const topics: LineTopic[] = ctx.trigger.kind === "near" ? ["greet", "doing"] : PHRASE_TOPIC[ctx.trigger.phrase] === "tip" ? ["where", "tip"] : [PHRASE_TOPIC[ctx.trigger.phrase] ?? "greet"];
+  const topics: LineTopic[] = ctx.trigger.kind === "near" ? ["greet", "doing", ...(ctx.obs.self.body === "portus" ? (["rumour"] as const) : [])] : PHRASE_TOPIC[ctx.trigger.phrase] === "tip" ? ["where", "tip"] : [PHRASE_TOPIC[ctx.trigger.phrase] ?? "greet"];
   const places = placesFor(ctx.obs, level).slice(0, 3);
   const candidates = new Map<string, Omit<Say, "line"> | null>();
   const rows: string[] = [];
