@@ -20,6 +20,7 @@ export const CHARACTERS = {
   rook: { name: "Rook Calder", object: "guide_meridian" },
   odile: { name: "Surveyor Odile", object: "guide_lumen" },
   orla_clinker: { name: "Orla Clinker", object: "guide_scoria" },
+  amos_tallow: { name: "Amos Tallow", object: "shop_scoria" },
   sela: { name: "Sela Marchbank", object: "curator_sela" },
   juno: { name: "Juno Vale", object: "juno_vale" },
   pell: { name: "Pell Hayward", object: "shop_arcadia" },
@@ -93,6 +94,14 @@ export const DIALOGUE: readonly DialogueLine[] = [
   ...D("orla_clinker", "idle", [
     "Mount Bellows has been clearing its throat all week. Never a calming sound.",
     "The Kilnborn don't hate you. They just think you're unmelted ore. Subtle difference.",
+  ]),
+
+  // Amos Tallow, the Cooling Rack in Anvil Rest. Cheerful and loud over the forge rumble (BIBLE §2).
+  ...D("amos_tallow", "greet", ["The Cooling Rack! Coldest tonics on Scoria, which is a low bar I clear proudly."]),
+  ...D("amos_tallow", "farewell", ["Buy two Large Tonics before Mount Bellows. One for the Kilnborn, one for your pride."]),
+  ...D("amos_tallow", "idle", [
+    "Mind the hilt on that blade. It's warm from the air, not from yesterday's fight.",
+    "Slagmere glass keeps drinks chill for six hours. Best trade secret on the plains.",
   ]),
 
   // Sela Marchbank, lamp-keeper of Portus Plaza, keeper of the Gleam Vault. Calm, exact, hard to impress.

@@ -6,7 +6,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Room } from "@colyseus/sdk";
 import { matchMaker } from "@colyseus/core";
 import { anchorDir, BODIES, BODY_IDS, createTerrain, DRY_PAD_INNER, padDirs, portalSpots } from "@firstlight/shared";
-import { NPC_DEFS } from "@firstlight/shared/content/npcs";
+import { NPC_AREAS, NPC_DEFS } from "@firstlight/shared/content/npcs";
+import { MISSION_BY_ID } from "@firstlight/shared/content/missions";
+import { objectPos, WORLD_OBJECT_BY_ID } from "@firstlight/shared/content/world";
+import { placeDir } from "@firstlight/shared/content/places";
+import { isSafe, lavaAt } from "@firstlight/shared";
 import type { Game } from "../src/app.ts";
 import type { BodyRoom } from "../src/world/BodyRoom.ts";
 import { NPC_TUNING } from "../src/world/npc/tuning.ts";
@@ -53,6 +57,32 @@ describe("Scoria's ground (D-planet-1)", () => {
   it("has a portal from Portus and its own portal home", () => {
     expect(portalSpots(BODIES.portus, createTerrain("portus")).map((p) => p.to)).toEqual(["arcadia", "hollowmere", "meridian", "scoria"]);
     expect(portalSpots(scoria, terrain).map((p) => p.to)).toEqual(["portus"]);
+  });
+});
+
+describe("Orla Clinker's three missions (docs/story BIBLE §5.1)", () => {
+  it("S1 hunts Slaglings in Sootbough, where they spawn", () => {
+    const m = MISSION_BY_ID.get("S1")!;
+    expect(m).toMatchObject({ body: "scoria", type: "hunt", hunt: { place: "sootbough", targets: [{ npcKind: "slagling", count: 8 }] } });
+    const area = NPC_AREAS.find((a) => a.id === "sootbough")!;
+    expect(area.groups.some((g) => g.members.some((x) => x.kind === "slagling"))).toBe(true);
+  });
+
+  it("S2's hammer lies on the dry Slag Causeway, and S3's Vent Terrace is on the crater rim, out of the lava", () => {
+    const g = (x: number, y: number, z: number) => terrain.groundHeight(x, y, z);
+    const hammer = objectPos(WORLD_OBJECT_BY_ID.get(MISSION_BY_ID.get("S2")!.find!.object)!, g);
+    expect(lavaAt(scoria, ...hammer, terrain.groundHeightAt(...hammer))).toBe(false);
+    expect(Math.hypot(...hammer) - scoria.radius).toBeGreaterThan(scoria.waterLevel + 0.5);
+    const vt = placeDir("vent_terrace");
+    expect(terrain.groundHeight(...vt)).toBeGreaterThan(150);
+    expect(lavaAt(scoria, vt[0] * 900, vt[1] * 900, vt[2] * 900, terrain.groundHeight(...vt))).toBe(false);
+  });
+
+  it("Anvil Rest's shop and guide stand inside its walls, in the safe zone", () => {
+    for (const id of ["guide_scoria", "shop_scoria"]) {
+      const p = objectPos(WORLD_OBJECT_BY_ID.get(id)!, (x, y, z) => terrain.groundHeight(x, y, z));
+      expect(isSafe(scoria, ...p), id).toBe(true);
+    }
   });
 });
 

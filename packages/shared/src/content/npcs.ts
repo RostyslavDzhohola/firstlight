@@ -978,7 +978,7 @@ export const NPC_AREAS: readonly NpcArea[] = [
   },
   {
     // The Slag Causeway: the dry basalt road across the Firerun near Crucible Lake, toward Mount Bellows.
-    id: "slag_causeway", name: "the Slag Causeway", planet: "scoria", at: { lerp: [{ between: [0, 5, 0.4] }, { tri: [0, 3, 5] }, 0.75] }, radius: 70, levels: [10, 14], density: 0.8,
+    id: "slag_causeway", name: "the Slag Causeway", planet: "scoria", at: { lerp: [{ between: [0, 5, 0.4] }, { tri: [0, 3, 5] }, 0.565] }, radius: 70, levels: [10, 14], density: 0.8,
     groups: [
       { members: [{ kind: "kiln_hound", count: [2, 3] }], weight: 2 },
       { members: [{ kind: "glassback", count: [1, 1] }, { kind: "slagling", count: [2, 3] }], weight: 2 },

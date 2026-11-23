@@ -18,7 +18,7 @@ import { PAD_MODEL_RANGE, SiteTown } from "./SiteTown.ts";
 import { outpostPaths, PATH_ACROSS, PATH_STEP } from "./outpostPaths.ts";
 import { occluderFadeOf } from "../render/occluderFade.ts";
 
-const BODIES_ = ["arcadia", "hollowmere", "meridian"] as const;
+const BODIES_ = ["arcadia", "hollowmere", "meridian", "scoria"] as const;
 const terrains = new Map(BODIES_.map((b) => [b, createTerrain(b)] as const));
 const settingsFor = (t: Tier) => resolveSettings(t, false, true, emptyStored(), new Set());
 

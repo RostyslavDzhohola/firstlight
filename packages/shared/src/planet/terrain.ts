@@ -36,7 +36,7 @@ interface ResolvedRiver {
 }
 
 /** A river crossing's half width (m along the river) where its causeway stands dry over the lava. */
-export const CROSSING_HALF = 9;
+export const CROSSING_HALF = 5;
 
 function cross(a: Dir, b: Dir): [number, number, number] {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -160,7 +160,7 @@ export function createTerrain(bodyOrId: BodyDef | BodyId): Terrain {
         // A causeway: the bed rises to dry ground across the river for CROSSING_HALF either side.
         for (const t of r.crossings) {
           const m = Math.abs(along - t) * r.arc * R;
-          fadeIn *= smoothstep(CROSSING_HALF, CROSSING_HALF + 8, m);
+          fadeIn *= smoothstep(CROSSING_HALF, CROSSING_HALF + 4, m);
         }
         const bed = body.waterLevel - r.depth * (1 - Math.min(1, q * q)) + 0.2;
         const w = (1 - smoothstep(0.9, 2.2, q)) * fadeIn;
@@ -230,6 +230,16 @@ export function createTerrain(bodyOrId: BodyDef | BodyId): Terrain {
       if (d < PAD_FLAT_OUTER) {
         const w = 1 - smoothstep(PAD_FLAT_INNER, PAD_FLAT_OUTER, d);
         h = h + (padHeights[i]! - h) * w;
+      }
+    }
+    if (body.plateau && pads.length) {
+      // Anvil Rest's plateau (Scoria): the walled outpost stands level with its pad, a little relief in the stone.
+      const d = distM(pads[0]!, x, y, z);
+      const pl = body.plateau;
+      if (d < pl.outer) {
+        const w = 1 - smoothstep(pl.inner, pl.outer, d);
+        const top = padHeights[0]! + (d > PAD_FLAT_INNER ? nDetail((x * R) / 23, (y * R) / 23, (z * R) / 23) * 0.35 * smoothstep(PAD_FLAT_INNER, PAD_FLAT_OUTER, d) : 0);
+        h = h + (top - h) * w;
       }
     }
     return h;

@@ -165,6 +165,8 @@ export const WORLD_OBJECTS: readonly WorldObjectDef[] = [
 
   // Scoria (D-planet-1): Orla Clinker, the forge-scout, beside Anvil Rest's pad.
   O({ id: "guide_scoria", body: "scoria", place: "anvil_rest", east: 4.5, north: -3, look: "guide", name: "Orla Clinker", trigger: "interact", range: 3 }),
+  // S2 The Cooling Hammer: Orla's brother's forge-hammer by the broken kiln on the Slag Causeway.
+  O({ id: "s2_hammer", body: "scoria", place: "slag_causeway", look: "ledger", name: "Pick up the Forge-Scout's Hammer", trigger: "interact", range: 2.5, mission: "S2" }),
 ];
 
 export const WORLD_OBJECT_BY_ID: ReadonlyMap<string, WorldObjectDef> = new Map(WORLD_OBJECTS.map((o) => [o.id, o]));

@@ -22,7 +22,7 @@ const itemExists = (id: string) => WEAPON_BY_ID.has(id) || COSMETIC_BY_ID.has(id
 describe("missions (content.md §5)", () => {
   it("keeps the 9 original guide missions first (ids by index), one hunt, find and reach per planet", () => {
     expect(MISSIONS.slice(0, 9).map((m) => m.id)).toEqual([...ERRAND_MISSIONS]);
-    expect(MISSIONS.map((m) => m.id)).toEqual([...ERRAND_MISSIONS, "A4", "H4", "T1", "T2", "T3", "L1"]);
+    expect(MISSIONS.map((m) => m.id)).toEqual([...ERRAND_MISSIONS, "A4", "H4", "T1", "T2", "T3", "L1", "S1", "S2", "S3"]);
     expect(unique(MISSIONS.map((m) => m.id))).toBe(true);
     for (const body of PLANET_IDS) {
       const ms = MISSIONS.slice(0, 9).filter((m) => m.body === body);
@@ -31,7 +31,7 @@ describe("missions (content.md §5)", () => {
     }
   });
 
-  it("pays positive rewards: 10,280 XP and 1,630 coins for the nine, 14,940 XP and 2,395 coins with the 2026-11-12 five, 15,590 XP and 2,505 coins with Lumen's", () => {
+  it("pays positive rewards: 10,280 XP and 1,630 coins for the nine, 14,940 XP and 2,395 coins with the 2026-11-12 five, 15,590 XP and 2,505 coins with Lumen's, 19,640 XP and 3,135 coins with Scoria's three", () => {
     for (const m of MISSIONS) {
       expect(m.reward.xp, m.id).toBeGreaterThan(0);
       expect(m.reward.coins, m.id).toBeGreaterThan(0);
@@ -42,8 +42,10 @@ describe("missions (content.md §5)", () => {
     expect(nine.reduce((s, m) => s + m.reward.coins, 0)).toBe(1630);
     expect(MISSIONS.slice(0, 14).reduce((s, m) => s + m.reward.xp, 0)).toBe(14940);
     expect(MISSIONS.slice(0, 14).reduce((s, m) => s + m.reward.coins, 0)).toBe(2395);
-    expect(MISSIONS.reduce((s, m) => s + m.reward.xp, 0)).toBe(15590);
-    expect(MISSIONS.reduce((s, m) => s + m.reward.coins, 0)).toBe(2505);
+    expect(MISSIONS.slice(0, 15).reduce((s, m) => s + m.reward.xp, 0)).toBe(15590);
+    expect(MISSIONS.slice(0, 15).reduce((s, m) => s + m.reward.coins, 0)).toBe(2505);
+    expect(MISSIONS.reduce((s, m) => s + m.reward.xp, 0)).toBe(19640);
+    expect(MISSIONS.reduce((s, m) => s + m.reward.coins, 0)).toBe(3135);
   });
 
   it("gives the Three Gleams from Sela Marchbank in Portus: one trial per planet, each a different new type", () => {

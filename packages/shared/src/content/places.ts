@@ -88,6 +88,12 @@ export const PLACES: readonly PlaceDef[] = [
   { id: "crucible_lake", body: "scoria", name: "Crucible Lake", kind: "landmark", at: { tri: [0, 3, 5] }, radius: 115 },
   { id: "slagmere", body: "scoria", name: "Slagmere", kind: "landmark", at: { mid: [2, 4] }, radius: 80 },
   { id: "glasshorn_spires", body: "scoria", name: "the Glasshorn Spires", kind: "landmark", at: { tri: [1, 6, 7] }, radius: 110 },
+  // The story's four (docs/story BIBLE §3): Sootbough and the Slag Causeway are spawn areas (npcs.ts);
+  // the Vent Terrace stands on Bellows' crater rim toward Anvil Rest, over the Crucible Hearth (the crater floor).
+  { id: "sootbough", body: "scoria", name: "Sootbough", kind: "area", at: { area: "sootbough" }, radius: 110 },
+  { id: "slag_causeway", body: "scoria", name: "the Slag Causeway", kind: "area", at: { area: "slag_causeway" }, radius: 40 },
+  { id: "crucible_hearth", body: "scoria", name: "the Crucible Hearth", kind: "landmark", at: { between: [0, 5, 0.4] }, radius: 28 },
+  { id: "vent_terrace", body: "scoria", name: "the Vent Terrace", kind: "landmark", at: { place: "crucible_hearth" }, toward: { pad: 0 }, dist: 60, radius: 8 },
 ];
 
 export const PLACE_BY_ID: ReadonlyMap<string, PlaceDef> = new Map(PLACES.map((p) => [p.id, p]));

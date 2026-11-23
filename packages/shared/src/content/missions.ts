@@ -6,7 +6,7 @@ import type { BodyId } from "../planet/bodies.ts";
 import type { InvItem } from "../net/protocol.ts";
 
 export type MissionType = "hunt" | "find" | "reach" | "race" | "defend" | "collect";
-export type MissionId = "A1" | "A2" | "A3" | "H1" | "H2" | "H3" | "M1" | "M2" | "M3" | "A4" | "H4" | "T1" | "T2" | "T3" | "L1";
+export type MissionId = "A1" | "A2" | "A3" | "H1" | "H2" | "H3" | "M1" | "M2" | "M3" | "A4" | "H4" | "T1" | "T2" | "T3" | "L1" | "S1" | "S2" | "S3";
 
 export interface HuntTarget {
   /** NPC def id as emitted in kill events by the NPC lane (e.g. "hopbit"). */
@@ -230,6 +230,32 @@ export const MISSIONS: readonly MissionDef[] = [
     hunt: { targets: [{ npcKind: "cratermaw", count: 1, label: "Cratermaw" }, { npcKind: "glimmerhop", count: 4, label: "Glimmerhops" }], site: "quietfall_wreck" },
     pitch: "See the moon? There's a hauler crashed up there, and something's nesting in it. The moon portal is right behind me.",
     routes: "Through the moon portal by Dawnpad; on Lumen, follow the crater rims to the broken hauler.",
+  },
+  // ---------------------------------------------------------------- Scoria (D-planet-1; docs/story BIBLE §5.1)
+  // Orla Clinker's three at Anvil Rest: Sootbough, then across the Slag Causeway, then up Mount Bellows.
+  {
+    id: "S1", body: "scoria", guide: "Orla Clinker", type: "hunt", name: "Slag Clear",
+    objective: "Kill 8 Slaglings inside Sootbough", recLevel: [8, 11],
+    reward: { xp: 950, coins: 155, items: items(["tonic_large", 1]) },
+    hunt: { targets: [{ npcKind: "slagling", count: 8, label: "Slaglings" }], place: "sootbough" },
+    pitch: "Slaglings are swarming Sootbough like hot ants. Clear eight before they melt my signposts.",
+    routes: "Sootbough's far slope opens onto Crucible Lake with Mount Bellows glowing across the lava.",
+  },
+  {
+    id: "S2", body: "scoria", guide: "Orla Clinker", type: "find", name: "The Cooling Hammer",
+    objective: "Pick up the Forge-Scout's Hammer at the broken kiln on the Slag Causeway", recLevel: [10, 13],
+    reward: { xp: 1350, coins: 210, items: [] },
+    find: { object: "s2_hammer", itemName: "the Forge-Scout's Hammer" },
+    pitch: "Left a scout's hammer by a busted kiln on the Slag Causeway. Fetch it before the hounds bury it.",
+    routes: "The Slag Causeway crosses the Firerun near Crucible Lake, straight toward Mount Bellows.",
+  },
+  {
+    id: "S3", body: "scoria", guide: "Orla Clinker", type: "reach", name: "Over the Hearth",
+    objective: "Enter the 8 m trigger at the Vent Terrace overlooking Mount Bellows's caldera", recLevel: [12, 15],
+    reward: { xp: 1750, coins: 265, items: items(["tonic_large", 2]) },
+    reach: { place: "vent_terrace", radius: 8 },
+    pitch: "Climb to the Vent Terrace and peer into Mount Bellows. See what's hammering under our feet.",
+    routes: "The Vent Terrace looks straight down into the Crucible Hearth, its two Sluice Valves, and the Kilnwright.",
   },
 ];
 

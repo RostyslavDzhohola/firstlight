@@ -92,6 +92,8 @@ export interface BodyDef {
   rivers?: RiverFeature[];
   /** The body's "water" is lava (Scoria): it burns whoever stands in it (planet/lava.ts). */
   lava?: boolean;
+  /** A plateau round pad 0 for its walled outpost: level with the pad out to `inner` m, back to the land by `outer`. */
+  plateau?: { inner: number; outer: number };
 }
 
 /** The pull everywhere but Lumen (m/s²): the client controller's and the server's movement envelope. */
@@ -223,11 +225,12 @@ export const BODIES: Record<BodyId, BodyDef> = {
     ],
     rivers: [
       // From Bellows' foot down to Crucible Lake (the Slag Causeway crosses it near the lake), and south past Slagmere.
-      { name: "the Firerun", from: { between: [0, 5, 0.4] }, to: { tri: [0, 3, 5] }, width: 9, depth: 3, start: 0.5, crossings: [0.75] },
+      { name: "the Firerun", from: { between: [0, 5, 0.4] }, to: { tri: [0, 3, 5] }, width: 9, depth: 3, start: 0.42, crossings: [0.565] },
       { name: "the Cinder Vein", from: { between: [0, 5, 0.4] }, to: { tri: [2, 4, 8] }, width: 7, depth: 2.5, start: 0.3 },
     ],
     levels: [8, 16],
     lava: true,
+    plateau: { inner: 44, outer: 80 },
   },
 };
 

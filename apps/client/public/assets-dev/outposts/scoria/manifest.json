@@ -1,0 +1,269 @@
+{
+ "version": "1bffe5118b3972e6",
+ "body": "scoria",
+ "files": {
+  "glb": {
+   "name": "scoria.glb",
+   "bytes": 134196,
+   "sha256": "5e3e75f584592396eeef878a4c10ea8145b626ae50897b5bfbcae03cd171e776"
+  },
+  "color": {
+   "name": "scoria_color.webp",
+   "bytes": 33092,
+   "sha256": "e0917c1c3ec8d35603758fa51d74500fb7e4b692bf0a4a1606bb2054b4af95a9"
+  },
+  "normal": {
+   "name": "scoria_normal.webp",
+   "bytes": 42002,
+   "sha256": "2389c161a29e8dcec6129d0528fd98d9d707b2452df50479d24bfc9e13ca03f4"
+  }
+ },
+ "layerSize": 256,
+ "layers": [
+  "basalt",
+  "iron",
+  "timber",
+  "ember",
+  "paving",
+  "cloth"
+ ],
+ "slots": [
+  {
+   "name": "MI_Basalt",
+   "layer": 0,
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "rough": 0.9,
+   "metal": 0,
+   "normal": 1,
+   "emissive": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "night": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cutout": false,
+   "glow": 0
+  },
+  {
+   "name": "MI_BasaltDark",
+   "layer": 0,
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "rough": 0.85,
+   "metal": 0,
+   "normal": 1,
+   "emissive": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "night": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cutout": false,
+   "glow": 0
+  },
+  {
+   "name": "MI_Iron",
+   "layer": 1,
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "rough": 0.5,
+   "metal": 0.65,
+   "normal": 0.8,
+   "emissive": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "night": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cutout": false,
+   "glow": 0
+  },
+  {
+   "name": "MI_Timber",
+   "layer": 2,
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "rough": 0.9,
+   "metal": 0,
+   "normal": 0.8,
+   "emissive": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "night": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cutout": false,
+   "glow": 0
+  },
+  {
+   "name": "MI_Ember",
+   "layer": 3,
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "rough": 0.6,
+   "metal": 0,
+   "normal": 0.2,
+   "emissive": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "night": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cutout": false,
+   "glow": 3
+  },
+  {
+   "name": "MI_Paving",
+   "layer": 4,
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "rough": 0.92,
+   "metal": 0,
+   "normal": 1,
+   "emissive": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "night": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cutout": false,
+   "glow": 0
+  },
+  {
+   "name": "MI_Cloth",
+   "layer": 5,
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "rough": 0.95,
+   "metal": 0,
+   "normal": 0.6,
+   "emissive": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "night": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cutout": false,
+   "glow": 0
+  },
+  {
+   "name": "MI_Obsidian",
+   "layer": 0,
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "rough": 0.25,
+   "metal": 0.1,
+   "normal": 0.5,
+   "emissive": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "night": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cutout": false,
+   "glow": 0
+  },
+  {
+   "name": "MI_Brass",
+   "layer": 1,
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "rough": 0.4,
+   "metal": 0.8,
+   "normal": 0.6,
+   "emissive": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "night": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "cutout": false,
+   "glow": 0
+  }
+ ],
+ "prefabs": 15,
+ "items": 116,
+ "trianglesLod0": 9070
+}

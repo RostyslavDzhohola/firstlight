@@ -180,7 +180,7 @@ interface Prop {
 const DEFAULT_FACING = new THREE.Vector3();
 
 /** Keeper avatars: AvatarView's [palette, starter] (Juno Vale's is the one she always had). */
-const KEEPER_LOOK: Record<string, [number, number]> = { juno_vale: [1, 2], shop_arcadia: [3, 1], shop_hollowmere: [5, 0], shop_meridian: [4, 3] };
+const KEEPER_LOOK: Record<string, [number, number]> = { juno_vale: [1, 2], shop_arcadia: [3, 1], shop_hollowmere: [5, 0], shop_meridian: [4, 3], shop_scoria: [2, 1] };
 
 export class QuestWorld {
   readonly group = new THREE.Group();
