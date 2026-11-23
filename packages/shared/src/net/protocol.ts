@@ -333,7 +333,38 @@ export type ServerMessages = {
   speech: { by: string; text: string; to?: string; line: string };
   /** A world event (content/worldEvents.ts) started, moved, changed or ended; every event live on the body is sent again on join. Older clients ignore it. */
   worldEvent: WorldEventMsg;
+  /** Your run on the body's open race course (content/races.ts), on every ring and at the end. Older clients ignore it. */
+  race: RaceMsg;
+  /** The open race course's board: the saved best times (people only) and this world copy's session bests. On join and on change. */
+  raceBoard: RaceBoardMsg;
 };
+
+/**
+ * A run on the open race course. `next` is the index of the ring to pass next (of `of` rings),
+ * `startedAt` the server time (ms epoch) the clock started, `ms` the finished time, `best` whether it
+ * beat your saved best, `ranked` whether it can be on the board (agents and test accounts can't).
+ */
+export interface RaceMsg {
+  course: string;
+  state: "running" | "done" | "failed";
+  next: number;
+  of: number;
+  startedAt: number;
+  limitMs: number;
+  ms?: number;
+  best?: boolean;
+  ranked?: boolean;
+  /** Failed: "time", "died", "left". */
+  reason?: string;
+}
+
+export interface RaceBoardMsg {
+  course: string;
+  name: string;
+  rows: { name: string; ms: number }[];
+  /** Fastest runs in this world copy since it opened (agents marked). */
+  session: { name: string; ms: number; agent?: boolean }[];
+}
 
 /**
  * One world event as everyone on the body sees it. `pos` is where it is now (the landing spot, the

@@ -313,6 +313,21 @@ export const MIGRATIONS: readonly string[] = [
     UPDATE character_tree SET user_id = NEW.user_id WHERE user_id = OLD.user_id;
   END;
   `,
+  // 15 (lane worlds, 2026-11-23): open races' best times, one row per course and account (the best
+  // only), with the name shown at the time. Account-bound like medals: a death keeps it. The board
+  // leaves out agents, test accounts and banned accounts at read time (db/raceTimes.ts). Additive
+  // and idempotent, so it can be renumbered at integration.
+  `
+  CREATE TABLE IF NOT EXISTS race_time (
+    course   TEXT NOT NULL,
+    user_id  TEXT NOT NULL,
+    name     TEXT NOT NULL,
+    ms       INTEGER NOT NULL,
+    at       INTEGER NOT NULL,
+    PRIMARY KEY (course, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS race_time_rank ON race_time (course, ms, at);
+  `,
 ];
 
 /** Apply every migration newer than the database's user_version, each in its own transaction. */

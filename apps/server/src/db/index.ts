@@ -14,3 +14,4 @@ export * from "./agentAccounts.ts";
 export * from "./funnel.ts";
 export { linkAccounts, type LinkResult } from "./link.ts";
 export { displayNameProblem, isOffensiveName, NAME_MESSAGES, type NameProblem } from "./names.ts";
+export * from "./raceTimes.ts";
