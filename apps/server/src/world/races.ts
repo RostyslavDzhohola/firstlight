@@ -15,6 +15,7 @@ import { actorPos, type PlayerActor } from "./actors.ts";
 import type { BodyRoom } from "./BodyRoom.ts";
 import { gameDb, type Db } from "../db/game-db.ts";
 import { recordRaceTime, topRaceTimes, type RaceRow } from "../db/raceTimes.ts";
+import { isTestAccount } from "../db/testAccounts.ts";
 import { emitGameEvent } from "./events.ts";
 import type { V3 } from "./geometry.ts";
 import { ringCentre, ringPassed, ringPassedAt } from "./ringJudge.ts";
@@ -40,6 +41,14 @@ function openDb(): Db | null {
     return gameDb();
   } catch {
     return null;
+  }
+}
+
+function safeIsTest(db: Db, userId: string): boolean {
+  try {
+    return isTestAccount(db, userId);
+  } catch {
+    return false;
   }
 }
 
@@ -167,10 +176,11 @@ export class RaceSystem implements RoomSystem {
     this.runs.delete(a.id);
     const ms = now - run.startedAt;
     const id = a.identity;
-    const ranked = !id.agent && !id.test && !id.loadtest;
+    const db = openDb();
+    // Agents, our test accounts (by the flag, or marked in game.db like these journeys' guests) and load bots never rank.
+    const ranked = !id.agent && !id.test && !id.loadtest && !(db && safeIsTest(db, id.userId));
     let best = false;
     if (ranked) {
-      const db = openDb();
       try {
         best = db ? recordRaceTime(db, this.course.id, id.userId, a.state.name, ms, now) : memoryRecord(this.course.id, id.userId, a.state.name, ms, now);
       } catch {
@@ -179,7 +189,7 @@ export class RaceSystem implements RoomSystem {
     }
     const mine = this.session.get(id.userId);
     let changed = false;
-    if (!id.loadtest && !id.test && (!mine || ms < mine.ms)) {
+    if (!id.loadtest && !id.test && (ranked || id.agent) && (!mine || ms < mine.ms)) {
       this.session.set(id.userId, { name: a.state.name, ms, agent: !!id.agent });
       changed = true;
     }
