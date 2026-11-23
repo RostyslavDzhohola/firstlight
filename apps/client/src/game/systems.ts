@@ -83,3 +83,6 @@ CLIENT_SYSTEMS.push(createWildlife);
 // Worlds lane (2026-11-23): world events (banner, feed, compass, map, the ring, beam and falling cache).
 import { createWorldEventClient } from "./WorldEventClient.ts";
 CLIENT_SYSTEMS.push(createWorldEventClient);
+// Worlds lane: the open race course (rings, start post, board panel, run strip, map star).
+import { createRaceClient } from "./RaceClient.ts";
+CLIENT_SYSTEMS.push(createRaceClient);
