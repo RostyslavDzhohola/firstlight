@@ -786,6 +786,48 @@ of hers, then the red line), 16 m/s for 26 m, 15 damage, knockback 6, range 3–
 of one chase with you alive she gives up on you (medal 22), and leaves you be 90 s. Regen is held for
 her quarry (REGEN.PAUSED_IN `miniboss`). Respawn: the beast timer (900 s).
 
+### 3.10 World events, open races and the duel ring (new, 2026-11-23, lane worlds)
+
+**World events** (`content/worldEvents.ts`, server `world/worldEvents.ts`). One scheduler per room on
+each body in `WORLD_EVENT_BODIES` (Arcadia, Hollowmere, Meridian: skyfall, surge, herd; Lumen: skyfall,
+surge; Portus and any body without a row: none). The first event 90 s after a room opens, then one
+every 240–480 s after the last ends; one at a time. Each starts 45–85 m off a random wild site of the
+body, at that site's upper level, on dry ground, never within 60 m of a safe zone or within the arena
+radius + 40 m of the boss arena, never on a site's footprint.
+
+| Kind | Flow | Clocks | Paid to |
+|---|---|---|---|
+| Skyfall (Starcrate Fall, Lantern Coffer, Freight Pod Drop, Moonfall Shard) | falls 20 s with a trail from 600 m up, lands with the body's 3–4 guards (captain at the event level, the rest one under) | gone after 300 s with nobody within 60 m (kept open while anyone is near), hard stop 900 s | everyone who hurt a guard (within 60 m) or stands within 30 m when the last guard falls |
+| Surge (Glitch Surge, Restless Night, Audit Sweep, Dust Surge) | a 16 m ring waits; the first player in starts 4 waves, each `2 + 1 × players inside` (cap 8) of the body's wave creatures, the next 4 s after the last is cleared | gone after 300 s unstarted; failed when the ring is empty 15 s or past 300 s | all inside the ring at the end, and helpers within 24 m |
+| Herd (Woolback Migration) | 6 Woolbacks walk 170 m at 1.5 m/s with 3 Dusk Wolves 14 m behind; while any wolf lives one woolback falls every 13 s | failed below 3 woolbacks, done on arrival with 3+ (hard stop 360 s) | wolf hunters within 60 m and everyone within 30 m of the herd on arrival |
+
+Event creatures pay nothing per kill (no XP, coins, drops: `spawned.reason "event"`). Each paid player
+gets one share: XP = share × XP from the level to the next (rounded to 5), coins = per-level × level.
+
+| Kind | XP share | Coins per level | Usual minutes (balance) | Level 3 / 7 / 9 / 13 / 17 |
+|---|---|---|---|---|
+| Skyfall | 0.60 | 6 | 3.5 | 155 / 555 / 810 / 1,405 / 2,105 XP |
+| Surge | 0.70 | 7 | 4 | 180 / 650 / 945 / 1,640 / 2,455 XP |
+| Herd | 0.65 | 6 | 4 | 170 / 600 / 880 / 1,525 / 2,280 XP |
+
+`pnpm balance` (`event.<kind>.rate`) holds a share per usual minute at 0.5–2× the best farming XP per
+minute at every level an event runs at (lowest 0.51, highest 1.63). An event comes once every 4–8
+minutes per world copy, so the route's XP per hour stays in band.
+
+**Open races** (`content/races.ts`, server `world/races.ts`). One standing ring course per body:
+Brightfield Loop (Arcadia, beside pad 3), Fenrunner's Round (Hollowmere, pad 2), Salt Mile (Meridian,
+pad 6), Low-G Lap (Lumen, pad 1). Each: a start ring 26 m from the pad, 9 rings round a 55–65 m loop,
+a finish ring 9 m beside the start (10 rings), radius 4.5 m (Lumen 5 m), called off after 150 s
+(Salt Mile 160 s). Judged like the race missions (`ringJudge.ts`). No reward but the clock: a
+person's best per course is saved (`race_time`, migration 15) and the top 10 shown at the start line;
+agents, test accounts and load bots run but never rank. The session board shows this copy's 5 fastest.
+
+**Duel ring** (`content/duels.ts`, server `world/duels.ts`). In Portus at town (−15, −23), radius 7 m.
+Exactly two players in the ring get an offer (20 s); both accept → both healed, 3 s countdown, fight
+(90 s, then a draw). A blow that would kill knocks out (1 HP) and ends it; walking more than 1.5 m out
+of the ring or leaving forfeits. Both are healed and safe at once after; nothing drops, nobody dies.
+Wins this session on the board beside the ring (8 names).
+
 ## 4. Bosses
 
 ### 4.1 Shared boss rules
@@ -1343,6 +1385,7 @@ not a trademark search.
 | Wild sites (2026-11-13, §3.7) | Bellwether Watch, Emberfall Keep, Skyhook Arch, the Lantern Shrine, the Sunken Barrow, the Hollow Elm, Relay Mast Four, the Foreclosed Depot, the Long Haul wreck | OK. Plain English words and compounds; "skyhook" and "long haul" are generic terms, not titles; none names a known game, film or franchise place. |
 | Lumen (lane sky, 2026-11-13) | Lumen, the Dustborn, Glimmerhop, Dustmoth, Cratermaw, Surveyor Odile, Moonfall Pad, the Hush, the Quietfall Wreck, The Thing in the Wreck | Original or ordinary words; "Lumen" is a common Latin word for light (also a unit of light), no franchise moon or character of that name known to us. Reasoned check only |
 | Weapons (2026-11-13, lane weapons) | Winged Boarspear, Windlass Crossbow, Shepherd's Lantern | OK: ordinary words for real tools (a boar spear has wings; a windlass spans a crossbow; a shepherd carries a lantern on a crook). Rejected "Mothlight" (an experimental film title) and "Thornreach" (too close to Thornwood). The looks avoid the red-tasselled opera spear, repeating and wrist crossbows, a crozier spiral and any soul-in-a-lantern or green ring-lantern (recipe headers in `tools/blender/props3d/items`). |
+| World events, races, duel ring (2026-11-23, lane worlds, §3.10) | Starcrate Fall, Lantern Coffer, Freight Pod Drop, Moonfall Shard, Glitch Surge, Restless Night, Audit Sweep, Dust Surge, Woolback Migration, Brightfield Loop, Fenrunner's Round, Salt Mile, Low-G Lap, the Duel ring | OK: plain English, descriptive; no franchise names or near-misses |
 
 ---
 
