@@ -2218,3 +2218,39 @@ Append here during the build: `- **D<n> (<time>):** <decision>. Why: <reason>.`
   many distinct tutorial ids makes one day's fold a single write transaction that held the database for
   about 4 s on a loaded machine, blocking game saves; the gateway and the dev sign-in code passed. Turn
   it on after the grouping values are bounded and the game-write wait is measured.
+- **D-perf-1 (2026-11-14):** the shared clips file ships only the channels the client plays: every
+  joint's rotation and the pelvis' translation. `assets.ts` `slim()` already dropped every scale track
+  and every other translation track as it loaded the clips, so they cost 590 KB of download and a
+  977 KB glTF JSON parse for nothing. `tools/blender/chars3d/strip_clips.py` (both character builds,
+  on the raw export) removes them; the shipped file was stripped in its JSON only, its compressed data
+  copied byte for byte, and the 1,716 tracks the game plays compare bit-identical. Why: the first
+  "bytes before the world" climb (#85); no picture or motion changes.
+- **D-perf-2 (2026-11-14):** the vegetation GLB's two atlases are embedded as lossless WebP
+  (`EXT_texture_webp`, required), not PNG: 2.03 MB → 0.88 MB, the file 2.35 → 1.20 MB, and it loads
+  on every arrival. `tools/blender/vegetation/glb_webp.py` (run by the vegetation build) encodes with
+  `cwebp -lossless -exact` (the colour under transparent texels kept, so cutout edges and mipmaps
+  filter as before), decodes each image back and fails unless every RGBA byte equals the PNG's; the
+  meshopt data is copied byte for byte. Every supported browser decodes WebP. Why: the "bytes before
+  the world" climb (#85) with the same picture.
+- **D-perf-3 (2026-11-14):** the wild sites' GLBs are meshopt-compressed (16-bit positions, 16-bit
+  colours; the sites build runs the pinned gltf-transform 4.5.1 like the portus and vegetation
+  builds): 1.49 MB → 0.61 MB for the three planets, the arriving planet's file fetched on every
+  planet arrival. `WildSites.ts` decodes them and bakes each node's dequantising transform into float
+  positions before its flat shading. Every one of the 29,824 triangles matches the old file within
+  0.6 mm with identical colours. Why: bytes before the world on a planet arrival (#85). Over brotli
+  the two are within 2 %; the gain is for raw and gzip transfer and the deploy.
+- **D-perf-4 (2026-11-14):** instanced meshes and skinned bodies share their shader programs: the
+  renderer reports a uniform-buffer limit of 0 to three's node builder (`render/sharedPrograms.ts`,
+  WebGPU and WebGL2; `?uboinstancing` keeps three's choice). Below the limit three r186 puts an
+  InstancedMesh's matrices and a skeleton's bones in a uniform buffer named after the node's id and
+  sized by the count, so each instanced prop kind, its shadow, each skinned look and each trial
+  marker compiled its own vertex program. Past it, three reads interleaved per-instance attributes
+  and a bone texture, both named by position. Portus' arrival compiles 152 shader stages, not 190
+  (vertex 101 → 66), on both backends; frozen-time stills match. Why: target 2 of the perf climb,
+  fewer compiles during the arrival's warm-up with the same picture.
+- **D-perf-5 (2026-11-14):** the portal vortex's tint, its destination's sky colours and the
+  opening's size, and the pad beam's tint, are uniforms, not constants baked into the shader: every
+  portal of one shape (arch or disc) and every pad beam runs one program. Same values (the same
+  `THREE.Color` conversion). Portus' bench: 132 → 129 live programs; the arrival 152 → 149 stages.
+  Why: target 2 of the perf climb (D-perf-4's census found the three Portus portals compiling one
+  fragment program each).
