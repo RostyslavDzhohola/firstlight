@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BODIES, createTerrain, padDirs, portalNear, portalSpots, type PortalSpot } from "@firstlight/shared";
+import { BODIES, BODY_IDS, createTerrain, padDirs, portalNear, portalSpots, type PortalSpot } from "@firstlight/shared";
 import { dummyPos } from "@firstlight/shared/content/onboarding";
 import { inPortal, portalAt } from "./portalEntry.ts";
 
@@ -27,7 +27,10 @@ function at(s: PortalSpot, along: number, side: number): V3 {
 
 describe("portal entry", () => {
   it("walking on the ground through each Portus ring enters it", () => {
-    expect(spots.map((s) => s.to)).toEqual(["arcadia", "hollowmere", "meridian"]);
+    // A ring to every world whose own portal leads home to Portus (a moon's leads to its planet).
+    const worlds = BODY_IDS.filter((b) => b !== "portus" && portalSpots(BODIES[b], createTerrain(BODIES[b])).some((p) => p.to === "portus"));
+    expect(worlds.length).toBeGreaterThanOrEqual(3);
+    expect(spots.map((s) => s.to).sort()).toEqual([...worlds].sort());
     for (const s of spots) {
       expect(inPortal(s, ...at(s, 0, 0))).toBe(true);
       expect(inPortal(s, ...at(s, 0.5, 1))).toBe(true);

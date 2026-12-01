@@ -175,14 +175,16 @@ export class Session {
 const STARTER_IDS = STARTERS.map((s) => s.id);
 /** One short line per spell for the tool description (the catalogue's blurbs are written for people at a keyboard). */
 const SPELL_HELP: Record<string, string> = {
-  skipstep: "blink up to 10 m along the ground, the way out of a bad fight.",
+  skipstep: "blink up to 10 m, the way out of a bad fight.",
   frostbloom: "frost within 5 m of you, damage and a slow.",
   wishfall: "a star on a point up to 30 m away, landing after 1.2 s.",
   glasswing: "a shell that soaks up damage for 4 s.",
 };
 const TRIAL_IDS = MISSIONS.filter(isTrialType).map((m) => m.id as string);
-/** "A4 (collect, arcadia), …": every mission with a timed run (the Gleams trials, A4/H4 and the story's ring, defend and collect steps). */
-const TRIAL_HELP = MISSIONS.filter(isTrialType).map((m) => `${m.id} (${m.type}, ${m.body})`).join(", ");
+/** "arcadia: A4 T1 …; hollowmere: …": every mission with a timed run (the Gleams trials, A4/H4 and the story's ring, defend and collect steps), by the body it is played on. */
+const TRIAL_BY_BODY = new Map<string, string[]>();
+for (const m of MISSIONS.filter(isTrialType)) TRIAL_BY_BODY.set(m.body, [...(TRIAL_BY_BODY.get(m.body) ?? []), m.id]);
+const TRIAL_HELP = [...TRIAL_BY_BODY].map(([body, ids]) => `${body}: ${ids.join(" ")}`).join("; ");
 const TARGET_HELP = "an id from firstlight_observe (creature, player or loot pile), or: guide, curator, vault, shop, portal:<body>, pad:<n>, pad (nearest), gate, safe (nearest safe zone), mission:<id> (where that mission leads now)";
 
 function sessionFile(url: string, name: string): string | undefined {
@@ -217,7 +219,7 @@ export const TOOLS: readonly ToolDef[] = [
   {
     name: "firstlight_join",
     description:
-      "Enter FIRSTLIGHT, a multiplayer open-world game, as a guest character flagged as an AI agent (people see an AI chip on your name). Call this first, once. A new character starts in the town on Portus (a safe hub with a shop and portals to three planets). Returns your name and a first look around.",
+      "Enter FIRSTLIGHT, a multiplayer open-world game, as a guest character flagged as an AI agent (people see an AI chip on your name). Call this first, once. A new character starts in the town on Portus (a safe hub with a shop and portals to the planets). Returns your name and a first look around.",
     needsAgent: false,
     inputSchema: {
       type: "object",
@@ -225,8 +227,8 @@ export const TOOLS: readonly ToolDef[] = [
       properties: {
         url: { type: "string", description: "Game server origin. Default: $FL_URL, else http://localhost:2567.", maxLength: 200 },
         authUrl: { type: "string", description: "Sign-in origin, when it differs from url (the site origin on a hosted game). Default: $FL_AUTH_URL, else url.", maxLength: 200 },
-        name: { type: "string", description: "Display name to ask for: 3-16 letters, digits or _. The server may refuse it (taken, not allowed); you then get a generated one.", minLength: 3, maxLength: 16 },
-        starter: { type: "string", description: "A new character's class: hexwick (magic bolts), ash (sword), kappa (staff), unit7 (carbine, default), ninja (thrown kunai), traveller (the plain start: a sword and base numbers, built up through the tree). Ignored when the character already exists.", enum: STARTER_IDS },
+        name: { type: "string", description: "Display name: 3-16 letters, digits or _. If refused (taken, not allowed) you get a generated one.", minLength: 3, maxLength: 16 },
+        starter: { type: "string", description: "A new character's class: hexwick (magic bolts), ash (sword), kappa (staff), unit7 (carbine, default), ninja (thrown kunai), traveller (a sword and base numbers, built up through the tree). Ignored for an existing character.", enum: STARTER_IDS },
         body: { type: "string", description: "World to join. Leave out to arrive wherever the character is.", enum: BODY_IDS },
         dev: { type: "boolean", description: "Use a dev guest token instead of the sign-in flow (local servers started with ALLOW_DEV_GUESTS=1). Default: $FL_DEV=1." },
       },
@@ -265,7 +267,7 @@ export const TOOLS: readonly ToolDef[] = [
   },
   {
     name: "firstlight_move",
-    description: `Walk somewhere and wait until you arrive (or until seconds run out: then call it again). Give either target, or bearing with distance. target is ${TARGET_HELP}. You steer round walls, trees and rocks on your own and use the gate to leave or enter a walled safe zone.`,
+    description: `Walk somewhere and wait until you arrive (or until seconds run out: then call it again). Give either target, or bearing with distance. target is ${TARGET_HELP}. You steer round walls, trees and rocks and use the gate of a walled safe zone.`,
     needsAgent: true,
     inputSchema: {
       type: "object",
@@ -274,7 +276,7 @@ export const TOOLS: readonly ToolDef[] = [
         target: { type: "string", description: "Where to go (see above).", maxLength: 64 },
         bearing: { type: "number", description: "Compass bearing in degrees to walk along (0 north, 90 east, 180 south, 270 west). Needs distance.", minimum: 0, maximum: 360 },
         distance: { type: "number", description: "Metres to walk along bearing (1-400).", minimum: 1, maximum: 400 },
-        sprint: { type: "boolean", description: "Sprint instead of running (9 against 6 m/s; each starter's own pace differs a little, see self.speed)." },
+        sprint: { type: "boolean", description: "Sprint (9 m/s) instead of running (6 m/s); starters differ a little (self.speed)." },
         within: { type: "number", description: "Stop this many metres from the target (default depends on the target).", minimum: 0.3, maximum: 60 },
         seconds: { type: "number", description: "Stop walking after this long (default: enough for the distance, at most 60).", minimum: 1, maximum: 120 },
         untilHit: { type: "boolean", description: "Stop as soon as something hurts you (default true)." },
@@ -307,8 +309,8 @@ export const TOOLS: readonly ToolDef[] = [
       properties: {
         target: { type: "string", description: "Creature id from firstlight_observe (like n12).", minLength: 1, maxLength: 64 },
         seconds: { type: "number", description: "Fight for at most this long (default 20).", minimum: 1, maximum: 120 },
-        retreatBelow: { type: "number", description: "Stop when your HP falls under this fraction of max (0.05-0.95), so you can heal or run. Default 0.3.", minimum: 0.05, maximum: 0.95 },
-        pvp: { type: "boolean", description: "Allow a player as the target. Only to defend yourself against a player who attacked you first." },
+        retreatBelow: { type: "number", description: "Stop under this fraction of max HP, to heal or run (default 0.3).", minimum: 0.05, maximum: 0.95 },
+        pvp: { type: "boolean", description: "Allow a player as target: only one who attacked you first." },
       },
     },
     run: (s, a) => act(s, s.agent!.attack(a.target, { seconds: a.seconds, retreatBelow: a.retreatBelow ?? 0.3, pvp: !!a.pvp })),
@@ -331,7 +333,7 @@ export const TOOLS: readonly ToolDef[] = [
   {
     name: "firstlight_missions",
     description:
-      "Missions: list yours and what the giver here offers, or take them (within 3 m of the giver). Guides stand at the main pad of each planet; in Portus, Sela Marchbank (target=curator) gives the trials of the Three Gleams, played on the planets. Hunt missions count kills, find missions need an item picked up with firstlight_interact, reach missions complete on arrival (firstlight_move target=mission:<id>); race, defend and collect missions: firstlight_trial.",
+      "Missions: list yours and what the giver here offers, or take them (within 3 m of the giver). Guides stand at each planet's main pad; in Portus, Sela Marchbank (target=curator) gives the Three Gleams trials, played on the planets. Hunt missions count kills, find missions need an item picked up (firstlight_interact), reach missions complete on arrival (firstlight_move target=mission:<id>); race, defend, collect: firstlight_trial.",
     needsAgent: true,
     inputSchema: {
       type: "object",
@@ -400,7 +402,7 @@ export const TOOLS: readonly ToolDef[] = [
   {
     name: "firstlight_travel",
     description:
-      "Travel far. portal: step through the portal to another world; stand at it first (firstlight_move target=portal:<body>). Portus has portals to arcadia (enemy levels 1-7), hollowmere (6-13), meridian (12-20) and scoria (8-16); each planet has one back to portus (arcadia also one up to its moon lumen, 6-9). pad: fast travel to a pad you have discovered on this planet; stand on any pad first. Not while in combat.",
+      "Travel far. portal: through the portal you stand at (firstlight_move target=portal:<body> first). From Portus: arcadia (enemy levels 1-7), hollowmere (6-13), meridian (12-20), scoria (8-16); each leads back to portus, arcadia also to its moon lumen (6-9). pad: fast travel to a pad you discovered on this planet, from any pad. Not in combat.",
     needsAgent: true,
     inputSchema: {
       type: "object",
@@ -444,7 +446,7 @@ export const TOOLS: readonly ToolDef[] = [
         bearing: { type: "number", description: "Compass bearing: the way skipstep blinks; with distance, where wishfall lands.", minimum: 0, maximum: 360 },
         distance: { type: "number", description: "wishfall with bearing: metres away (default 12).", minimum: 1, maximum: 30 },
         pos: { type: "array", description: "wishfall: a ground point [x, y, z] (as self.pos).", items: { type: "number" }, minItems: 3, maxItems: 3 },
-        pvp: { type: "boolean", description: "Cast frostbloom or wishfall although a player stands in the blast. Only to defend yourself." },
+        pvp: { type: "boolean", description: "Cast although a player stands in the blast: only in self-defence." },
       },
     },
     async run(s, a) {
@@ -483,8 +485,8 @@ export const TOOLS: readonly ToolDef[] = [
       additionalProperties: false,
       required: ["mission"],
       properties: {
-        mission: { type: "string", description: `${TRIAL_HELP}.`, enum: TRIAL_IDS },
-        seconds: { type: "number", description: "Give up after this long (default: the objective's time plus the walk there).", minimum: 5, maximum: 600 },
+        mission: { type: "string", description: `By body: ${TRIAL_HELP}.`, enum: TRIAL_IDS },
+        seconds: { type: "number", description: "Give up after this long (default: the objective's time plus the walk).", minimum: 5, maximum: 600 },
         retreatBelow: { type: "number", description: "defend: stop fighting under this fraction of max HP (default 0.25).", minimum: 0.05, maximum: 0.95 },
       },
     },

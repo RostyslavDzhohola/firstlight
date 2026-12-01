@@ -15,12 +15,24 @@ export const MODEL_FILES = [
   { name: "voices-v1.0.bin", url: "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin", sha256: "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d" },
 ] as const;
 
-/** What the game reads (apps/client/src/audio/voiceLines.json): per line, the text key and length. */
+/** What the game reads (apps/client/src/audio/voiceLines.json): the files' extension, per line the text key and length. */
 export interface VoiceManifest {
   model: string;
   kbps: number;
+  ext: string;
   lines: Record<string, { k: string; ms: number }>;
 }
+
+/**
+ * How every line is shipped (D-integration-2, 2026-12-01): Opus in WebM, mono, VBR round VOICE_KBPS
+ * in speech mode with 60 ms frames (fewer packets, less container overhead). The 24 kbps MP3s of
+ * 2026-11-13 came to 6.1 MB for 172 story lines more; this is about 2.7 MB for the same 435 lines,
+ * with the same words recognised by a speech-to-text check. The client plays whatever
+ * voiceLines.json's `ext` says (decodeAudioData; WebM Opus decodes in Chrome, Firefox and Safari).
+ */
+export const VOICE_KBPS = 9;
+export const VOICE_EXT = "webm";
+export const VOICE_CODEC = ["-ac", "1", "-c:a", "libopus", "-b:a", `${VOICE_KBPS}k`, "-application", "voip", "-frame_duration", "60", "-map_metadata", "-1", "-fflags", "+bitexact", "-f", "webm"] as const;
 
 /** Spoken lines whose file is missing or was made from other words. */
 export function stale(lines: readonly { id: string; text: string }[], manifest: VoiceManifest, key: (t: string) => string, has: (id: string) => boolean): string[] {

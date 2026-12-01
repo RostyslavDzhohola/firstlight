@@ -168,7 +168,7 @@ export class Planet {
     this.skyPlanets = skyPlanetsFor(this.scene, this.look.skyPlanets);
     const hub = this.body.terrain.kind === "hub";
     // No blade roots on the site's paving, paths or footprints (townGround.ts, outpostGround.ts).
-    const grassMask = siteGrassMask(this.body);
+    const grassMask = siteGrassMask(this.terrain);
     // The hub's lawns stay single blades: its look is the castle town's, and it is the busiest scene.
     this.grass = new GrassSystem(this.body.radius, n, hub ? [] : padDirs(this.body), grassMask, !hub);
     this.group.add(this.grass.group);

@@ -289,7 +289,7 @@ function allNewsTiles(hall: readonly HallLine[] | null): NewsTile[] {
   return [
     {
       id: "sites", title: `${numberWord(sites.length)} wild places to find`,
-      text: `Off the paths on ${planets.map((b) => BODIES[b].name).join(", ").replace(/, ([^,]*)$/, " and $1")}: watchtowers, ruins, a shrine, a cave and a landmark you can see from far away. Each has a guardian and a chest that opens when it falls, and finding one pays XP.`,
+      text: `Off the paths on ${planets.map((b) => BODIES[b].name).join(", ").replace(/, ([^,]*)$/, " and $1")}: watchtowers, ruined keeps and halls, a mill, shrines, a barrow, a crypt and landmarks you can see from far away. Each has a guardian and a chest that opens when it falls, and finding one pays XP.`,
       icons: planets.map((b) => ({ sprite: "chest", label: BODIES[b].name })),
       state: null,
     },
@@ -314,8 +314,10 @@ function allNewsTiles(hall: readonly HallLine[] | null): NewsTile[] {
     },
   ];
 }
-const NUMBER_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
-const numberWord = (n: number) => NUMBER_WORDS[n] ?? String(n);
+const NUMBER_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve",
+  "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty"];
+/** A count as a title's first word ("Fifteen"), as the home page writes its numbers; digits past twenty. */
+export const numberWord = (n: number) => NUMBER_WORDS[n] ?? String(n);
 const HEAD_SPRITES = ["head-hexwick", "head-ash", "head-kappa", "head-unit7", "head-ninja", "head-ash"];
 
 /** The agents guide in the public repo (shown only once the repo is public). */

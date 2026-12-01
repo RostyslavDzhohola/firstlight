@@ -3,10 +3,10 @@ import { existsSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { SPOKEN_LINES, textKey } from "@firstlight/shared/content/dialogue";
 import manifest from "./voiceLines.json";
-import { hasVoice, SPEECH_CACHE_BYTES, SpeechPlayer, subtitleMs, voiceUrl } from "./speech.ts";
+import { hasVoice, SPEECH_CACHE_BYTES, SpeechPlayer, subtitleMs, VOICE_EXT, voiceUrl } from "./speech.ts";
 
 const lines = manifest.lines as Record<string, { k: string; ms: number }>;
-const file = (id: string) => fileURLToPath(new URL(`../../public/voice/${id}.mp3`, import.meta.url));
+const file = (id: string) => fileURLToPath(new URL(`../../public/voice/${id}.${VOICE_EXT}`, import.meta.url));
 
 describe("spoken lines", () => {
   it("every spoken line has a recording made from its current words (tools/voice/generate.ts)", () => {
@@ -38,8 +38,9 @@ describe("spoken lines", () => {
     const l = SPOKEN_LINES[0]!;
     expect(subtitleMs(l.id, l.text, { [l.id]: { k: textKey(l.text), ms: 8000 } })).toBeGreaterThanOrEqual(8000);
     expect(subtitleMs(l.id, "Hi.", {})).toBe(2500 + 3 * 45);
-    expect(voiceUrl("lark.greet.1", "/")).toBe("/voice/lark.greet.1.mp3");
-    expect(voiceUrl("lark.greet.1", "/play")).toBe("/play/voice/lark.greet.1.mp3");
+    expect(VOICE_EXT).toBe("webm");
+    expect(voiceUrl("lark.greet.1", "/")).toBe("/voice/lark.greet.1.webm");
+    expect(voiceUrl("lark.greet.1", "/play")).toBe("/play/voice/lark.greet.1.webm");
   });
 });
 

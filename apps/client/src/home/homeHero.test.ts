@@ -8,9 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeOnline } from "@firstlight/shared/net/home";
 import { GLEAMS } from "@firstlight/shared/content/gleams";
 import { SPELLS } from "@firstlight/shared/content/spells";
+import { WILD_SITES } from "@firstlight/shared/content/wildSites";
+import { PLANET_IDS } from "@firstlight/shared/planet/bodies";
 import { STILLS } from "../ui/loadingStills.ts";
 import { paintAgentsSwitch, renderAgentCommands, renderNews, renderOnline, renderWorlds, startHeroStills } from "./home.ts";
-import { agentCommands, agentsGuideUrl, HERO_STILLS, heroLive, heroStills, huntState, NEWS_ORDER, newsTiles, WORLD_STILL, worldCards } from "./homeModel.ts";
+import { agentCommands, agentsGuideUrl, HERO_STILLS, heroLive, heroStills, huntState, NEWS_ORDER, newsTiles, numberWord, WORLD_STILL, worldCards } from "./homeModel.ts";
 
 const online: HomeOnline = {
   total: 5,
@@ -61,7 +63,10 @@ describe("the hero's model", () => {
     const tiles = newsTiles([]);
     expect(tiles.map((t) => t.id)).toEqual([...NEWS_ORDER]);
     const byId = (id: string) => tiles.find((t) => t.id === id)!;
-    expect(byId("sites").title).toBe("Nine wild places to find");
+    // The planets' sites (the moon's is left to find), counted from the content and written as a word.
+    const sites = WILD_SITES.filter((s) => (PLANET_IDS as readonly string[]).includes(s.body)).length;
+    expect(numberWord(sites)).toMatch(/^[A-Z][a-z]+$/);
+    expect(byId("sites").title).toBe(`${numberWord(sites)} wild places to find`);
     expect(byId("sites").text).toContain("Arcadia, Hollowmere and Meridian");
     expect(byId("spells").icons.map((i) => i.label)).toEqual(SPELLS.map((s) => s.keycap));
     expect(byId("spells").text).toContain("levels 1, 3, 6 and 9");
