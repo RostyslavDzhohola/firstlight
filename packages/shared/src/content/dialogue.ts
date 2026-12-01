@@ -41,6 +41,10 @@ export const CHARACTERS = {
   vera: { name: "Vera Halstead", object: "vera_halstead" },
   nadia: { name: "Nadia Pelham", object: "nadia_pelham" },
   harlan: { name: "Harlan Croft", object: "harlan_croft" },
+  // 2026-12-01, the story on Scoria (Orla Clinker and Amos Tallow are the planet lane's, above)
+  marta: { name: "Marta Braze", object: "marta_braze" },
+  kester: { name: "Kester Shale", object: "kester_shale" },
+  ruth: { name: "Ruth Sinter", object: "ruth_sinter" },
   kilnwright: { name: "The Kilnwright", object: "kilnwright" },
 } as const;
 export type CharacterId = keyof typeof CHARACTERS;
@@ -50,7 +54,7 @@ export type CharacterId = keyof typeof CHARACTERS;
  * fits (game/npcTalk.ts storyLine): the offer of a step they have for you, its progress line while
  * you're on it, the after line of the last one you finished, else an idle line.
  */
-export const STORY_CAST: readonly CharacterId[] = ["bramwell", "maren", "davy", "rowan", "pippa", "maud", "gideon", "tomas", "vera", "nadia", "harlan"];
+export const STORY_CAST: readonly CharacterId[] = ["bramwell", "maren", "davy", "rowan", "pippa", "maud", "gideon", "tomas", "vera", "nadia", "harlan", "marta", "kester", "ruth"];
 
 export const CHARACTER_BY_OBJECT: ReadonlyMap<string, CharacterId> = new Map(
   (Object.keys(CHARACTERS) as CharacterId[]).map((c) => [CHARACTERS[c].object, c]),
@@ -239,6 +243,30 @@ export const DIALOGUE: readonly DialogueLine[] = [
     "Dunebreaker rolls straight. Step sideways, keep your chin up, don't wave red cloth.",
     "Met an Associate once with a cracked visor. Looked tired. Didn't think clones got tired.",
     "Shade's worth ten coins an hour out here. Ostrow'd charge twenty.",
+  ]),
+  // Marta Braze, Foundry Scholar (Anvil Rest). Quick, incisive, thrilled by ancient craft.
+  ...D("marta", "idle", [
+    "Look at the joints in that basalt—nobody builds a volcano with dovetails by accident.",
+    "Wait—no, that ratio matches Arcadia's soil! Sorry, talking to my rubbings again.",
+    "Who leaves a planetary foundry running with the latch off? Brilliant people, terrible housekeepers.",
+    "The Kilnborn carry tool-stamps on their shoulders. They're workshop staff gone feral.",
+    "If Mount Bellows blows, half my notes go up with it. Mostly worried about the notes.",
+  ]),
+  // Kester Shale, Obsidian Harvester (Anvil Rest). Soft-spoken, careful, superstitious about reflections.
+  ...D("kester", "idle", [
+    "Slagmere looks solid. It is solid. Just don't stare straight down into it at dusk.",
+    "Cut obsidian along the grain and it sings. Cut against it and it bites back.",
+    "Strange thing: sometimes the black glass reflects green grass. There isn't a blade for a million miles.",
+    "Glassbacks grow the cleanest black crust on Scoria. Shame they prefer keeping it.",
+    "Quiet out past the spires, except when the volcano shifts its shoulders.",
+  ]),
+  // Ruth Sinter, Heat-Watcher (Anvil Rest). Crisp weather-bulletin cadence.
+  ...D("ruth", "idle", [
+    "Draft's steady from the caldera. Ten minutes before the next ember-squall—maybe eight.",
+    "When the brass whistle drops a note, get under stone. Don't admire the sky.",
+    "A volcano breathes slow and uneven. Lately Mount Bellows is ticking like a clock. Hate that.",
+    "Orla watches the roads, Amos watches the till, I watch the heat. Somebody has to.",
+    "Crucible Lake rose two inches overnight. Either we're boiling over or somebody's pulling the plug.",
   ]),
 ];
 

@@ -42,6 +42,9 @@ export const CAST: Record<SpeakerId, CastVoice> = {
   vera: { voice: "af_nova", speed: 0.92, note: "calm, measured sky-counter (Lumen)" },
   nadia: { voice: "af_alloy", speed: 1.05, note: "crisp, sardonic ex-auditor (Meridian)" },
   harlan: { voice: [["am_fenrir", 0.6], ["am_echo", 0.4]], speed: 0.88, note: "laconic salt-hauler (Meridian)" },
+  marta: { voice: [["af_kore", 0.6], ["af_jessica", 0.4]], speed: 1.1, note: "quick, thrilled foundry scholar (Scoria)" },
+  kester: { voice: [["am_liam", 0.5], ["am_echo", 0.5]], speed: 0.9, note: "soft, careful glass-cutter (Scoria)" },
+  ruth: { voice: [["bf_emma", 0.5], ["bf_isabella", 0.5]], speed: 1.0, note: "crisp older heat-watcher (Scoria)" },
   // Scoria (D-planet-1, docs/story BIBLE §2, §4).
   orla_clinker: { voice: [["bf_alice", 0.5], ["af_heart", 0.5]], speed: 1.0, note: "warm, blunt, darkly cheerful forge-scout" },
   amos_tallow: { voice: [["am_fenrir", 0.5], ["am_liam", 0.5]], speed: 1.06, note: "cheerful, loud over the forge" },

@@ -46,6 +46,11 @@ export const STORY_OBJECTS: readonly WorldObjectDef[] = [
   // Waystation Nine: Nadia in the shade behind Waystation Supply, Harlan by the crates at the rim.
   who("nadia_pelham", "Nadia Pelham", "meridian", "waystation_nine", -18.5, 9),
   who("harlan_croft", "Harlan Croft", "meridian", "waystation_nine", -12, -5.5),
+  // Anvil Rest (Scoria; Orla Clinker is the guide and Amos Tallow keeps the Cooling Rack, both the planet
+  // lane's): Marta by the Forge Hall's canopy, Kester toward Slagmere, Ruth at the rim over Crucible Lake.
+  who("marta_braze", "Marta Braze", "scoria", "anvil_rest", -13.1, 3.6),
+  who("kester_shale", "Kester Shale", "scoria", "anvil_rest", -10.5, 25.7),
+  who("ruth_sinter", "Ruth Sinter", "scoria", "anvil_rest", -10.6, -26),
 
   // ---------------------------------------------------------------- objective sites
   // P1 Dew-Cut Quartz: five chips on Glasswater Lake's south meadow shore (well clear of Gull Point).
@@ -76,4 +81,19 @@ export const STORY_OBJECTS: readonly WorldObjectDef[] = [
   site({ id: "xw3_plate", body: "hollowmere", place: "tolling_tower", east: 15, north: 1, look: "relic", name: "Take the Foundry Tuning-Plate", trigger: "interact", range: 2.5, mission: "XW3" }),
   // XW6 The Original Invoice: eight breaker-rings in a line down the Cinder Canyons (about 315 m).
   ...pieces("xw6_ring", "XW6", "meridian", "cinder_canyons", "ring", (i) => `Breaker ${i + 1}`, 4.5, [[-153, -69], [-122, -37], [-90, -5], [-58, 27], [-26, 59], [6, 91], [37, 122], [69, 154]]),
+
+  // ---------------------------------------------------------------- Scoria (2026-12-01)
+  // P3 Cold Black Glass: six slivers on a 40 m circle across Slagmere's cooled glass.
+  ...pieces("p3_sliver", "P3", "scoria", "slagmere", "shard", () => "obsidian sliver", 2.5, [[0, 40], [38, 14], [26, -30], [-12, -38], [-36, -18], [-29, 28]]),
+  // XW4 Follow the Heat: five spikes on the Glasshorn Spires' flanks, 40–65 m from their peak.
+  ...pieces("xw4_spike", "XW4", "scoria", "glasshorn_spires", "shard", () => "signal-spike", 2.5, [[40, 6], [16, 45], [-23, 51], [-42, -37], [24, -60]]),
+  // XW7 Steady the Draft: the Relief Beacon on Mount Bellows' shoulder, 80 m below the Vent Terrace toward
+  // Anvil Rest (the terrace stands inside the Kilnwright's reach; sites keep 100 m beyond the arena).
+  site({ id: "xw7_beacon", body: "scoria", place: "vent_terrace", east: 62, north: 51, look: "beacon", name: "Light the Relief Beacon", trigger: "interact", range: 3, mission: "XW7" }),
+  // SC1 The First Rubbing: the cast-plate at the Glasshorn Spires' foot, on the Anvil Rest side.
+  site({ id: "sc1_plate", body: "scoria", place: "glasshorn_spires", east: -78, north: 0, look: "relic", name: "Take the stamped cast-plate", trigger: "interact", range: 2.5, mission: "SC1" }),
+  // SC3 The Ember Run: eight rings on a 48 m loop round Slagmere (about 300 m).
+  ...pieces("sc3_ring", "SC3", "scoria", "slagmere", "ring", (i) => `Ring ${i + 1}`, 4.5, loop(8, 48, 0.39)),
+  // SC4 Read the Mould: Marta's survey brazier on Crucible Lake's north shore.
+  site({ id: "sc4_brazier", body: "scoria", place: "crucible_lake", east: 10, north: 110, look: "beacon", name: "Light the survey brazier", trigger: "interact", range: 3, mission: "SC4" }),
 ];

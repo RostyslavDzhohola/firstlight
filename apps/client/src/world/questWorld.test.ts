@@ -25,8 +25,8 @@ describe("QuestWorld NPCs", () => {
       world.update(0.016, { activeMissions: new Set(), cosmeticsExtras: true });
       const npcs = world.props.filter((p) => p.npc);
       // Portus: Juno Vale and Sela Marchbank; Lumen (#6) has its guide and no shop.
-      // The story cast (2026-11-23, storyWorld.ts): three in Portus, two on each other body.
-      const cast = Array<string>(body === "portus" ? 3 : 2).fill("character");
+      // The story cast (storyWorld.ts): three in Portus and on Scoria, two on each other body.
+      const cast = Array<string>(body === "portus" || body === "scoria" ? 3 : 2).fill("character");
       expect(npcs.map((p) => p.def.look).sort(), body).toEqual(body === "portus" ? [...cast, "curator", "keeper"] : body === "lumen" ? [...cast, "guide"] : [...cast, "guide", "keeper"]);
       for (const p of npcs) {
         const at = p.npc!.root.getWorldPosition(new THREE.Vector3());
@@ -108,8 +108,8 @@ describe("QuestWorld near the camera (#22)", () => {
       scene.updateMatrixWorld(true);
       const labels: THREE.Sprite[] = [];
       world.group.traverse((o) => { if ((o as THREE.Sprite).isSprite) labels.push(o as THREE.Sprite); });
-      // Plus one per story character (three in Portus, two elsewhere).
-      expect(labels.length, "the keeper's and the guide's labels (Portus: Juno's, Sela's and the Gleam Vault's)").toBe(body === "portus" ? 3 + 3 : body === "lumen" ? 1 + 2 : 2 + 2);
+      // Plus one per story character (three in Portus and on Scoria, two elsewhere).
+      expect(labels.length, "the keeper's and the guide's labels (Portus: Juno's, Sela's and the Gleam Vault's)").toBe(body === "portus" ? 3 + 3 : body === "lumen" ? 1 + 2 : body === "scoria" ? 2 + 3 : 2 + 2);
       for (const l of labels) {
         expect(hasLabelFade(l.material), "the label's material fades").toBe(true);
         // The camera coming straight at the label, 1.4 m and then 2.6 m short of it.

@@ -169,7 +169,7 @@ describe("chains", () => {
 // One test per chain: every step through its giver and its objective, in order (the hand-offs
 // between givers on different worlds included: Bramwell → Tomas → Bramwell → Nadia).
 describe("every story step", () => {
-  const LEVEL: Record<string, number> = { first_draft: 14, portus_glaze: 13, arcadia_bricks: 5, hollowmere_note: 10, lumen_salvage: 8, meridian_ledger: 16 };
+  const LEVEL: Record<string, number> = { first_draft: 14, portus_glaze: 13, arcadia_bricks: 5, hollowmere_note: 10, lumen_salvage: 8, meridian_ledger: 16, scoria_stamp: 14 };
   for (const c of CHAINS) {
     it(`${c.name}: ${chainMissions(c.id).map((m) => m.id).join(", ")}`, async () => {
       const b = await runChain(`story_${c.id}`, c.id, LEVEL[c.id]!);

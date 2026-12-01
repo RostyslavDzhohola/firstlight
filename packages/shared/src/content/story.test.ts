@@ -25,8 +25,8 @@ import { STORY_OBJECTS } from "./storyWorld.ts";
 const STORY = MISSIONS.filter((m) => m.chain);
 
 describe("chains", () => {
-  it("number their steps 1…n with the script's gaps listed as later, each requiring an earlier step of its chain", () => {
-    expect(STORY.map((m) => m.id)).toEqual(["P1", "P2", "P4", "AC1", "AC2", "AC3", "HM1", "HM2", "HM3", "LM1", "LM2", "LM3", "MR1", "MR2", "MR3", "MR4", "XW1", "XW2", "XW3", "XW5", "XW6"]);
+  it("number their steps 1…n, each requiring an earlier step of its chain", () => {
+    expect(STORY.map((m) => m.id)).toEqual(["P1", "P2", "P4", "AC1", "AC2", "AC3", "HM1", "HM2", "HM3", "LM1", "LM2", "LM3", "MR1", "MR2", "MR3", "MR4", "XW1", "XW2", "XW3", "XW5", "XW6", "P3", "XW4", "XW7", "SC1", "SC2", "SC3", "SC4"]);
     for (const c of CHAINS) {
       const built = chainMissions(c.id);
       const steps = [...built.map((m) => m.step!), ...c.later.map((l) => l.step)].sort((a, b) => a - b);
@@ -58,12 +58,15 @@ describe("chains", () => {
     expect(canTake(MISSION_BY_ID.get("XW2")!, [])).toBe(false);
     expect(canTake(MISSION_BY_ID.get("XW2")!, [{ id: "XW1", done: true }])).toBe(true);
     expect(canTake(MISSION_BY_ID.get("XW2")!, [{ id: "XW1", done: false }])).toBe(false);
-    expect(chainView(CHAINS[0]!, held).map((s) => `${s.step}:${s.state}`)).toEqual(["1:done", "2:active", "3:locked", "4:later", "5:locked", "6:locked", "7:later"]);
+    expect(chainView(CHAINS[0]!, held).map((s) => `${s.step}:${s.state}`)).toEqual(["1:done", "2:active", "3:locked", "4:locked", "5:locked", "6:locked", "7:locked"]);
     expect(openStepsFrom("tomas_kerr", [{ id: "XW1", done: true }]).map((m) => m.id)).toEqual(["LM1", "XW2"]);
     expect(openStepsFrom("tomas_kerr", []).map((m) => m.id)).toEqual(["LM1"]);
     expect(stepLabel(MISSION_BY_ID.get("XW2")!)).toBe("The Draft of First Light · 2 of 7");
     expect(nextStep("XW1")?.id).toBe("XW2");
-    expect(nextStep("XW6")).toBeNull();
+    expect(nextStep("XW6")?.id).toBe("XW7");
+    expect(nextStep("XW7")).toBeNull();
+    // Every step of the script is built: nothing waits for a world any more.
+    expect(CHAINS.every((c) => c.later.length === 0 && chainMissions(c.id).length === c.steps)).toBe(true);
   });
 });
 
@@ -92,7 +95,7 @@ function dry(body: BodyId, p: readonly number[]) {
 describe("story objective sites", () => {
   it("rings, pieces and beacons: dry, out of safe zones, clear of structures, boss arenas and egg parts", () => {
     const sites = STORY.flatMap((m) => [...(m.race?.rings ?? []), ...(m.collect?.pieces ?? []), ...(m.defend ? [m.defend.beacon] : [])].map((id) => ({ m, o: WORLD_OBJECT_BY_ID.get(id)! })));
-    expect(sites.length).toBe(5 + 1 + 1 + 5 + 6 + 7 + 6 + 1 + 8); // P1 P4 AC3 HM1 LM1 LM2 MR2 MR4 XW6
+    expect(sites.length).toBe(5 + 6 + 1 + 1 + 5 + 6 + 7 + 6 + 1 + 5 + 8 + 1 + 8 + 1); // P1 P3 P4 AC3 HM1 LM1 LM2 MR2 MR4 XW4 XW6 XW7 SC3 SC4
     for (const { m, o } of sites) {
       const t = terrain(o.body);
       const p = at(o);
@@ -116,7 +119,7 @@ describe("story objective sites", () => {
         return { id: m.reach!.place, body: m.body, p: [d[0] * r, d[1] * r, d[2] * r] as [number, number, number] };
       }),
     ];
-    expect(spots.length).toBe(5 + 2);
+    expect(spots.length).toBe(6 + 2); // finds: P2 AC2 MR3 XW1 XW3 SC1; reaches: HM3 XW2
     for (const { id, body, p } of spots) {
       const l = Math.hypot(...p);
       expect(dry(body, p), `${id} dry`).toBe(true);
@@ -151,9 +154,9 @@ describe("the story cast", () => {
     return Math.hypot(px - a[0]! - t * dx, py - a[1]! - t * dy);
   };
 
-  it("eleven on the existing bodies: Portus 3, Arcadia 2, Hollowmere 2, Lumen 2, Meridian 2", () => {
+  it("fourteen: Portus 3, Arcadia 2, Hollowmere 2, Lumen 2, Meridian 2, Scoria 3", () => {
     const count = (b: BodyId) => cast.filter((o) => o.body === b).length;
-    expect([count("portus"), count("arcadia"), count("hollowmere"), count("lumen"), count("meridian")]).toEqual([3, 2, 2, 2, 2]);
+    expect([count("portus"), count("arcadia"), count("hollowmere"), count("lumen"), count("meridian"), count("scoria")]).toEqual([3, 2, 2, 2, 2, 3]);
     expect(cast.every((o) => o.trigger === "interact" && CHARACTER_BY_OBJECT.has(o.id))).toBe(true);
   });
 

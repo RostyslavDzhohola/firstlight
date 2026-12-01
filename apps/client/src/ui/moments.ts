@@ -140,7 +140,7 @@ export function storyMoment(def: MissionDef): Moment | null {
   if (!chain || !def.lines) return null;
   const next = nextStep(def.id);
   const g = next?.giver ? WORLD_OBJECT_BY_ID.get(next.giver) : undefined;
-  const where = g ? ` · Next: ${g.name} ${g.body === "portus" ? "in Portus" : `on ${g.body[0]!.toUpperCase()}${g.body.slice(1)}`}` : "";
+  const where = g ? ` · Next: ${g.name} ${g.body === "portus" ? "in Portus" : `on ${g.body[0]!.toUpperCase()}${g.body.slice(1)}`}` : !next && chain.epilogue ? ` · ${chain.epilogue}` : "";
   return {
     kind: "story", kicker: `${chain.name} · ${def.step} of ${chain.steps}`, title: def.name, sprite: "flag", ms: HOLD_LONG_MS + 1400,
     reward: `“${def.lines.complete}”${where}`,

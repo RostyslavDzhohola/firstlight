@@ -169,7 +169,9 @@ describe("a story step's moment (2026-11-23)", () => {
     expect(xw1).toMatchObject({ kind: "story", kicker: "The Draft of First Light · 1 of 7", title: "The Scorched Margin" });
     expect(xw1.reward).toContain("Take Dawnpad's moon portal");
     expect(xw1.reward).toContain("Next: Tomas Kerr on Lumen");
-    expect(storyMoment(MISSION_BY_ID.get("XW6")!)!.reward).not.toContain("Next:"); // the finale is on Scoria
+    expect(storyMoment(MISSION_BY_ID.get("XW6")!)!.reward).toContain("Next: Bramwell Holt in Portus"); // the finale on Scoria is his
+    // The finale points crews down to the Kilnwright (the main quest's epilogue).
+    expect(storyMoment(MISSION_BY_ID.get("XW7")!)!.reward).toContain("The Kilnwright still hammers in the Crucible Hearth");
     expect(storyMoment(MISSION_BY_ID.get("A1")!)).toBeNull();
     // The mission banner comes first, then the story's.
     expect(missionMoments("XW1", 220, 65).map((x) => x.kind)).toEqual(["mission", "story"]);

@@ -5,13 +5,15 @@
 import type { BodyId } from "../planet/bodies.ts";
 import type { InvItem } from "../net/protocol.ts";
 import type { ChainId } from "./chains.ts";
-import { STORY_MISSIONS } from "./storyMissions.ts";
+import { SCORIA_STORY_MISSIONS, STORY_MISSIONS } from "./storyMissions.ts";
 
 export type MissionType = "hunt" | "find" | "reach" | "race" | "defend" | "collect";
 export type MissionId = "A1" | "A2" | "A3" | "H1" | "H2" | "H3" | "M1" | "M2" | "M3" | "A4" | "H4" | "T1" | "T2" | "T3" | "L1"
   // 2026-11-23, the writer's story (storyMissions.ts, chains.ts)
   | "P1" | "P2" | "P4" | "AC1" | "AC2" | "AC3" | "HM1" | "HM2" | "HM3" | "LM1" | "LM2" | "LM3"
   | "MR1" | "MR2" | "MR3" | "MR4" | "XW1" | "XW2" | "XW3" | "XW5" | "XW6"
+  // 2026-12-01, the story on Scoria (storyMissions.ts)
+  | "P3" | "SC1" | "SC2" | "SC3" | "SC4" | "XW4" | "XW7"
   // Scoria (D-planet-1)
   | "S1" | "S2" | "S3";
 
@@ -264,6 +266,12 @@ export const MISSIONS: readonly MissionDef[] = [
     reward: { xp: 950, coins: 155, items: items(["tonic_large", 1]) },
     hunt: { targets: [{ npcKind: "slagling", count: 8, label: "Slaglings" }], place: "sootbough" },
     pitch: "Slaglings are swarming Sootbough like hot ants. Clear eight before they melt my signposts.",
+    lines: {
+      accept: "Good. Stay out of the bright orange puddles—they don't give warnings twice.",
+      progress: "Still crawling through the ash trees? Keep moving; Slaglings love a still boot.",
+      complete: "Eight less embers chewing on the road. You might actually last on Scoria.",
+      after: "Sootbough's quiet for an hour. Enjoy it before the next batch cools.",
+    },
     routes: "Sootbough's far slope opens onto Crucible Lake with Mount Bellows glowing across the lava.",
   },
   {
@@ -272,6 +280,12 @@ export const MISSIONS: readonly MissionDef[] = [
     reward: { xp: 1350, coins: 210, items: [] },
     find: { object: "s2_hammer", itemName: "the Forge-Scout's Hammer" },
     pitch: "Left a scout's hammer by a busted kiln on the Slag Causeway. Fetch it before the hounds bury it.",
+    lines: {
+      accept: "Mind the Kiln Hounds on the bridge. Fast teeth, narrow stone.",
+      progress: "Broken kiln, halfway across the Causeway. You'll spot the brass handle glint.",
+      complete: "You found it. My brother's, actually. Didn't think I'd see that handle again. Thanks.",
+      after: "Feels right having that weight back on my belt. Now we look uphill.",
+    },
     routes: "The Slag Causeway crosses the Firerun near Crucible Lake, straight toward Mount Bellows.",
   },
   {
@@ -280,8 +294,15 @@ export const MISSIONS: readonly MissionDef[] = [
     reward: { xp: 1750, coins: 265, items: items(["tonic_large", 2]) },
     reach: { place: "vent_terrace", radius: 8 },
     pitch: "Climb to the Vent Terrace and peer into Mount Bellows. See what's hammering under our feet.",
+    lines: {
+      accept: "Don't jump in alone. Two Sluice Valves down there—one pair of boots won't cut it.",
+      progress: "Follow the stepped basalt up the volcano's shoulder. Look for the steam vents.",
+      complete: "So the Kilnwright's still stoking. Bring friends before you step down onto that hearth.",
+      after: "If you ever drop into the Crucible Hearth, pack cold tonics and someone you trust.",
+    },
     routes: "The Vent Terrace looks straight down into the Crucible Hearth, its two Sluice Valves, and the Kilnwright.",
-  },
+  },  // ---------------------------------------------------------------- 2026-12-01: the story on Scoria (storyMissions.ts)
+  ...SCORIA_STORY_MISSIONS,
 ];
 
 export const MISSION_BY_ID: ReadonlyMap<string, MissionDef> = new Map(MISSIONS.map((m) => [m.id, m]));

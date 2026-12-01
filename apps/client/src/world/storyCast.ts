@@ -106,9 +106,26 @@ export const CAST_LOOKS: Record<string, CastLook> = {
   },
   // Meridian
   nadia_pelham: {
-    palette: 2, starter: 3, look: 0, wear: "", role: "Former Oversight Line-Auditor",
+    // A woman in a stripped slate Oversight jacket on the human Hexwick body (not Unit 7's armour, 2026-12-01).
+    palette: 2, starter: 0, look: 0, wear: "", role: "Former Oversight Line-Auditor",
     // A steel clipboard.
     prop: { socket: "hand_l", build: () => group(part(new THREE.BoxGeometry(0.24, 0.32, 0.015), mat(0xb8bec8, { metal: 0.6, rough: 0.35 }), 0, 0.05, 0.05), part(new THREE.BoxGeometry(0.2, 0.25, 0.005), mat(0xf2efe6), 0, 0.03, 0.06)) },
+  },
+  // Scoria (2026-12-01): Orla Clinker (the guide) and Amos Tallow (the Cooling Rack) are the planet lane's.
+  marta_braze: {
+    palette: 4, starter: 4, look: 0, wear: "", role: "Foundry Scholar",
+    // A leather tube of rubbing-paper slung across her back.
+    prop: { socket: "back", build: () => group(part(new THREE.CylinderGeometry(0.07, 0.07, 0.75, 10), mat(0x6b4a32, { rough: 0.8 }), 0, 0.05, -0.14, 0, 0, Math.PI / 3), part(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 10), brass(), -0.32, 0.24, -0.14, 0, 0, Math.PI / 3)) },
+  },
+  kester_shale: {
+    palette: 5, starter: 4, look: 0, wear: "", role: "Obsidian Harvester",
+    // A shard of black core-glass in his hand.
+    prop: { socket: "hand_r", build: () => group(part(new THREE.OctahedronGeometry(0.13, 0), mat(0x14121a, { metal: 0.4, rough: 0.08 }), 0, 0.12, 0.03)) },
+  },
+  ruth_sinter: {
+    palette: 0, starter: 1, look: 0, wear: "", role: "Heat-Watcher",
+    // A brass pressure-whistle on its cord.
+    prop: { socket: "belt", build: () => group(part(new THREE.CylinderGeometry(0.025, 0.03, 0.16, 8), brass(), 0.1, 0.08, 0.08, Math.PI / 2, 0, 0), part(new THREE.TorusGeometry(0.06, 0.006, 4, 12), mat(0x3a2c22), 0.1, 0.16, 0.04)) },
   },
   harlan_croft: {
     palette: 1, starter: 1, look: 0, wear: "", role: "Salt-Hauler",

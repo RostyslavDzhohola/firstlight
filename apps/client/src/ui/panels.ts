@@ -381,6 +381,7 @@ export class JournalPanel extends Panel {
         if (s === next) line.style.fontWeight = "700";
       }
       if (next) el("div", "rw way", card, next.state === "active" ? `On it: ${next.def!.objective}` : `Next: talk to ${next.def ? giverWhere(next.def.giver ?? "") : next.giver}`);
+      else if (done >= c.steps && c.epilogue) el("div", "rw way", card, c.epilogue);
     }
   }
 

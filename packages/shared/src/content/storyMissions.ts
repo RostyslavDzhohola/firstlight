@@ -1,13 +1,12 @@
 // The writer's story missions (2026-11-23, lane story-build; docs/story/missions.json, BIBLE.md §5).
 // Chain steps on the existing bodies: The Cracked Arch (Maren Kettle, Portus), The Singing Bricks
-// (Rowan Bale, Arcadia), The Unrung Note (Maud Corbel, Hollowmere), Dead Weight (Tomas Kerr, Lumen),
+// (Rowan Bale, Arcadia), The Maker's Stamp (Marta Braze, Scoria), The Unrung Note (Maud Corbel, Hollowmere), Dead Weight (Tomas Kerr, Lumen),
 // Off the Ledger (Nadia Pelham, Meridian) and the main quest, The Draft of First Light (chains.ts).
 // Spread into MISSIONS (missions.ts); their world objects are in storyWorld.ts and their places in
 // places.ts's story block. The offer is `pitch`; `lines` holds the rest of what the giver says.
 //
 // Where the script couldn't work as built, the smallest change that keeps the beat (each listed in
-// docs/content.md §5.2): Scoria steps (P3, XW4) wait for the planet lane, so P4 requires P2 and XW5
-// requires XW3 until they land; objects that would sit within 30 m of an Easter-egg part moved out
+// docs/content.md §5.2): objects that would sit within 30 m of an Easter-egg part moved out
 // (P2's tin, XW1's pin, AC2's cube); HM2's Bonewalkers count anywhere on Hollowmere (Saint Orrin's
 // camp holds three), XW5's Enforcers come from the Chrome Spires (none spawn on the billboard mesa).
 
@@ -48,8 +47,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
     },
   },
   {
-    // Step 3 (P3, Cold Black Glass) is on Scoria: until it lands, step 4 follows step 2.
-    id: "P4", body: "meridian", guide: "Maren Kettle", giver: "maren_kettle", chain: "portus_glaze", step: 4, requires: "P2", type: "defend", name: "A Borrowed Spark",
+    id: "P4", body: "meridian", guide: "Maren Kettle", giver: "maren_kettle", chain: "portus_glaze", step: 4, requires: "P3", type: "defend", name: "A Borrowed Spark",
     objective: "Light Maren's annealing beacon beside Brinewater Lake and hold its ring for 60 seconds", recLevel: [13, 16],
     reward: { xp: 2200, coins: 320, items: items(["tonic_large", 2]) },
     defend: {
@@ -323,8 +321,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
     },
   },
   {
-    // Step 4 (XW4, Follow the Heat) is on Scoria: until it lands, step 5 follows step 3.
-    id: "XW5", body: "meridian", guide: "Bramwell Holt", giver: "bramwell_holt", chain: "first_draft", step: 5, requires: "XW3", type: "hunt", name: "The Siphon Trunk",
+    id: "XW5", body: "meridian", guide: "Bramwell Holt", giver: "bramwell_holt", chain: "first_draft", step: 5, requires: "XW4", type: "hunt", name: "The Siphon Trunk",
     objective: "Kill 4 Auditors on The Last Billboard mesa and 2 Enforcers under the Chrome Spires", recLevel: [13, 16],
     reward: { xp: 2100, coins: 310, items: [] },
     hunt: { targets: [{ npcKind: "auditor", count: 4, label: "Auditors" }, { npcKind: "enforcer", count: 2, label: "Enforcers", place: "oversight_lobby" }], place: "last_billboard" },
@@ -349,6 +346,138 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
       progress: "Eight breaker-rings down Cinder Canyons inside eighty-five seconds. Run it hot!",
       complete: "Fuse blown! Oversight never owned the First Light—just tried to bill it. Tell Bramwell; the surge's hitting Scoria!",
       after: "Get back to Portus fast. All that bottled pressure just snapped straight back into Mount Bellows.",
+    },
+  },
+];
+
+/**
+ * The story on Scoria (2026-12-01, after the planet lane): the Cracked Arch's third step, the main
+ * quest's fourth and its finale, and Marta Braze's chain. Spread into MISSIONS after Orla Clinker's S1–S3
+ * (ids stay append-only); P4 requires P3 and XW5 requires XW4 again.
+ */
+export const SCORIA_STORY_MISSIONS: readonly MissionDef[] = [
+  {
+    id: "P3", body: "scoria", guide: "Maren Kettle", giver: "maren_kettle", chain: "portus_glaze", step: 3, requires: "P2", type: "collect", name: "Cold Black Glass",
+    objective: "Gather 6 obsidian slivers across Slagmere within 180 seconds of the first", recLevel: [10, 13],
+    reward: { xp: 1450, coins: 225, items: [] },
+    collect: { pieces: ids("p3_sliver", 6), radius: 2.5, limitS: 180, itemName: "obsidian slivers" },
+    pitch: "Six obsidian slivers off Scoria's Slagmere, grabbed before the heat-haze clouds them. Three minutes.",
+    routes: "Slagmere on Scoria; reveals Portus's portal arches share Scoria's exact melting point.",
+    lines: {
+      accept: "Clock starts on your first sliver. Keep moving across the black glass.",
+      progress: "Six clean slivers from Slagmere before the surface fogs your grab.",
+      complete: "Melts at the exact pitch of Portus's arches. Our portals weren't carved here—they were cast on Scoria.",
+      after: "Halfway annealed. One last spark from Meridian and the crack shuts for good.",
+    },
+  },
+  {
+    id: "XW4", body: "scoria", guide: "Bramwell Holt", giver: "bramwell_holt", chain: "first_draft", step: 4, requires: "XW3", type: "collect", name: "Follow the Heat",
+    objective: "Gather 5 melted Oversight signal-spikes among the Glasshorn Spires within 180 seconds of the first", recLevel: [10, 13],
+    reward: { xp: 1500, coins: 230, items: [] },
+    collect: { pieces: ids("xw4_spike", 5), radius: 2.5, limitS: 180, itemName: "signal-spikes" },
+    pitch: "Something on Scoria is answering that ticking. Sweep five foreign metal spikes from the Glasshorn Spires—three minutes.",
+    routes: "Glasshorn Spires on Scoria; proves Oversight planted siphon-pins on Scoria before Anvil Rest existed. Return to Bramwell Holt in Portus.",
+    lines: {
+      accept: "Clock starts on the first spike. Mind the Bellows Priests among the obsidian.",
+      progress: "Five half-melted spikes round the Glasshorn Spires. Pull them before they re-fuse.",
+      complete: "Oversight serial numbers! They staked Scoria before Anvil Rest even opened—no wonder Mount Bellows boiled!",
+      after: "Meridian's pulling the furnace dry. Come see me in Portus—we're cutting their wire.",
+    },
+  },
+  {
+    // The finale: the beacon stands on Mount Bellows' shoulder below the Vent Terrace, 80 m down the path to
+    // Anvil Rest (the terrace itself is inside the Kilnwright's reach), and it points crews down to the Hearth.
+    id: "XW7", body: "scoria", guide: "Bramwell Holt", giver: "bramwell_holt", chain: "first_draft", step: 7, requires: "XW6", type: "defend", name: "Steady the Draft",
+    objective: "Light the First-Light Relief Beacon on Mount Bellows's shoulder below the Vent Terrace and hold its 14 m ring for 90 seconds", recLevel: [14, 16],
+    reward: { xp: 2800, coins: 450, items: items(["tonic_large", 3]) },
+    defend: {
+      beacon: "xw7_beacon", radius: 14, holdS: 90, graceS: 10, level: 15,
+      waves: [
+        { atS: 2, npcKind: "slagling", count: 3 },
+        { atS: 2, npcKind: "kiln_hound", count: 1 },
+        { atS: 24, npcKind: "kiln_hound", count: 2 },
+        { atS: 24, npcKind: "bellows_priest", count: 1 },
+        { atS: 48, npcKind: "glassback", count: 2 },
+        { atS: 48, npcKind: "bellows_priest", count: 1 },
+        { atS: 70, npcKind: "kiln_hound", count: 2 },
+        { atS: 70, npcKind: "bellows_priest", count: 2 },
+      ],
+    },
+    pitch: "The surge is peaking on Scoria! Light the Relief Beacon on Mount Bellows's Vent Terrace and hold ninety seconds!",
+    routes: "Vent Terrace on Mount Bellows; bleeds off the surge, cools the Hall of Firsts ledger, and points groups down into the Crucible Hearth to face the Kilnwright.",
+    lines: {
+      accept: "Pack Large Tonics. Every Kilnborn on the slope will try to smother that vent.",
+      progress: "Vent Terrace on Mount Bellows. Keep the Relief Beacon burning for ninety full seconds.",
+      complete: "The ledger just cooled to warm gold! Nobody owns the First Light—it lives because travellers keep walking the roads.",
+      after: "The worlds breathe steady again. If Mount Bellows ever runs hot, the Kilnwright still waits below for a bold crew.",
+    },
+  },
+
+  // ---------------------------------------------------------------- The Maker's Stamp (Marta Braze, Anvil Rest)
+  {
+    id: "SC1", body: "scoria", guide: "Marta Braze", giver: "marta_braze", chain: "scoria_stamp", step: 1, type: "find", name: "The First Rubbing",
+    objective: "Pick up the stamped basalt cast-plate at the foot of the Glasshorn Spires", recLevel: [9, 12],
+    reward: { xp: 1100, coins: 175, items: [] },
+    find: { object: "sc1_plate", itemName: "the stamped cast-plate" },
+    pitch: "There's a stamped cast-plate wedged under the Glasshorn Spires. Bring it back before it slags over!",
+    routes: "Glasshorn Spires; reveals Scoria poured the mineral foundations of Arcadia, Hollowmere, Meridian, and Lumen.",
+    lines: {
+      accept: "Watch for Glassbacks along the obsidian. Heavy shells—flank them or break their stance.",
+      progress: "Base of the Glasshorn Spires. Look for three carved notches in flat basalt.",
+      complete: "Four cooling ratios: meadow, marsh, salt, moon! Scoria didn't just make tools—it poured every world!",
+      after: "I need ten more notebooks. No, twenty. Wait till Bramwell sees this rubbing.",
+    },
+  },
+  {
+    id: "SC2", body: "scoria", guide: "Marta Braze", giver: "marta_braze", chain: "scoria_stamp", step: 2, requires: "SC1", type: "hunt", name: "Stoked to Burst",
+    objective: "Kill 4 Kiln Hounds and 2 Glassbacks along the Slag Causeway", recLevel: [10, 13],
+    reward: { xp: 1450, coins: 225, items: items(["tonic_large", 1]) },
+    hunt: { targets: [{ npcKind: "kiln_hound", count: 4, label: "Kiln Hounds" }, { npcKind: "glassback", count: 2, label: "Glassbacks" }], place: "slag_causeway" },
+    pitch: "Bring me chassis stamps off four Kiln Hounds and two Glassbacks on the Slag Causeway. Please don't melt them.",
+    routes: "The Slag Causeway; reveals the Kilnborn carry foundry workshop stamps, not military markings.",
+    lines: {
+      accept: "Hounds rush fast; Glassbacks soak hits. Watch your footing near the lava edge.",
+      progress: "Four Hounds, two Glassbacks on the Causeway. Read the shoulder plates if they hold still!",
+      complete: "'Pour-Tender' and 'Slag-Skimmer'! They aren't soldiers—they think living folk are cold dross in the vat!",
+      after: "Poor furious workshop tools, running ten centuries past quitting time.",
+    },
+  },
+  {
+    id: "SC3", body: "scoria", guide: "Marta Braze", giver: "marta_braze", chain: "scoria_stamp", step: 3, requires: "SC2", type: "race", name: "The Ember Run",
+    objective: "Pass through 8 pressure-check rings curving round Slagmere, in order, within 80 seconds of the first", recLevel: [11, 14],
+    reward: { xp: 1650, coins: 250, items: [] },
+    race: { rings: ids("sc3_ring", 8), radius: 4.5, limitS: 80 },
+    pitch: "Run eight pressure rings round Slagmere's rim in eighty seconds so my gauges log one full circuit.",
+    routes: "Slagmere; reveals heat is being siphoned out through the portal network toward Meridian.",
+    lines: {
+      accept: "Flat black glass—fast footing, zero cover. Sprint clean from ring one.",
+      progress: "Eight rings round Slagmere in eighty seconds. Keep the gauges singing!",
+      complete: "Look at that curve—heat isn't leaking random! Something on Meridian is drinking straight off our line!",
+      after: "No wonder Mount Bellows is furious. Somebody's sucking the furnace dry from three worlds over.",
+    },
+  },
+  {
+    id: "SC4", body: "scoria", guide: "Marta Braze", giver: "marta_braze", chain: "scoria_stamp", step: 4, requires: "SC3", type: "defend", name: "Read the Mould",
+    objective: "Light Marta's survey brazier on Crucible Lake's north shore and hold its ring for 75 seconds", recLevel: [13, 16],
+    reward: { xp: 2150, coins: 320, items: items(["tonic_large", 2]) },
+    defend: {
+      beacon: "sc4_brazier", radius: 14, holdS: 75, graceS: 10, level: 14,
+      waves: [
+        { atS: 2, npcKind: "slagling", count: 3 },
+        { atS: 20, npcKind: "kiln_hound", count: 2 },
+        { atS: 40, npcKind: "glassback", count: 1 },
+        { atS: 40, npcKind: "bellows_priest", count: 1 },
+        { atS: 58, npcKind: "kiln_hound", count: 2 },
+        { atS: 58, npcKind: "bellows_priest", count: 1 },
+      ],
+    },
+    pitch: "Light my survey brazier by Crucible Lake and hold seventy-five seconds. The Kilnborn will object loudly.",
+    routes: "Crucible Lake; reveals Sela Marchbank's Gleam Vault in Portus bears Scoria's three-notch foundry stamp.",
+    lines: {
+      accept: "Drop the Bellows Priests fast—their blasts cross the whole ring. Stay on solid basalt.",
+      progress: "North shore of Crucible Lake. Hold the brazier till the thermal plate prints.",
+      complete: "Oh. That three-notch seal matches Sela Marchbank's Gleam Vault in Portus! The Vault was cast right here!",
+      after: "A balance gauge shaped like a vault. Sela knew more than she let on, didn't she?",
     },
   },
 ];
