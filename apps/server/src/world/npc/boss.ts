@@ -91,8 +91,14 @@ const WEAK_VOLUMES: Record<string, { c: V3; r: number }> = {
   tidewrath: { c: [0, 2.1, 3.3], r: 1.4 }, // chest vent, open while Moored
   the_receiver: { c: [0, 9.6, -1.5], r: 1.9 }, // rear reactor hatch, open while kneeling (Asset Freeze / crane arm)
   hollow_king: { c: [0, 2.75, 0.3], r: 0.9 }, // rib cage, open 3 s after a pillar lands on him
-  kilnwright: { c: [0, 6.4, 2.0], r: 2.1 }, // the Crucible Core behind its chest ribs, open while Quenched (D-planet-5)
+  // The Crucible Core behind its chest ribs, open while Quenched (D-planet-5). Quenched, it kneels: the
+  // client draws a kneeling model 12% of its height (12.84 m) lower and pitched 0.22 rad forward, which
+  // takes the standing core at (0, 6.4, 2.0) to (0, 4.27, 3.35).
+  kilnwright: { c: [0, 4.27, 3.35], r: 1.9 },
 };
+
+/** Each boss's weak-window label on the `window` event (the HUD names it per boss: bossHud.ts). */
+const WINDOW_MECH: Record<string, string> = { tidewrath: "moored", the_receiver: "freeze", kilnwright: "quenched" };
 
 export class BossController {
   readonly sys: NpcSystem;
@@ -506,7 +512,7 @@ export class BossController {
     n.state.flags |= NF.WEAK_OPEN;
     this.sys.setMode(n, MODE.STUN, now, this.windowUntil);
     this.sys.setAnim(n, NPC_ANIM.KNEEL);
-    this.event({ type: "window", mech: this.def.id === "tidewrath" ? "moored" : "freeze", ms: this.windowUntil - now });
+    this.event({ type: "window", mech: WINDOW_MECH[this.def.id] ?? "freeze", ms: this.windowUntil - now });
   }
 
   // ------------------------------------------------------------------------------------ damage

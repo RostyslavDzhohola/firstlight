@@ -1080,7 +1080,7 @@ export class QuestSystem implements RoomSystem {
     const killer = e.killerId ? this.actor(e.killerId) : undefined;
     if (killer && e.pos && this.official() && this.firedStillshot(killer) && dist3(actorPos(killer), e.pos) >= MEDAL_RULES.LONG_SHOT_METRES) this.award(killer, "long_shot");
     if (!e.bossId) return;
-    const medal = e.bossId === "tidewrath" ? "tide_turner" : e.bossId === "hollow_king" ? "regicide" : "decommissioned";
+    const medal = BOSS_MEDAL[e.bossId];
     const eligible = (e.creditIds ?? (e.killerId ? [e.killerId] : [])).map((id) => this.actor(id)).filter((a): a is PlayerActor => !!a);
     if (!this.official({ boss: true })) {
       // Staged scene or admin-assisted fight: loot as usual, but nothing permanent.
@@ -1092,7 +1092,7 @@ export class QuestSystem implements RoomSystem {
       return;
     }
     for (const a of eligible) {
-      this.award(a, medal);
+      if (medal) this.award(a, medal);
       const life = this.life(a);
       if (!life.bosses.includes(e.bossId)) life.bosses.push(e.bossId);
       if (["tidewrath", "hollow_king", "receiver"].every((b) => life.bosses.includes(b))) this.award(a, "triple_crown");
@@ -1268,7 +1268,11 @@ type CharacterMission = PlayerActor["char"]["missions"][number];
 const STAGE_PROOF: ReadonlySet<string> = new Set(["spark"]);
 
 /** NPC lane boss def ids → quests boss ids. */
-const BOSS_OF_NPC: Record<string, BossId> = { tidewrath: "tidewrath", hollow_king: "hollow_king", the_receiver: "receiver" };
+const BOSS_OF_NPC: Record<string, BossId> = { tidewrath: "tidewrath", hollow_king: "hollow_king", the_receiver: "receiver", kilnwright: "kilnwright" };
+
+/** Each boss's own kill medal (content/medals.ts). A boss without one (the Kilnwright) awards none:
+ * a new boss must not fall through to another boss's medal. */
+const BOSS_MEDAL: Partial<Record<BossId, string>> = { tidewrath: "tide_turner", hollow_king: "regicide", receiver: "decommissioned" };
 
 export function createQuestSystem(room: BodyRoom): RoomSystem {
   return new QuestSystem(room);
