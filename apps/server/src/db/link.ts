@@ -2,7 +2,7 @@
 // game.db row moves from the guest id to the new id in one idempotent transaction. If the target
 // already has data (signing in on a second browser that was playing as a guest), the merge rule is:
 // keep the higher-level live character (ties: more XP, then the account's), union medals, blocks,
-// discovered pads and account stats (summed); Hall of Firsts entries, piles, reports, bans and session history follow the player.
+// discovered pads and account stats (summed), race bests (the faster per course); Hall of Firsts entries, piles, reports, bans and session history follow the player.
 
 import { getAccount } from "./accounts.ts";
 import { loadCharacter } from "./characters.ts";
@@ -10,6 +10,7 @@ import { stmt, tx, type Db } from "./game-db.ts";
 import { isTestAccount, markTestAccount } from "./testAccounts.ts";
 import { isAgentAccount, markAgentAccount } from "./agentAccounts.ts";
 import { ACCOUNT_STEPS, accountSubject, moveFunnel, recordStep } from "./funnel.ts";
+import { raceBoardsChanged } from "./raceTimes.ts";
 
 export interface LinkResult {
   /** Whose live character survived: the guest's, the account's, or none existed. */
@@ -37,11 +38,13 @@ export function linkAccounts(db: Db, fromUserId: string, toUserId: string, now =
     const toChar = loadCharacter(db, toUserId);
     const merged = !!(to || toChar);
     const fromTest = isTestAccount(db, fromUserId);
+    const fromAgent = isAgentAccount(db, fromUserId);
     const keepTest = fromTest && opts.targetIsNew === true;
     if (keepTest) markTestAccount(db, toUserId, "link", now);
     // An agent's guest saved to a new account stays an agent's (D-agents-1); merging into an older
     // account doesn't flag that account.
-    if (opts.targetIsNew === true && isAgentAccount(db, fromUserId)) markAgentAccount(db, toUserId, "link", now);
+    const keepAgent = fromAgent && opts.targetIsNew === true;
+    if (keepAgent) markAgentAccount(db, toUserId, "link", now);
 
     // account: delete the guest row first so its display name is free for the target.
     let displayName = to?.displayName ?? null;
@@ -125,6 +128,19 @@ export function linkAccounts(db: Db, fromUserId: string, toUserId: string, now =
     stmt(db, "UPDATE admin_claim SET user_id = ? WHERE user_id = ?").run(toUserId, fromUserId);
     stmt(db, "INSERT OR IGNORE INTO voice_mute (user_id, muted_at) SELECT ?, muted_at FROM voice_mute WHERE user_id = ?").run(toUserId, fromUserId);
     stmt(db, "DELETE FROM voice_mute WHERE user_id = ?").run(fromUserId);
+    // Open-race bests (race_time): per course the faster time, the earlier on a tie. The guest's times
+    // keep the ranking they had: a test or agent guest's (off the board) follow only when the account
+    // takes that flag with them (a new account); merged into an older account they would start to rank, so they go.
+    if ((!fromTest || keepTest) && (!fromAgent || keepAgent)) {
+      stmt(
+        db,
+        `INSERT INTO race_time (course, user_id, name, ms, at) SELECT course, ?, name, ms, at FROM race_time WHERE user_id = ?
+         ON CONFLICT (course, user_id) DO UPDATE SET name = excluded.name, ms = excluded.ms, at = excluded.at
+         WHERE excluded.ms < race_time.ms OR (excluded.ms = race_time.ms AND excluded.at < race_time.at)`,
+      ).run(toUserId, fromUserId);
+    }
+    stmt(db, "DELETE FROM race_time WHERE user_id = ?").run(fromUserId);
+    raceBoardsChanged();
 
     return { character, displayName, merged };
   });
