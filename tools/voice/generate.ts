@@ -93,13 +93,15 @@ function finish(id: string, raw: string, work: string): number {
  * Level by `gain` dB under the limiter and encode with VOICE_CODEC. The encoder can overshoot the
  * limiter (a sibilant whisper did by 0.9 dB in MP3, low-rate Opus by up to 2 dB): measure the file
  * and limit lower by the overshoot and a little more until its peak is within VOICE_BANDS.peakMax
- * (five times at most).
+ * (five times at most). A retry also low-passes the take ever lower (4.4 kHz, then 4.0…): at 9 kbps Opus
+ * rebuilds a sharp high burst (ruth.idle.1's last "t") 3–4 dB over the limiter whatever its level.
  */
 function encode(src: string, gain: number, out: string) {
   let limit = PEAK_DBFS;
   for (let pass = 0; pass < 6; pass++) {
-    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", src, "-af", `volume=${gain.toFixed(2)}dB,alimiter=limit=${limit.toFixed(2)}dB:level=false:attack=2:release=40`, "-ar", "24000", ...VOICE_CODEC, out]);
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", src, "-af", `volume=${gain.toFixed(2)}dB,${pass > 0 ? `lowpass=f=${Math.max(3000, 4800 - pass * 400)},` : ""}alimiter=limit=${limit.toFixed(2)}dB:level=false:attack=2:release=40`, "-ar", "24000", ...VOICE_CODEC, out]);
     const peak = ebu(out).peak;
+    if (process.env.FL_VOICE_DEBUG) console.log(`  pass ${pass}: limit ${limit.toFixed(2)} → peak ${peak}`);
     if (peak <= VOICE_BANDS.peakMax) break;
     limit -= peak - VOICE_BANDS.peakMax + 0.3;
   }

@@ -1428,7 +1428,7 @@ leads at least one role and none leads all, and that no starter duel is more lop
 
 | Number | Value |
 | --- | --- |
-| Spoken lines | 419: guides, Sela, four shopkeepers (greet, farewell, idle), 15 mission offers, Sela's 5, 9 boss lines, residents' slot-free lines; since 2026-11-23 (§5.2, §8.9) the story cast's 55 idle lines, the 21 story steps' offers and their 84 accept / progress / complete / after lines, and 12 resident rumours |
+| Spoken lines | 497: guides, Sela, four shopkeepers (greet, farewell, idle), 15 mission offers, Sela's 5, 9 boss lines, residents' slot-free lines; since 2026-11-23 (§5.2, §8.9) the story cast's 55 idle lines, the 21 story steps' offers and their 84 accept / progress / complete / after lines, and 12 resident rumours; Scoria's (planet lane: Orla Clinker, Amos Tallow, S1–S3, the Kilnwright); since 2026-12-01 the story on Scoria: Marta, Kester and Ruth's 15 idle lines, the 7 Scoria steps' offers and 28 other lines, and Orla's 12 S1–S3 lines (accept / progress / complete / after). 3,077,370 bytes in all as 9 kbps Opus (D-integration-2) |
 | Recording | Kokoro-82M v1.0, mono 24 kHz MP3 at 24 kbps, levelled to −17 LUFS under a −1.5 dBFS limiter (lowered when the encoder overshoots); about 3.2 MB in all. Measured 2026-11-14 (`tools/voice/check.ts`): 1.9–7.8 s (median 4.1), −18.7 to −17.3 LUFS (median −17.9), peaks −5.0 to −1.0 dBFS, pauses inside at most 1.2 s (Nell's cut to 0.55 s) |
 | Speech is heard | from the speaker's head (1.6 m), full level within 3 m, fading out by 45 m (inverse rolloff 1.4); bosses everywhere |
 | Music under speech | about −6 dB while a line plays, back over 0.5 s |
