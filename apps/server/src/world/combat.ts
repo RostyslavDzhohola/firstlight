@@ -786,6 +786,12 @@ export function dealDamage(host: CombatHost, attacker: PlayerActor | NpcActor | 
   dmg = Math.max(1, Math.round(dmg));
   const hpBefore = target.state.hp;
   target.state.hp = Math.max(0, hpBefore - dmg);
+  // A duel's blow that would kill knocks out instead (duels.ts): nobody dies or drops anything. Asked
+  // before Last Breath, so a duel never spends the real cooldown.
+  if (target.kind === "player" && target.state.hp <= 0 && host.duels) {
+    target.state.hp = 1; // first: the duel's end heals the fighters from here
+    if (!host.duels.knockOut(target, attacker)) target.state.hp = 0;
+  }
   // Last Breath (tree): a blow from someone that would kill leaves 1 HP, once per its cooldown.
   if (target.kind === "player" && attacker && target.state.hp <= 0 && hpBefore > 1) {
     const s = buildStats(target.char.tree).lastBreathS;
@@ -794,11 +800,6 @@ export function dealDamage(host: CombatHost, attacker: PlayerActor | NpcActor | 
       target.lastBreathReadyAt = now + s * 1000;
       target.client?.send("toast", { text: "Last Breath!", kind: "warn" });
     }
-  }
-  // A duel's blow that would kill knocks out instead (duels.ts): nobody dies or drops anything.
-  if (target.kind === "player" && target.state.hp <= 0 && host.duels) {
-    target.state.hp = 1; // first: the duel's end heals the fighters from here
-    if (!host.duels.knockOut(target, attacker)) target.state.hp = 0;
   }
   // NPC credit counts HP actually removed (an overkill hit can't outrank earlier damage).
   if (target.kind === "npc") target.onDamaged?.(hpBefore - target.state.hp, attacker?.id ?? "");

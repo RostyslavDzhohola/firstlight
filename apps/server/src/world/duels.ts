@@ -27,6 +27,8 @@ export const DUEL_TIME = {
   /** Scales the offer, countdown and fight clocks (tests shrink it). */
   timeScale: 1,
 };
+/** The session's wins are kept for at most this many accounts. */
+const DUEL_WINS_KEPT = 200;
 const ms = (s: number) => Math.max(1, Math.round(s * 1000 * DUEL_TIME.timeScale));
 
 type Phase = "offer" | "countdown" | "fight";
@@ -196,24 +198,33 @@ export class DuelSystem implements RoomSystem {
     if (!d) return;
     this.duel = null;
     this.declined = this.pairKey(d.a, d.b); // step out and back in for a rematch
-    for (const p of [d.a, d.b]) if (this.present(p)) this.heal(p);
-    if (winner) {
+    // Both healed and out of combat, a fighter whose socket dropped (lingering) too: the duel's
+    // combat tag must not keep a body in the world or let it be caught.
+    for (const p of [d.a, d.b]) if (!p.dead) this.heal(p);
+    // Our test accounts and load bots fight but never count on the board.
+    if (winner && !winner.identity.test && !winner.identity.loadtest) {
       const id = winner.identity.userId;
       const w = this.wins.get(id) ?? { name: winner.state.name, wins: 0 };
       w.wins++;
       w.name = winner.state.name;
       this.wins.set(id, w);
+      if (this.wins.size > DUEL_WINS_KEPT) {
+        // Bounded: the fewest wins go first (the board shows the top few).
+        const least = [...this.wins].sort((x, y) => x[1].wins - y[1].wins)[0]!;
+        this.wins.delete(least[0]);
+      }
       this.room.broadcast("duelBoard", this.board());
     }
     this.send({ state: "over", offer: d.id, ...this.who(d), winner: winner?.id ?? null, reason });
     const text = winner ? `${winner.state.name} won the duel against ${(winner === d.a ? d.b : d.a).state.name}` : "The duel ended in a draw";
-    for (const p of [d.a, d.b]) p.client.send("toast", { text, kind: winner === p ? "medal" : "info" });
+    for (const p of [d.a, d.b]) if (this.present(p)) p.client.send("toast", { text, kind: winner === p ? "medal" : "info" });
     emitGameEvent(this.room, { type: "duelEnded", winnerId: winner?.id ?? null, loserId: loser?.id ?? null, reason });
   }
 
-  /** Full HP, out of combat (safe again at once), no lingering logout. */
+  /** Full HP, no burn left ticking, out of combat (safe again at once), no lingering logout. */
   private heal(p: PlayerActor) {
     p.state.hp = p.state.maxHp;
+    p.burn = null;
     p.combatUntil = 0;
   }
 

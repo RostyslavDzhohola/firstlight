@@ -200,4 +200,45 @@ describe("the duel ring in Portus", () => {
     const a2 = await back();
     await until("state on reconnect", () => lastDuel(a2)?.state === "idle");
   });
+
+  it("a knock-out never spends Last Breath; the end heals both and clears a burn; a fighter who drops ends it and is healed lingering", async () => {
+    DUEL_TIME.timeScale = 0.2;
+    const [a, b] = await pair(["edge_a", "edge_b"]);
+    actor(b).char.tree = ["body_last_breath"];
+    actor(b).lastBreathReadyAt = 0;
+    await fight(a, b);
+    actor(b).burn = { perSec: 5, until: Date.now() + 60_000, by: a.id };
+    expect(hit(a, b, 99_999)).toBe(true);
+    await until("over", () => lastDuel(a)?.state === "over");
+    expect(lastDuel(a)).toMatchObject({ winner: a.id, reason: "ko" });
+    expect(actor(b).lastBreathReadyAt ?? 0).toBe(0); // the duel took the blow, not the real cooldown
+    expect(actor(b).burn).toBeNull();
+    expect(actor(b).state.hp).toBe(actor(b).state.maxHp);
+    // Rematch: step out and back in.
+    await tpAndWait(a, spot(a, 0, 20));
+    await until("the ring saw a leave", () => (duelsOf(serverRoom(a)) as any).declined === null);
+    await tpAndWait(a, spot(a, -2));
+    await until("offer again", () => lastDuel(a)?.state === "offer" && lastDuel(b)?.state === "offer");
+    await fight(a, b);
+    hit(a, b, 10);
+    expect(actor(b).combatUntil).toBeGreaterThan(Date.now());
+    const bodyB = actor(b);
+    const toastsB = b.toasts.length;
+    await dropSocket(b);
+    await until("forfeit", () => lastDuel(a)?.state === "over");
+    expect(lastDuel(a)).toMatchObject({ winner: a.id, reason: "left" });
+    expect(bodyB.combatUntil).toBe(0); // healed and out of combat while it lingers
+    expect(bodyB.state.hp).toBe(bodyB.state.maxHp);
+    expect(b.toasts.length).toBe(toastsB);
+  }, 40_000);
+
+  it("test accounts fight but never count on the board", async () => {
+    DUEL_TIME.timeScale = 0.2;
+    const [a, b] = await pair(["tst_a", "tst_b"]);
+    actor(a).identity.test = true;
+    await fight(a, b);
+    hit(a, b, 99_999);
+    await until("over", () => lastDuel(a)?.state === "over");
+    expect(duelsOf(serverRoom(a))!.wins.size).toBe(0);
+  });
 });

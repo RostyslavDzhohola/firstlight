@@ -30,6 +30,8 @@ export const RACE_RULES = {
   /** Board lengths. */
   boardRows: 10,
   sessionRows: 5,
+  /** The session's bests are kept for at most this many accounts. */
+  sessionKept: 200,
   /**
    * A room's copy of the saved board is read again after this long (ms), or at once when
    * raceTimes.raceBoards moves (a best in another copy, a ban). Rooms check once a second.
@@ -250,6 +252,11 @@ export class RaceSystem implements RoomSystem {
     let changed = false;
     if (!id.loadtest && !id.test && (ranked || id.agent) && (!mine || ms < mine.ms)) {
       this.session.set(id.userId, { name: a.state.name, ms, agent: !!id.agent });
+      if (this.session.size > RACE_RULES.sessionKept) {
+        // Bounded: the slowest goes (the board shows the fastest few).
+        const slowest = [...this.session].sort((x, y) => y[1].ms - x[1].ms)[0]!;
+        this.session.delete(slowest[0]);
+      }
       changed = true;
     }
     if (best) {
