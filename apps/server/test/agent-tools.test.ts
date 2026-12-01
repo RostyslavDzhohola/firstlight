@@ -254,7 +254,7 @@ describe("the real processes (Node runs the .ts sources directly)", () => {
     const tools = (await cli("tools")).out;
     expect(tools).toContain("move  --target --bearing --distance");
     expect(tools).toContain("cast  --spell <skipstep|frostbloom|wishfall|glasswing> --target --bearing --distance --pos --pvp");
-    expect(tools).toContain("trial  --mission <A4|H4|T1|T2|T3|P1|P4|AC3|HM1|LM1|LM2|MR2|MR4|XW6>");
+    expect(tools).toContain("trial  --mission <A4|H4|T1|T2|T3|P1|P4|AC3|HM1|LM1|LM2|MR2|MR4|XW6|P3|XW4|XW7|SC3|SC4>");
     expect(JSON.parse((await cli("quit")).out)).toEqual({ ok: true, left: true });
     await new Promise<void>((ok) => (bridgeProc.exitCode !== null ? ok() : bridgeProc.once("exit", () => ok())));
     expect((await cli("observe")).code).toBe(2); // no bridge any more

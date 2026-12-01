@@ -140,7 +140,7 @@ test("J-story · the main quest's first step: taken from Bramwell Holt, done on 
 });
 
 // Stills of the cast where they stand (one test per body: each loads its world once).
-for (const body of ["portus", "arcadia", "hollowmere", "lumen", "meridian"] as const) {
+for (const body of ["portus", "arcadia", "hollowmere", "lumen", "meridian", "scoria"] as const) {
   test(`storyfilm · the story cast on ${body}`, { tag: ["@storyfilm"] }, async ({ player, page }) => {
     test.skip(!OUT, "set STORY_OUT for the stills");
     test.setTimeout(15 * 60_000);
