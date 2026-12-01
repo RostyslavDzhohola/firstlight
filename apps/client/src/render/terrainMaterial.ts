@@ -177,8 +177,11 @@ function build(layers: number, normals: boolean, fx: boolean): THREE.MeshStandar
       col = col.mul(float(1).add(coarse.r.sub(0.5).mul(open).mul(g.cracks).mul(0.5)));
       // Scoria: the cracks near the lava glow from beneath (fading out over ~25 m above it), and the
       // wide ones a little everywhere on the flats, so the plains read as a crust over fire.
-      lavaCracks = smoothstep(0.975, 0.995, coarse.b).mul(float(1).sub(rockPx.mul(0.7)))
-        .mul(smoothstep(5.0, 0.6, h).mul(0.9).add(0.03)).mul(g.lava);
+      // Strong only on the lava's shore (the last metre above it); elsewhere faint, sparse veins (the
+      // ridged channel's very top), so safe ground never reads as lava (lead review, 2026-12-01).
+      const shore = smoothstep(1.2, 0.2, h);
+      lavaCracks = smoothstep(0.97, 0.995, coarse.b).mul(shore).add(smoothstep(0.996, 1.0, fine.b).mul(nearFade).mul(0.04))
+        .mul(float(1).sub(rockPx.mul(0.7))).mul(g.lava);
       // Moss where rock faces the sky.
       const mossPx = smoothstep(0.5, 0.78, slope.add(d2.mul(0.25))).mul(rockPx).mul(g.moss);
       col = mix(col, g.mossColor.mul(float(1).add(d2.mul(0.6))), mossPx.mul(0.85));
@@ -237,7 +240,7 @@ function build(layers: number, normals: boolean, fx: boolean): THREE.MeshStandar
   col = col.mul(mix(float(1), mix(float(0.55), float(1), bake.y), terrainUniforms.bakedSun.mul(terrainUniforms.sunMatch)));
   m.colorNode = col;
   // Lava light: the ground glows hot within a couple of metres of the lava (D-planet-1).
-  const lavaEdge = smoothstep(2.6, -0.3, h).mul(groundUniforms.lava);
+  const lavaEdge = smoothstep(0.7, -0.25, h).mul(groundUniforms.lava);
   const lavaLight: any = groundUniforms.lavaColor.mul(lavaEdge.mul(1.2).add(lavaCracks ? lavaCracks.mul(1.2) : float(0)));
   m.emissiveNode = lavaLight;
   if (puddle) {

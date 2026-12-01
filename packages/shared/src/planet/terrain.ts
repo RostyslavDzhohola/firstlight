@@ -51,6 +51,8 @@ export const PORTUS_TOWN_FLAT = 72;
 /** On a lava body the ground stays above the lava out to this far (m) from every pad, blending back by the outer. */
 export const DRY_PAD_INNER = 70;
 export const DRY_PAD_OUTER = 100;
+/** …and stands at least this far (m) above it there: well clear of the lava's glowing shore band. */
+export const DRY_PAD_ABOVE = 2.5;
 
 export interface Terrain {
   body: BodyDef;
@@ -182,7 +184,7 @@ export function createTerrain(bodyOrId: BodyDef | BodyId): Terrain {
         const d = distM(pads[i]!, x, y, z);
         if (d < DRY_PAD_OUTER) {
           const w = 1 - smoothstep(DRY_PAD_INNER, DRY_PAD_OUTER, d);
-          h = h + (Math.max(h, body.waterLevel + 1.2) - h) * w;
+          h = h + (Math.max(h, body.waterLevel + DRY_PAD_ABOVE) - h) * w;
         }
       }
     }

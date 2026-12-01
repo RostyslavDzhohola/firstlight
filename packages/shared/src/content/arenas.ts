@@ -21,7 +21,7 @@ export type Vec3 = [number, number, number];
 
 export interface ArenaCover {
   id: number;
-  kind: "coral" | "pillar" | "container" | "crane";
+  kind: "coral" | "pillar" | "container" | "crane" | "ingot" | "pylon";
   pos: Vec3;
   radius: number;
   height: number;
@@ -336,7 +336,13 @@ function kilnwright(terrain: Terrain): ArenaLayout {
     homeFacing: axis,
     plates: [at(0, -15), at(0, 15)],
     plateRadius: 1.1,
-    cover: [],
+    // Six Ingot Stacks (block Cinder Spray and Bellows Exhale; heavy destruction or the boss's own hits
+    // break them) and three Slag Pylons (break one and its basalt mould topples: on the Kilnwright,
+    // 1,500 damage, a 3 s stagger with its core open). docs/story BIBLE §4.
+    cover: [
+      ...([[8, -9], [8, 9], [-2, -11], [-2, 11], [-12, -6], [-12, 6]] as const).map(([a, b], i): ArenaCover => ({ id: i, kind: "ingot", pos: at(a, b), radius: 1.3, height: 1.8, hp: 750, heavyOnly: true })),
+      ...([[16, 0], [-8, -17], [-8, 17]] as const).map(([a, b], i): ArenaCover => ({ id: 6 + i, kind: "pylon", pos: at(a, b), radius: 1.0, height: 9, hp: 1000, heavyOnly: false })),
+    ],
     summons: [at(20, -10), at(-20, 10), at(-20, -10)],
     roam: 14,
   };

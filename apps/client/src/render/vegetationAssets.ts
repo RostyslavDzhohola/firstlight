@@ -20,6 +20,8 @@ export interface VegetationAssets {
   geometry: Map<string, THREE.BufferGeometry>;
   atlas: THREE.Texture;
   impostors?: THREE.Texture;
+  /** Bodies' own scatter sets, already loaded (render/scatter.ts; tests). Missing: PropSystem fetches its body's. */
+  scatter?: Partial<Record<BodyId, Map<string, THREE.BufferGeometry>>>;
 }
 let promise: Promise<VegetationAssets | null> | null = null;
 let loaded: VegetationAssets | null = null;

@@ -286,6 +286,30 @@ describe("medals and titles", () => {
   });
 });
 
+describe("The Kilnwright's kill (review fix)", () => {
+  it("a Kilnwright kill from the NPC lane engraves its plaque, awards Untouchable, no other boss's medal, and clears its hits", async () => {
+    const a1 = await bot("quencher", "scoria");
+    const a2 = await bot("scorched", "scoria");
+    const room = serverRoom(a1);
+    const hits = (quests(room) as unknown as { bossHits: Map<string, Map<string, { hurt: boolean }>> }).bossHits;
+    const dmg = (targetId: string, targetKind: "player" | "npc", attackerId: string, attackerKind: "player" | "npc") =>
+      emitGameEvent(room, { type: "damage", targetId, targetKind, attackerId, attackerKind, npcKind: "kilnwright", boss: true, amount: 10, hpAfter: 100, maxHp: 1000, at: Date.now() });
+    // All in one tick: the room's idle sweep can't clear the encounter between the hits and the kill.
+    dmg("boss-1", "npc", a1.id, "player");
+    dmg("boss-1", "npc", a2.id, "player");
+    dmg(a2.id, "player", "boss-1", "npc"); // a2 took a hit, a1 never did
+    expect(hits.get("kilnwright")?.size).toBe(2);
+    emitNpcEvent({ kind: "bossKill", body: "scoria", boss: "kilnwright", sessionIds: [a1.id, a2.id], userIds: [], names: ["quencher", "scorched"] });
+    expect(hits.has("kilnwright")).toBe(false);
+    await waitFor(() => progressStore.current.hall().some((h) => h.secretId === "boss:kilnwright"));
+    expect(progressStore.current.hall().find((h) => h.secretId === "boss:kilnwright")?.displayName).toBe("quencher, scorched");
+    await waitFor(() => a1.you.medals.includes("untouchable"));
+    expect(a2.you.medals).not.toContain("untouchable");
+    // The Kilnwright has no kill medal of its own: nothing falls through to another boss's.
+    for (const b of [a1, a2]) for (const m of ["tide_turner", "regicide", "decommissioned"]) expect(b.you.medals).not.toContain(m);
+  });
+});
+
 describe("Easter eggs and the Hall of Firsts", () => {
   it("engraves only the first finder; both get the item and the hidden medal", async () => {
     const watcher = await bot("hallwatch", "portus");

@@ -1046,8 +1046,12 @@ lock 14 s; anti-solo regen 0.25%/s after 45 s without a Quench.
 | P3 White Heat | < 25% | Slag Pour every 18 s; Tongs Sweep 80, 7 m ring + 5 m knockback (1.1 s); no Kiln Shift |
 
 Loot (each eligible player): 400 coins, 3,600 XP, a random T3 weapon, 2 Large Tonics; 1/3 an extra T2
-weapon. Not yet in: the Ingot Stack and Slag Pylon cover, Ladle Slam's P3 follow-up slam, and the
-cosmetic rolls (Slagplate Apron, Damper Visor, Crucible Pack: no models yet).
+weapon. Cover: six Ingot Stacks (750 HP, heavy hits or the boss's own; they block Cinder Spray and
+Bellows Exhale) and three Slag Pylons (1,000 HP; a broken one topples its mould: 100 to players in the
+line, 1,500 and a 3 s stagger with the core open on the Kilnwright). In P3 Ladle Slam strikes a second
+time down the same line 0.7 s later. Not yet in: the cosmetic rolls (Slagplate Apron, Damper Visor,
+Crucible Pack: no models yet). The model stands 10.5 m (the bible's 6.5 m scaled up to read from the
+arena's edge, lead review 2026-12-01).
 
 ## 5. Missions (3 per planet, from the guide NPC at the main pad) (new)
 

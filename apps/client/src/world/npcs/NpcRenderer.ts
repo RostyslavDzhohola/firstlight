@@ -12,6 +12,7 @@ import type { Game } from "../../game/Game.ts";
 import { MOVE, MOVE_BASE } from "../../game/PlayerController.ts";
 import type { ClientSystem } from "../../game/systems.ts";
 import { ArenaView } from "./arena.ts";
+import { HeatPools } from "./heatPools.ts";
 import { barGrow, HealthBars } from "./bars.ts";
 import { NpcTags } from "./tags.ts";
 import { bossStore, type BossHud } from "./bossStore.ts";
@@ -146,6 +147,8 @@ export class NpcRenderer implements ClientSystem {
   /** Level and name over each fought creature's bar (#73). */
   private readonly tags = typeof document === "undefined" ? null : new NpcTags();
   private readonly arena: ArenaView | null;
+  /** Painted furnace light on the ground under the creatures whose model asks for it (the Kilnwright). */
+  private readonly pools = new HeatPools();
   private readonly models: PreparedModel[];
   private readonly views = new Map<string, View>();
   private readonly shots: Shot[] = [];
@@ -168,7 +171,7 @@ export class NpcRenderer implements ClientSystem {
     this.telegraphs = new Telegraphs(planet.terrain, planet.body.waterLevel, (id) => this.playerPos(id));
     this.arena = flags.has("noarena") ? null : new ArenaView(planet.terrain);
     this.particles.enabled = !flags.has("noparticles");
-    this.root.add(this.batch.group, this.particles.group, this.telegraphs.group, this.bars.group);
+    this.root.add(this.batch.group, this.particles.group, this.telegraphs.group, this.bars.group, this.pools.mesh);
     ctx.scene.add(this.root);
 
     const room = game.net.room!;
@@ -326,6 +329,7 @@ export class NpcRenderer implements ClientSystem {
     const me = this.game.player.pos;
     const myId = this.game.net.room?.sessionId ?? "";
     this.batch.begin();
+    this.pools.begin();
     this.bars.begin();
     this.tags?.begin();
     const myLevel = this.game.hud.you?.level ?? 1;
@@ -368,6 +372,7 @@ export class NpcRenderer implements ClientSystem {
       }
       if (v.dist > 150 || hidden) continue;
       this.drawView(v, now, dt);
+      if (v.pm.model.pool) this.pools.push(v.pos, v.up, v.pm.model.pool, this.scaleOf(v, now));
       // Health bar over NPCs being fought (bosses use the HUD bar).
       if (v.def.family !== "boss" && !v.dyingAt && !(v.flags & NF.SPAWNING)) {
         const fighting = now - v.hitAt < 6000 || ref.target === myId || ((v.flags & NF.AGGRO) !== 0 && v.dist < 25);
@@ -391,6 +396,7 @@ export class NpcRenderer implements ClientSystem {
     this.arena?.draw(this.batch, me, now);
     if (!hidden) for (const d of partDrawers) d(this.batch, dt, now);
     this.batch.end();
+    this.pools.end();
     this.bars.end();
     this.tags?.end();
     this.telegraphs.update(now);
@@ -398,7 +404,7 @@ export class NpcRenderer implements ClientSystem {
     this.applyPulls(dt, now);
     this.applyEffects(now);
     this.updateBoss(boss, me, now);
-    (window as unknown as { __npc: unknown }).__npc = { views: this.views.size, draws: this.batch.drawCalls() + this.telegraphs.count + 4, decals: this.telegraphs.count };
+    (window as unknown as { __npc: unknown }).__npc = { views: this.views.size, draws: this.batch.drawCalls() + this.telegraphs.count + (this.pools.mesh.visible ? 1 : 0) + 4, decals: this.telegraphs.count };
   }
 
   private scaleOf(v: View, now: number): number {
@@ -658,6 +664,7 @@ export class NpcRenderer implements ClientSystem {
     this.batch.dispose();
     this.particles.dispose();
     this.telegraphs.dispose();
+    this.pools.dispose();
     this.bars.dispose();
     this.tags?.dispose();
     this.root.removeFromParent();
