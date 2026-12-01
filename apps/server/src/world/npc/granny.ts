@@ -81,6 +81,22 @@ function valid(sys: NpcSystem, n: Npc, p: PlayerActor | null): p is PlayerActor 
   return !!l && !l.untouchable;
 }
 
+/** The quarry is in her sights: catchable and within GRANNY.loseAt. */
+function inSights(sys: NpcSystem, n: Npc, p: PlayerActor | null): p is PlayerActor {
+  return valid(sys, n, p) && dist(n.pos, actorPos(p)) <= GRANNY.loseAt;
+}
+
+/**
+ * Kept alive through a whole chase (time in her sights, not time since she first saw you, counted in
+ * every phase: running, dashing, sitting winded): she gives up on you (the medal) and leaves you be a while.
+ */
+function giveUp(sys: NpcSystem, n: Npc, s: GrannyState, p: PlayerActor, now: number) {
+  grannySay(sys, n, "gaveUp", now, true);
+  s.ignore.set(p.identity.userId, now + GRANNY.ignoreSeconds * 1000);
+  emitNpcEvent({ kind: "granny", body: sys.world.body.id, outcome: "outran", sessionIds: [p.id], userIds: [p.identity.userId] });
+  release(sys, n, s, now);
+}
+
 function engage(sys: NpcSystem, n: Npc, s: GrannyState, p: PlayerActor, now: number) {
   s.phase = "chase";
   s.target = p;
@@ -118,6 +134,11 @@ export function grannyThink(sys: NpcSystem, n: Npc, now: number, dt: number) {
     s.dashes++;
     if (s.target && s.target.state.hp < s.hpAtDash) grannySay(sys, n, "hit", now);
     if (s.dashes >= GRANNY.dashesBeforeRest) {
+      // The dash's own seconds were in her sights too (chase() counts them for the other dashes).
+      if (inSights(sys, n, s.target)) {
+        s.seenAt = now;
+        s.chasedMs += gap;
+      }
       s.phase = "winded";
       s.until = now + GRANNY.windedSeconds * 1000;
       s.dashes = 0;
@@ -133,6 +154,11 @@ export function grannyThink(sys: NpcSystem, n: Npc, now: number, dt: number) {
       holdRegen(s.target, "miniboss", now);
       s.seenAt = now;
       s.chasedMs += gap;
+    }
+    // Lasted the chase while she sat: she gives up from where she sits.
+    if (s.target && s.chasedMs >= GRANNY.surviveSeconds * 1000) {
+      n.state.flags &= ~(NF.STUNNED | NF.WEAK_OPEN);
+      return giveUp(sys, n, s, s.target, now);
     }
     if (now < s.until) return;
     n.state.flags &= ~(NF.STUNNED | NF.WEAK_OPEN);
@@ -182,20 +208,13 @@ function chase(sys: NpcSystem, n: Npc, s: GrannyState, now: number, dt: number, 
   }
   const tp = actorPos(p);
   const d = dist(n.pos, tp);
-  if (valid(sys, n, p) && d <= GRANNY.loseAt) {
+  if (inSights(sys, n, p)) {
     s.seenAt = now;
     s.chasedMs += gap;
   }
   if (now - s.seenAt > GRANNY.loseSeconds * 1000) return release(sys, n, s, now);
   holdRegen(p, "miniboss", now);
-  // Kept alive through a whole chase (time in her sights, not time since she first saw you): she
-  // gives up on you (the medal) and leaves you be a while.
-  if (s.chasedMs >= GRANNY.surviveSeconds * 1000) {
-    grannySay(sys, n, "gaveUp", now, true);
-    s.ignore.set(p.identity.userId, now + GRANNY.ignoreSeconds * 1000);
-    emitNpcEvent({ kind: "granny", body: sys.world.body.id, outcome: "outran", sessionIds: [p.id], userIds: [p.identity.userId] });
-    return release(sys, n, s, now);
-  }
+  if (s.chasedMs >= GRANNY.surviveSeconds * 1000) return giveUp(sys, n, s, p, now);
   if (!valid(sys, n, p)) {
     sys.setAnim(n, NPC_ANIM.IDLE); // on a pad's safe ring: she waits for you to step off
     return;

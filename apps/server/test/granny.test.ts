@@ -54,6 +54,7 @@ describe("Granny Gust (#2)", () => {
       const g = w.sys.createNpc(NPC_INDEX.get("granny_gust")!, 9, fenPoint(w, 30), w.clock.t, { instant: true, roam: 20 });
       for (let i = 0; i < 20 && grannyPhase(g) !== "chase"; i++) w.step(50);
       expect(grannyPhase(g)).toBe("chase");
+      const chaseAt = w.clock.t;
       const says = () => w.sent.filter((s) => s.type === "npcSay").map((s) => (s.msg as { line: string }).line);
       expect(says().some((l) => (GRANNY_LINES.spot as readonly string[]).includes(l))).toBe(true);
       // Run the chase: count dash telegraphs (attack 0) and wait for the winded sit.
@@ -82,9 +83,12 @@ describe("Granny Gust (#2)", () => {
       expect(hp1 - g.state.hp).toBeCloseTo(50 * GRANNY.armour, 0);
       expect(p.noRegenUntil).toBeGreaterThan(w.clock.t);
       // Last the chase (the fake world keeps you alive): she gives up, the medal event fires, she leaves you be.
+      // Every second in her sights counts, dashing and sitting winded too, so it comes on time whichever
+      // phase she is in then (it used to wait for her next run, and the third dash's seconds went uncounted).
       for (let i = 0; i < 20 * GRANNY.surviveSeconds && !events.some((e) => e.kind === "granny"); i++) w.step(50);
       const e = events.find((x) => x.kind === "granny");
       expect(e).toMatchObject({ kind: "granny", outcome: "outran", sessionIds: ["p"] });
+      expect(w.clock.t - chaseAt).toBeLessThan((GRANNY.surviveSeconds + 2) * 1000);
       expect(grannyPhase(g)).toBe("roam");
       for (let i = 0; i < 40; i++) w.step(50);
       expect(grannyPhase(g)).toBe("roam");
