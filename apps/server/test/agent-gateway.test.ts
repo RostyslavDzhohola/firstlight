@@ -62,7 +62,7 @@ describe("the plain HTTP API", () => {
     const auth = { authorization: `Bearer ${seat}`, ...from("203.0.113.7") };
     const look = await json(await fetch(`${base}/api/agent/observe?detail=full`, { headers: auth }));
     expect(look.body.summary).toContain("SAFE zone (town)");
-    expect(look.body.observation.portals).toHaveLength(3);
+    expect(look.body.observation.portals).toHaveLength(4); // arcadia, hollowmere, meridian, scoria (D-planet-1)
     const walk = await json(await fetch(`${base}/api/agent/act`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ tool: "move", bearing: 200, distance: 10 }) }));
     expect(walk.body).toMatchObject({ ok: true, corrections: 0, now: expect.stringContaining("CurlScout [AI]") });
     expect((await json(await fetch(`${base}/api/agent/act`, { method: "POST", headers: auth, body: '{"tool":"say","phrase":"GG"}' }))).body).toMatchObject({ ok: true, said: "GG" });

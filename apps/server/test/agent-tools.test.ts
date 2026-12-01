@@ -64,7 +64,7 @@ describe("a model plays over MCP", () => {
     expect(look.text).toContain("portal:arcadia");
     const full = await call("firstlight_observe", { detail: "full" });
     const obs = JSON.parse(full.text.slice(full.text.indexOf("\n{") + 1)) as { observation: { self: { pos: number[]; hotbar: unknown[] }; portals: unknown[] } };
-    expect(obs.observation.portals).toHaveLength(3);
+    expect(obs.observation.portals).toHaveLength(4); // arcadia, hollowmere, meridian, scoria (D-planet-1)
     expect(obs.observation.self.hotbar.length).toBeGreaterThan(0);
 
     const walk = await call("firstlight_move", { bearing: 200, distance: 12 });
