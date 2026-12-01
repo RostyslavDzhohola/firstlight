@@ -1458,8 +1458,8 @@ Fourteen characters, each inside the safe ring where the script puts them, on cl
 | Nadia Pelham, Former Oversight Line-Auditor | Waystation Nine −18.5, 9 (behind Waystation Supply) | Midnight · Hexwick (a woman in a stripped slate jacket; Unit 7's armour until 2026-12-01) · steel clipboard | af_alloy, 1.05 | Off the Ledger; The Draft of First Light 6 |
 | Harlan Croft, Salt-Hauler | Waystation Nine −12, −5.5 (pad rim) | Sand · Brother Ash · amber twin-lens goggles | am_fenrir + am_echo, 0.88 | — |
 | Marta Braze, Foundry Scholar | Anvil Rest −13.1, 3.6 (by the Forge Hall) | Ember · Hinoko · a leather tube of rubbing-paper on her back | af_kore + af_jessica, 1.10 | The Maker's Stamp |
-| Kester Shale, Obsidian Harvester | Anvil Rest −10.5, 25.7 (toward Slagmere) | Dusk · Hinoko · a shard of black core-glass | am_liam + am_echo, 0.90 | — |
-| Ruth Sinter, Heat-Watcher | Anvil Rest −10.6, −26 (the rim over Crucible Lake) | Ivory · Brother Ash · a brass pressure-whistle | bf_emma + bf_isabella, 1.00 | — |
+| Kester Shale, Obsidian Harvester | Anvil Rest −18, 21 (toward Slagmere, beside the north gate) | Dusk · Hinoko · a shard of black core-glass | am_liam + am_echo, 0.90 | — |
+| Ruth Sinter, Heat-Watcher | Anvil Rest −18, −21 (the rim over Crucible Lake, beside the south gate) | Ivory · Brother Ash · a brass pressure-whistle | bf_emma + bf_isabella, 1.00 | — |
 
 On Scoria, Orla Clinker (the guide) and Amos Tallow (the Cooling Rack) are the planet lane's (D-planet-1); Marta, Kester and Ruth are the story's.
 

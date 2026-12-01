@@ -47,10 +47,11 @@ export const STORY_OBJECTS: readonly WorldObjectDef[] = [
   who("nadia_pelham", "Nadia Pelham", "meridian", "waystation_nine", -18.5, 9),
   who("harlan_croft", "Harlan Croft", "meridian", "waystation_nine", -12, -5.5),
   // Anvil Rest (Scoria; Orla Clinker is the guide and Amos Tallow keeps the Cooling Rack, both the planet
-  // lane's): Marta by the Forge Hall's canopy, Kester toward Slagmere, Ruth at the rim over Crucible Lake.
+  // lane's): Marta by the Forge Hall's canopy, Kester toward Slagmere, Ruth at the rim over Crucible Lake (each
+  // 9+ m to the side of a wall gate's approach).
   who("marta_braze", "Marta Braze", "scoria", "anvil_rest", -13.1, 3.6),
-  who("kester_shale", "Kester Shale", "scoria", "anvil_rest", -10.5, 25.7),
-  who("ruth_sinter", "Ruth Sinter", "scoria", "anvil_rest", -10.6, -26),
+  who("kester_shale", "Kester Shale", "scoria", "anvil_rest", -18, 21),
+  who("ruth_sinter", "Ruth Sinter", "scoria", "anvil_rest", -18, -21),
 
   // ---------------------------------------------------------------- objective sites
   // P1 Dew-Cut Quartz: five chips on Glasswater Lake's south meadow shore (well clear of Gull Point).
