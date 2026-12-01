@@ -76,6 +76,25 @@ describe("lava in a Scoria room", () => {
     expect(deaths[0]!.killerName).toBe(LAVA.killerName);
   }, 40_000);
 
+  it("burns a body left lingering in it, as it burns a connected player", async () => {
+    game = await startServer();
+    const r = await joinAs(game, "lava-leaver", "scoria", { starter: 0 }, "admin");
+    const room = matchMaker.getLocalRoomById(r.roomId) as unknown as BodyRoom;
+    await waitFor(() => room.actors.has(r.sessionId));
+    r.send("admin", { cmd: "unprotect" });
+    await waitFor(() => !(me(r).flags & PF.PROTECTED));
+    const at = lakePoint(30);
+    r.send("admin", { cmd: "teleport", args: { x: at[0], y: at[1], z: at[2] } });
+    await waitFor(() => !!(me(r).flags & PF.BURNING), 5000);
+    const sid = r.sessionId;
+    await safeLeave(r); // a logout in the open: the body lingers 30 s
+    await waitFor(() => room.lingering.has(sid), 5000);
+    const body = room.lingering.get(sid)!.actor;
+    const before = body.state.hp;
+    await waitFor(() => body.dead || body.state.hp < before - body.state.maxHp * LAVA.wadePerSecond * 0.4, 5000);
+    expect(body.state.flags & PF.BURNING).toBeTruthy();
+  }, 40_000);
+
   it("leaves the Kilnborn unhurt in it and burns other creatures", async () => {
     game = await startServer();
     const r = await joinAs(game, "lava-keeper", "scoria", { starter: 0 }, "admin");

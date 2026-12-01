@@ -24,7 +24,9 @@ export function createLavaSystem(room: BodyRoom): RoomSystem | null {
       if (now < next) return;
       next = now + LAVA.tickMs;
       const share = LAVA.tickMs / 1000;
-      for (const a of room.actors.values()) {
+      // Connected players and lingering bodies alike (host.players(), the set NPCs can hurt): a body
+      // left behind after an unsafe logout burns like anyone else.
+      for (const a of room.host.players()) {
         const p = a.state;
         const len = Math.hypot(p.x, p.y, p.z);
         const ground = room.terrain.groundHeightAt(p.x, p.y, p.z);
