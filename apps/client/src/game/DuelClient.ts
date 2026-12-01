@@ -121,6 +121,8 @@ class DuelClient implements ClientSystem {
         window.dispatchEvent(new CustomEvent("fl:duel", { detail: msg }));
       });
       on("duelBoard", (b: { rows: { name: string; wins: number }[] }) => this.setRows(b.rows));
+      // The join's state and board went out before these handlers existed: ask for them now.
+      room.send("duelSync", {});
     }
   }
 

@@ -349,8 +349,13 @@ export type ServerMessages = {
   news: { kind: "gleam" | "vault"; name: string; mission?: string };
   /** A resident said a line (`speak`), rendered by the server, to everyone within 30 m. `to`: the session it answers. Older clients ignore it. */
   speech: { by: string; text: string; to?: string; line: string };
-  /** A world event (content/worldEvents.ts) started, moved, changed or ended; every event live on the body is sent again on join. Older clients ignore it. */
+  /** A world event (content/worldEvents.ts) started, moved, changed or ended. Older clients ignore it. */
   worldEvent: WorldEventMsg;
+  /**
+   * Every world event on the body (live ones and those just finished): on join, on reconnect and on
+   * `worldEventSync`. It replaces the client's set: an event not in it is gone.
+   */
+  worldEvents: { events: WorldEventMsg[] };
   /** Your run on the body's open race course (content/races.ts), on every ring and at the end. Older clients ignore it. */
   race: RaceMsg;
   /** The open race course's board: the saved best times (people only) and this world copy's session bests. On join and on change. */
@@ -385,7 +390,8 @@ export interface DuelMsg {
  */
 export interface RaceMsg {
   course: string;
-  state: "running" | "done" | "failed";
+  /** "idle": no run of yours on the course (on reconnect and on `raceSync`; the strip clears). */
+  state: "running" | "done" | "failed" | "idle";
   next: number;
   of: number;
   startedAt: number;
@@ -393,7 +399,7 @@ export interface RaceMsg {
   ms?: number;
   best?: boolean;
   ranked?: boolean;
-  /** Failed: "time", "died", "left". */
+  /** Failed: "time", "died", "left", "moved" (the server put you somewhere: a teleport, fast travel). */
   reason?: string;
 }
 

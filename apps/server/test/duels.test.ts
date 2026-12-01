@@ -8,7 +8,7 @@ import { townDir } from "@firstlight/shared/planet/townFrame";
 import { dealDamage } from "../src/world/combat.ts";
 import { DUEL_TIME, duelsOf } from "../src/world/duels.ts";
 import { safeLeave, startServer } from "./helpers.ts";
-import { bot, harness, serverRoom, sleep, tpAndWait, until, type Bot } from "./quest-helpers.ts";
+import { bot, dropSocket, harness, serverRoom, sleep, tpAndWait, until, type Bot } from "./quest-helpers.ts";
 
 const SCALE = DUEL_TIME.timeScale;
 beforeEach(async () => {
@@ -182,5 +182,22 @@ describe("the duel ring in Portus", () => {
     expect(duelsOf(serverRoom(a))!.supports(actor(a), actor(b))).toBe(true);
     expect(duelsOf(serverRoom(a))!.supports(actor(c), actor(c))).toBe(true);
     expect(duelsOf(serverRoom(a))!.supports(actor(b), actor(c))).toBe(false);
+  });
+
+  it("a late handler asks with duelSync; a reconnect hears the ring as it is now, not the offer it left", async () => {
+    DUEL_TIME.timeScale = 1;
+    const [a, b] = await pair(["sync_a", "sync_b"]);
+    const c = await bot("sync_c", "portus");
+    const n0 = duels(c).length;
+    c.send("duelSync", {});
+    await until("state on request", () => duels(c).length > n0 && (c.msgs.get("duelBoard") ?? []).length >= 2);
+    expect(lastDuel(c)).toMatchObject({ state: "offer", offer: lastDuel(a).offer });
+    // a's socket drops: the offer ends while it is away; back, it hears idle.
+    const back = await dropSocket(a);
+    await until("offer over", () => lastDuel(b)?.state === "idle");
+    expect(lastDuel(a).state).toBe("offer"); // what it last heard
+    await tpAndWait(b, spot(b, 0, 20)); // b walks off: no new offer when a is back
+    const a2 = await back();
+    await until("state on reconnect", () => lastDuel(a2)?.state === "idle");
   });
 });

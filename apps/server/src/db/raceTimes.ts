@@ -12,6 +12,17 @@ export interface RaceRow {
   at: number;
 }
 
+/**
+ * Bumped whenever what a board shows may have changed outside the room reading it: a new best (in any
+ * world copy), a ban or its lifting, a guest's times merged into an account. Each room's board
+ * (world/races.ts) reads again when this moves, and anyway once its copy is older than its lifetime.
+ */
+export const raceBoards = { generation: 0 };
+
+export function raceBoardsChanged(): void {
+  raceBoards.generation++;
+}
+
 const NOT_BANNED = "NOT EXISTS (SELECT 1 FROM ban b WHERE b.user_id = r.user_id AND (b.until IS NULL OR b.until > ?))";
 
 /** Save a finished run if it is the account's best on the course. True when it was. */

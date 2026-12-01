@@ -1,7 +1,7 @@
 // World events (lane worlds, 2026-11-23; content/worldEvents.ts): one scheduler per room. Every
 // WORLD_EVENT_RULES.gapS (random in the range) a public event starts somewhere on the body, near one of
 // its wild sites and never in a safe zone, near one, or in the boss arena; everyone on the body hears
-// it (`worldEvent` message, a `news` line for the feed) and players arriving later are told on join.
+// it (`worldEvent` message, a `news` line for the feed) and players arriving later get a `worldEvents` snapshot.
 //
 // The kinds (one at a time per room):
 //   skyfall  falling (the trail) → live (guards round the cache) → done when every guard is down:
@@ -20,6 +20,7 @@
 //
 // Admin: `admin {cmd: "worldEvent", args: {start?: kind, end?: true}}` starts one now (or ends it).
 
+import { z } from "zod";
 import { NPC_DEFS, NPC_INDEX } from "@firstlight/shared/content/npcs";
 import { bossArena } from "@firstlight/shared/content/arenas";
 import { offsetDir } from "@firstlight/shared/content/places";
@@ -115,6 +116,7 @@ export class WorldEventSystem implements RoomSystem {
   constructor(room: BodyRoom) {
     this.room = room;
     this.nextAt = Date.now() + ms(WORLD_EVENT_RULES.firstAfterS);
+    room.onMessage("worldEventSync", z.object({}).passthrough().optional(), (c) => this.syncTo(c.sessionId));
     this.off = onGameEvent(room, (e) => {
       if (e.type !== "damage" || e.targetKind !== "npc" || e.attackerKind !== "player" || !e.attackerId) return;
       for (const ev of this.events.values()) if (ev.npcs.has(e.targetId)) ev.helpers.add(e.attackerId);
@@ -507,15 +509,22 @@ export class WorldEventSystem implements RoomSystem {
     this.room.broadcast("worldEvent", this.msg(ev));
   }
 
-  /** Arrivals hear every event still on (and those just finished, for their marker's last seconds). */
-  onPlayerJoin(sessionId: string) {
+  /**
+   * Every event still on (and those just finished, for their marker's last seconds) as one snapshot
+   * that replaces the client's set: on join, on `worldEventSync` (the browser's handlers come after
+   * the join) and on reconnect (an event that ended meanwhile goes).
+   */
+  syncTo(sessionId: string) {
     const a = this.room.actors.get(sessionId);
-    if (!a) return;
-    for (const ev of this.events.values()) a.client.send("worldEvent", this.msg(ev));
+    a?.client.send("worldEvents", { events: [...this.events.values()].map((ev) => this.msg(ev)) });
+  }
+
+  onPlayerJoin(sessionId: string) {
+    this.syncTo(sessionId);
   }
 
   onPlayerReconnect(a: PlayerActor) {
-    for (const ev of this.events.values()) a.client.send("worldEvent", this.msg(ev));
+    this.syncTo(a.id);
   }
 
   onAdmin(a: PlayerActor, cmd: string, args: Record<string, unknown>): boolean {

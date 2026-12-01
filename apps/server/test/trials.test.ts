@@ -3,8 +3,6 @@
 // client sees. Trial clocks run at TRIAL_RULES.timeScale (shrunk here, restored after each test).
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Client } from "@colyseus/sdk";
-import { PF } from "@firstlight/shared/net/schema";
 import { GLEAMS } from "@firstlight/shared/content/gleams";
 import { MISSION_BY_ID } from "@firstlight/shared/content/missions";
 import type { BodyId } from "@firstlight/shared";
@@ -18,7 +16,7 @@ import { NF } from "@firstlight/shared/content/npcs";
 import { spawnNpc } from "./npc-bots.ts";
 import { characterRepo } from "../src/world/characters.ts";
 import { safeLeave, startServer, waitFor } from "./helpers.ts";
-import { bot, dieAndRejoin, ground, harness, invIds, me, objAt, offPad, serverRoom, sleep, tpAndWait, until, wrapRoom, type Bot } from "./quest-helpers.ts";
+import { bot, dieAndRejoin, dropSocket, ground, harness, invIds, me, objAt, offPad, serverRoom, sleep, tpAndWait, until, type Bot } from "./quest-helpers.ts";
 
 const SCALE = TRIAL_RULES.timeScale;
 const CALLS = PLAY_LIMITS.userCalls;
@@ -75,26 +73,6 @@ async function gather(b: Bot, id: string, from = 0, to?: number) {
 const trialNpcs = (b: Bot) => npcSystemOf(serverRoom(b))!.spawnedCount("trial");
 const actor = (b: Bot) => serverRoom(b).actors.get(b.id)!;
 const questsOf = (room: ReturnType<typeof serverRoom>) => room.systems.find((s): s is QuestSystem => s instanceof QuestSystem)!;
-
-/**
- * Drop the bot's socket the way a lost network does (not a consented leave: the server keeps the body
- * for the reconnection window and runs onDrop), wait until the server has noticed, and return a
- * function that reconnects with the room's token as a fresh client.
- */
-async function dropSocket(b: Bot): Promise<() => Promise<Bot>> {
-  const token = b.room.reconnectionToken;
-  const room = serverRoom(b);
-  const a = actor(b);
-  b.room.reconnection.enabled = false; // we reconnect by hand, with the token
-  b.room.connection.close(3000, "network lost (test)");
-  await until("server saw the drop", () => (a.state.flags & PF.LINGER) !== 0);
-  return async () => {
-    const r = await new Client(`http://127.0.0.1:${harness.game!.port}`).reconnect(token);
-    const nb = await wrapRoom(r);
-    await until("same body back", () => room.actors.get(nb.id) === a && (a.state.flags & PF.LINGER) === 0);
-    return nb;
-  };
-}
 
 describe("race (T1, The Swift Gleam)", () => {
   it("starts at the first ring, takes them in order, pays on the last; two runners at once", async () => {

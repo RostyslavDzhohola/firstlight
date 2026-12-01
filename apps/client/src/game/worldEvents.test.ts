@@ -23,6 +23,19 @@ describe("world events on the client", () => {
     expect(b.apply(msg({ id: "e2", state: "gone" }), 0).started).toBe(false);
   });
 
+  it("the server's snapshot replaces the set (join, reconnect): what it no longer has goes; new ones start; a paid share stays", () => {
+    const b = new WorldEventBook();
+    b.apply(msg({ id: "e1", state: "live" }), 0);
+    b.apply(msg({ id: "e2", state: "done", xp: 300, coins: 35 }), 0);
+    b.apply(msg({ id: "e9", state: "live" }), 0); // ended while we were away
+    const ch = b.replace([msg({ id: "e1", state: "live" }), msg({ id: "e2", state: "done" }), msg({ id: "e3" })], 5);
+    expect([...b.events.keys()].sort()).toEqual(["e1", "e2", "e3"]);
+    expect(ch.map((c) => [c.msg.id, c.change.started])).toEqual([["e1", false], ["e2", false], ["e3", true]]);
+    expect(b.events.get("e2")!.msg.xp).toBe(300);
+    b.replace([], 6);
+    expect(b.events.size).toBe(0);
+  });
+
   it("words: banner, share, feed and the status strip per kind", () => {
     expect(startMoment(msg())).toMatchObject({ kind: "event", title: "Glitch Surge" });
     expect(startMoment(msg()).reward).toContain("Near Bellwether Watch");

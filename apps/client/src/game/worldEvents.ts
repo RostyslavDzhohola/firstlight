@@ -35,6 +35,16 @@ export class WorldEventBook {
     return { started: !prev && !isOver(msg), ended: isOver(msg) && !was, paid: msg.state === "done" && msg.xp !== undefined && prev?.msg.xp === undefined };
   }
 
+  /**
+   * The server's whole set (`worldEvents`: join, reconnect, sync): events it no longer has go, the
+   * rest are applied as single messages (a share we were paid is kept).
+   */
+  replace(list: readonly WorldEventMsg[], now: number): { msg: WorldEventMsg; change: BookChange }[] {
+    const ids = new Set(list.map((m) => m.id));
+    for (const id of [...this.events.keys()]) if (!ids.has(id)) this.events.delete(id);
+    return list.map((msg) => ({ msg, change: this.apply(msg, now) }));
+  }
+
   /** Drop events that ended more than `ms` ago. */
   prune(now: number, ms = 15_000) {
     for (const [id, e] of this.events) if (isOver(e.msg) && now - e.at > ms) this.events.delete(id);

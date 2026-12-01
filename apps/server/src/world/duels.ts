@@ -67,6 +67,8 @@ export class DuelSystem implements RoomSystem {
       supports: (a, b) => this.supports(a, b),
     };
     room.onMessage("duel", duelSchema, (c, m) => this.answer(c.sessionId, m.action, m.offer));
+    // Late handlers (the browser registers its own after the join) ask again.
+    room.onMessage("duelSync", z.object({}).passthrough().optional(), (c) => this.onPlayerJoin(c.sessionId));
   }
 
   /** In a duel's fight (not its offer or countdown). */
@@ -233,10 +235,15 @@ export class DuelSystem implements RoomSystem {
     this.room.broadcast("duel", m);
   }
 
+  /** The ring's state (`idle` when free) and its board: on join, on `duelSync` and on reconnect. */
   onPlayerJoin(sessionId: string) {
     const a = this.room.actors.get(sessionId);
     a?.client.send("duel", this.msg());
     a?.client.send("duelBoard", this.board());
+  }
+
+  onPlayerReconnect(a: PlayerActor) {
+    this.onPlayerJoin(a.id);
   }
 
   dispose() {

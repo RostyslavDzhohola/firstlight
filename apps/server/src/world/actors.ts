@@ -115,6 +115,12 @@ export interface PlayerActor {
    * dropped instead of being corrected (staleAfterServerMove).
    */
   serverMove?: { x: number; y: number; z: number; until: number };
+  /**
+   * How many times the server put this body somewhere without moving it there (BodyRoom.relocate: an
+   * admin teleport, fast travel, a quest's or an egg's teleport). Systems that judge a path (races.ts)
+   * drop the segment across a change. A Skipstep is movement along a checked path, not a relocation.
+   */
+  relocations?: number;
 }
 
 /**

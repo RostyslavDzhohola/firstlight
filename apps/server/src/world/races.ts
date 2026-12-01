@@ -1,12 +1,15 @@
 // Open races (lane worlds, 2026-11-23; content/races.ts): the body's standing ring course, run by
 // anyone at any time, several at once. Each room tick every player's feet move along a segment;
 // passing the first ring starts their clock, the rings fall in order (ringJudge.ts, as the race
-// missions judge them), the last one stops it. Dying, leaving, a dropped socket or the course's
-// limit ends a run. A finished run by a person (not an agent, test account or load bot) is saved
+// missions judge them), the last one stops it. Dying, leaving, a dropped socket, being put
+// somewhere by the server (BodyRoom.relocate: a teleport, fast travel) or the course's limit ends a run. A finished run by a person (not an agent, test account or load bot) is saved
 // as their best on the course if it beats it (game.db race_time, migration 15); the board (saved
-// best times, and this copy's session bests) goes to everyone on the body when it changes.
+// best times, and this copy's session bests) goes to everyone on the body when it changes. Each copy
+// reads the saved board again when another copy's best or a ban changes it, and at least every
+// RACE_RULES.boardTtlMs; the session bests stay this copy's own.
 // Runs pay nothing: the clock and the board are the prize.
 
+import { z } from "zod";
 import { BODIES } from "@firstlight/shared";
 import { RACE_RING_LIFT, raceCourseOn, raceRingPositions, type RaceCourse } from "@firstlight/shared/content/races";
 import type { RaceBoardMsg, RaceMsg } from "@firstlight/shared/net/protocol";
@@ -14,7 +17,7 @@ import { PF } from "@firstlight/shared/net/schema";
 import { actorPos, type PlayerActor } from "./actors.ts";
 import type { BodyRoom } from "./BodyRoom.ts";
 import { gameDb, type Db } from "../db/game-db.ts";
-import { recordRaceTime, topRaceTimes, type RaceRow } from "../db/raceTimes.ts";
+import { raceBoards, raceBoardsChanged, recordRaceTime, topRaceTimes, type RaceRow } from "../db/raceTimes.ts";
 import { isTestAccount } from "../db/testAccounts.ts";
 import { emitGameEvent } from "./events.ts";
 import type { V3 } from "./geometry.ts";
@@ -27,6 +30,11 @@ export const RACE_RULES = {
   /** Board lengths. */
   boardRows: 10,
   sessionRows: 5,
+  /**
+   * A room's copy of the saved board is read again after this long (ms), or at once when
+   * raceTimes.raceBoards moves (a best in another copy, a ban). Rooms check once a second.
+   */
+  boardTtlMs: 30_000,
 };
 
 interface Run {
@@ -54,7 +62,7 @@ function safeIsTest(db: Db, userId: string): boolean {
 
 /** Without game.db: best times per course in memory, for this process (tests, dev without accounts). */
 const memoryTimes = new Map<string, Map<string, RaceRow>>();
-function memoryRecord(course: string, userId: string, name: string, ms: number, now: number): boolean {
+export function memoryRecord(course: string, userId: string, name: string, ms: number, now: number): boolean {
   let m = memoryTimes.get(course);
   if (!m) memoryTimes.set(course, (m = new Map()));
   const had = m.get(userId);
@@ -81,7 +89,13 @@ export class RaceSystem implements RoomSystem {
   private readonly reach: number;
   readonly runs = new Map<string, Run>();
   private readonly lastPos = new Map<string, V3>();
+  /** Session id → `relocations` at the last tick: a change means the server put the body somewhere. */
+  private readonly placed = new Map<string, number>();
   private board: RaceRow[] = [];
+  /** When the board was read, at which raceBoards.generation, and the last board check. */
+  private boardAt = 0;
+  private boardGen = -1;
+  private boardCheckAt = 0;
   /** This copy's best per account since it opened. */
   private readonly session = new Map<string, { name: string; ms: number; agent: boolean }>();
 
@@ -95,7 +109,36 @@ export class RaceSystem implements RoomSystem {
     for (const r of this.rings) for (let i = 0; i < 3; i++) c[i] += r[i]! / this.rings.length;
     this.centre = c;
     this.reach = Math.max(...this.rings.map((r) => dist(r, c))) + 60;
-    this.board = this.readBoard();
+    this.refreshBoard(Date.now(), true);
+    // Late handlers (the browser registers its own after the join, F12 review S8) and reconnects ask again.
+    room.onMessage("raceSync", z.object({}).passthrough().optional(), (c) => {
+      const a = room.actors.get(c.sessionId);
+      if (a) this.syncTo(a);
+    });
+  }
+
+  /**
+   * Read the saved board again when it may be out of date (`force`, another copy's best or a ban moved
+   * the generation, or it is older than boardTtlMs). True when its rows changed. The session
+   * standings are this copy's own and never read.
+   */
+  private refreshBoard(now: number, force = false): boolean {
+    if (!force && this.boardGen === raceBoards.generation && now - this.boardAt < RACE_RULES.boardTtlMs) return false;
+    const gen = raceBoards.generation;
+    const rows = this.readBoard();
+    this.boardAt = now;
+    this.boardGen = gen;
+    const same = rows.length === this.board.length && rows.every((r, i) => r.name === this.board[i]!.name && r.ms === this.board[i]!.ms);
+    this.board = rows;
+    return !same;
+  }
+
+  /** Your run (or `idle`: none) and the board, as they stand now. */
+  syncTo(a: PlayerActor) {
+    this.refreshBoard(Date.now());
+    const run = this.runs.get(a.id);
+    a.client.send("race", run ? this.msg(run, "running") : this.msg({ next: 0, startedAt: 0, deadline: 0 }, "idle"));
+    a.client.send("raceBoard", this.boardMsg());
   }
 
   private readBoard(): RaceRow[] {
@@ -126,6 +169,10 @@ export class RaceSystem implements RoomSystem {
   }
 
   tick(_dtMs: number, now: number) {
+    if (now - this.boardCheckAt >= 1000) {
+      this.boardCheckAt = now;
+      if (this.refreshBoard(now)) this.room.broadcast("raceBoard", this.boardMsg());
+    }
     const radius = this.course.radius;
     const lift = 0; // the ring centres are lifted already, and so is the feet path (up())
     for (const a of this.room.actors.values()) {
@@ -133,6 +180,16 @@ export class RaceSystem implements RoomSystem {
       const prev = this.lastPos.get(a.id);
       this.lastPos.set(a.id, p);
       const run = this.runs.get(a.id);
+      // Put somewhere by the server (an admin teleport, fast travel, a quest's teleport) since the last
+      // tick: no path led there, so the step across it passes no ring and a run in progress is void.
+      // A Skipstep isn't one: its straight path is the segment, judged like any other.
+      const placed = a.relocations ?? 0;
+      const was = this.placed.get(a.id);
+      this.placed.set(a.id, placed);
+      if (was !== undefined && was !== placed) {
+        if (run) this.fail(a, run, "moved");
+        continue;
+      }
       if (a.dead || a.state.flags & PF.LINGER) {
         if (run) this.fail(a, run, a.dead ? "died" : "left");
         continue;
@@ -177,8 +234,10 @@ export class RaceSystem implements RoomSystem {
     const ms = now - run.startedAt;
     const id = a.identity;
     const db = openDb();
-    // Agents, our test accounts (by the flag, or marked in game.db like these journeys' guests) and load bots never rank.
-    const ranked = !id.agent && !id.test && !id.loadtest && !(db && safeIsTest(db, id.userId));
+    // Agents, our test accounts (by the flag, or marked in game.db like these journeys' guests), load
+    // bots and an admin's sandbox (a private copy whose runs must never touch the real board) never rank.
+    const sandbox = !!this.room.sandbox || !!a.sandbox;
+    const ranked = !sandbox && !id.agent && !id.test && !id.loadtest && !(db && safeIsTest(db, id.userId));
     let best = false;
     if (ranked) {
       try {
@@ -194,7 +253,8 @@ export class RaceSystem implements RoomSystem {
       changed = true;
     }
     if (best) {
-      this.board = this.readBoard();
+      raceBoardsChanged(); // every copy's board reads it again
+      this.refreshBoard(now, true);
       changed = true;
     }
     a.client.send("race", this.msg(run, "done", { ms, best, ranked }));
@@ -204,12 +264,13 @@ export class RaceSystem implements RoomSystem {
     emitGameEvent(this.room, { type: "raceFinished", playerId: a.id, course: this.course.id, ms, best });
   }
 
-  private fail(a: PlayerActor, run: Run, reason: "time" | "died" | "left") {
+  private fail(a: PlayerActor, run: Run, reason: "time" | "died" | "left" | "moved") {
     this.runs.delete(a.id);
     if (reason !== "left") a.client.send("race", this.msg(run, "failed", { reason }));
   }
 
   onPlayerJoin(sessionId: string) {
+    this.refreshBoard(Date.now());
     this.room.actors.get(sessionId)?.client.send("raceBoard", this.boardMsg());
   }
 
@@ -217,15 +278,18 @@ export class RaceSystem implements RoomSystem {
     const run = this.runs.get(a.id);
     if (run) this.fail(a, run, "left");
     this.lastPos.delete(a.id);
+    this.placed.delete(a.id);
   }
 
+  /** Back after a dropped socket: the drop ended any run, so the client hears `idle` and the board. */
   onPlayerReconnect(a: PlayerActor) {
-    a.client.send("raceBoard", this.boardMsg());
+    this.syncTo(a);
   }
 
   onPlayerLeave(sessionId: string) {
     this.runs.delete(sessionId);
     this.lastPos.delete(sessionId);
+    this.placed.delete(sessionId);
   }
 }
 

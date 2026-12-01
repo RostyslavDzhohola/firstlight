@@ -10,7 +10,7 @@ export function raceStrip(m: RaceMsg, serverNow: number): { title: string; progr
     return { title: "Race finished", progress: m.best ? "Your best time!" : m.ranked === false ? "Timed (not ranked)" : "Not your best", clock: raceClock(m.ms ?? 0), tone: "done" };
   }
   if (m.state === "failed") {
-    const why = m.reason === "time" ? "out of time" : m.reason === "died" ? "you fell" : "run ended";
+    const why = m.reason === "time" ? "out of time" : m.reason === "died" ? "you fell" : m.reason === "moved" ? "you were moved off the course" : "run ended";
     return { title: "Race over", progress: `${why}: pass the start ring to try again`, clock: "", tone: "failed" };
   }
   return { title: "Race", progress: `Ring ${Math.min(m.of, m.next + 1)} of ${m.of}`, clock: raceClock(serverNow - m.startedAt), tone: "running" };

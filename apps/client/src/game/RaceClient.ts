@@ -119,11 +119,19 @@ class RaceClient implements ClientSystem {
       };
       on("race", (m: RaceMsg) => this.onRace(m));
       on("raceBoard", (m: RaceBoardMsg) => this.onBoard(m));
+      // The join's board went out before these handlers existed: ask for it (and our run) now.
+      room.send("raceSync", {});
     }
   }
 
   private onRace(m: RaceMsg) {
     if (m.course !== this.course.id) return;
+    if (m.state === "idle") {
+      // No run of ours (a reconnect after the drop ended it, or a sync): the strip clears, quietly.
+      this.run = null;
+      window.dispatchEvent(new CustomEvent("fl:race", { detail: m }));
+      return;
+    }
     const a = this.game.audio;
     const prev = this.run;
     this.run = m;

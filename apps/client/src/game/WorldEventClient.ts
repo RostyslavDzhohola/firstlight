@@ -14,7 +14,7 @@ import { mapGuides, type MapGuide } from "../ui/mapMarkers.ts";
 import { trialMarkerKit } from "../world/TrialMarkers.ts";
 import type { Game } from "./Game.ts";
 import type { ClientSystem } from "./systems.ts";
-import { EVENT_COLOUR, feedLine, isOver, paidMoment, startMoment, statusLine, WorldEventBook } from "./worldEvents.ts";
+import { EVENT_COLOUR, feedLine, isOver, paidMoment, startMoment, statusLine, WorldEventBook, type BookChange } from "./worldEvents.ts";
 
 const MAX = 4;
 const BEAM_H = 90;
@@ -84,14 +84,19 @@ class WorldEventClient implements ClientSystem {
     mapGuides.add(this.map);
     const room = game.net.room;
     if (room) {
-      const off = room.onMessage("worldEvent", (m: WorldEventMsg) => this.onEvent(m)) as unknown;
-      if (typeof off === "function") this.offs.push(off as () => void);
+      for (const off of [
+        room.onMessage("worldEvent", (m: WorldEventMsg) => this.onEvent(m, this.book.apply(m, performance.now()))),
+        room.onMessage("worldEvents", (m: { events: WorldEventMsg[] }) => {
+          for (const { msg, change } of this.book.replace(m.events ?? [], performance.now())) this.onEvent(msg, change);
+        }),
+      ] as unknown[]) if (typeof off === "function") this.offs.push(off as () => void);
+      // The join's snapshot went out before these handlers existed: ask for it now (as supportSync does).
+      room.send("worldEventSync", {});
     }
   }
 
-  private onEvent(m: WorldEventMsg) {
+  private onEvent(m: WorldEventMsg, ch: BookChange) {
     const now = performance.now();
-    const ch = this.book.apply(m, now);
     const moments = this.game.hud.moments;
     if (ch.started) {
       moments.push(startMoment(m));

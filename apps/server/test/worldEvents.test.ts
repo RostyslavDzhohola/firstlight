@@ -12,7 +12,7 @@ import { MODE } from "../src/world/npc/npc.ts";
 import { npcSystemOf } from "../src/world/npc/index.ts";
 import { WORLD_EVENT_RULES, worldEventsOf } from "../src/world/worldEvents.ts";
 import { safeLeave, startServer } from "./helpers.ts";
-import { bot, harness, me, serverRoom, sleep, tpAndWait, until, type Bot } from "./quest-helpers.ts";
+import { bot, dropSocket, harness, me, serverRoom, sleep, tpAndWait, until, type Bot } from "./quest-helpers.ts";
 
 const SAVED = structuredClone(WORLD_EVENT_RULES);
 function restore() {
@@ -32,6 +32,7 @@ afterEach(async () => {
 
 const events = (b: Bot) => (b.msgs.get("worldEvent") ?? []) as any[];
 const lastEvent = (b: Bot) => events(b).at(-1);
+const snapshots = (b: Bot) => (b.msgs.get("worldEvents") ?? []) as { events: any[] }[];
 const sys = (b: Bot) => worldEventsOf(serverRoom(b))!;
 const actor = (b: Bot) => serverRoom(b).actors.get(b.id)!;
 
@@ -102,7 +103,27 @@ describe("world events: the scheduler", () => {
     expect(e.near).toBeTruthy();
     expect(a.toasts.some((t) => t.includes(e.name))).toBe(true);
     const late = await bot("sched_late", "arcadia");
-    await until("late arrival told", () => events(late).some((x) => x.id === e.id));
+    await until("late arrival told", () => snapshots(late).some((m) => m.events.some((x: any) => x.id === e.id)));
+  });
+
+  it("a late handler asks for the snapshot; a reconnect's snapshot replaces the set (an event that ended meanwhile is gone)", async () => {
+    WORLD_EVENT_RULES.timeScale = 0.02;
+    WORLD_EVENT_RULES.lingerS = 0.5; // a finished marker goes after 25 ms
+    const a = await bot("snap_a", "arcadia");
+    a.send("admin", { cmd: "worldEvent", args: { start: "surge" } });
+    await until("started", () => lastEvent(a)?.state === "waiting");
+    const id = lastEvent(a).id;
+    const n0 = snapshots(a).length;
+    a.send("worldEventSync", {});
+    await until("snapshot on request", () => snapshots(a).length > n0);
+    expect(snapshots(a).at(-1)!.events.map((x: any) => x.id)).toEqual([id]);
+    // Gone while the socket is down: the reconnect hears a set without it.
+    const back = await dropSocket(a);
+    sys(a).onAdmin(actor(a), "worldEvent", { end: true });
+    await until("dropped from the room's set", () => sys(a).events.size === 0, 4000);
+    const b = await back();
+    await until("snapshot on reconnect", () => snapshots(b).length > 0);
+    expect(snapshots(b).at(-1)!.events).toEqual([]);
   });
 
   it("a skyfall nobody comes to lands, waits, and ends as gone with its guards dissolved and nobody paid", async () => {

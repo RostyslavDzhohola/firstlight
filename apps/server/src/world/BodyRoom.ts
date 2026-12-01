@@ -141,7 +141,7 @@ const YOU_LAZY_MS = 400;
  * and respawn write SQLite; ping, questSync and client:info answer with messages). Colyseus's 60/s
  * per client still bounds everything else.
  */
-export const MESSAGE_RATES: Record<string, number> = { ping: 20, travel: 2, respawn: 1, look: 2, logout: 4, questSync: 2, "client:info": 2, skySync: 2, npcSync: 2, cast: 5, spellSync: 2, tree: 5 };
+export const MESSAGE_RATES: Record<string, number> = { ping: 20, travel: 2, respawn: 1, look: 2, logout: 4, questSync: 2, "client:info": 2, skySync: 2, npcSync: 2, cast: 5, spellSync: 2, tree: 5, raceSync: 2, duelSync: 2, worldEventSync: 2 };
 /** Malformed messages are dropped (no kick for a harmless drift); this many within 10 s disconnects. */
 const BAD_MESSAGE_LIMIT = 20;
 
@@ -1287,15 +1287,7 @@ export class BodyRoom extends Room<{ state: BodyState; metadata: BodyRoomMetadat
         const want: V3 = [num("x", NaN, -4 * R, 4 * R), num("y", NaN, -4 * R, 4 * R), num("z", NaN, -4 * R, 4 * R)];
         if (!bad && !(Math.hypot(...want) > R * 0.5)) bad = "position";
         if (refuse()) return;
-        const p = this.placeBody(want, t.id);
-        t.state.x = t.lastX = p[0];
-        t.state.y = t.lastY = p[1];
-        t.state.z = t.lastZ = p[2];
-        t.history.length = 0;
-        groundMotion(t, Math.hypot(p[0], p[1], p[2]), Date.now());
-        t.airborne = false;
-        t.peakRadius = Math.hypot(p[0], p[1], p[2]);
-        t.client.send("correct", { x: p[0], y: p[1], z: p[2], seq: t.state.seq });
+        this.relocate(t, want);
         break;
       }
       case "give": {
@@ -1512,6 +1504,29 @@ export class BodyRoom extends Room<{ state: BodyState; metadata: BodyRoomMetadat
     const R = this.bodyDef.radius;
     const r = R + Math.max(g, this.bodyDef.waterLevel - SWIM_FLOAT) + 0.02;
     return [d[0] * r, d[1] * r, d[2] * r];
+  }
+
+  /**
+   * Put a player somewhere without moving it there (the admin teleport, fast travel, a quest's or an
+   * egg's teleport): on clear ground near `at` (placeBody), a fresh jump envelope, no fall in progress,
+   * no lag-compensation history, and the client told (`correct`). Counted in `relocations`, so a
+   * path judged across it (an open race) isn't taken as a run.
+   */
+  relocate(a: PlayerActor, at: readonly number[]): V3 {
+    const p = this.placeBody(at, a.id);
+    const now = Date.now();
+    a.state.x = a.lastX = p[0];
+    a.state.y = a.lastY = p[1];
+    a.state.z = a.lastZ = p[2];
+    a.lastMoveAt = now;
+    a.history.length = 0;
+    const len = Math.hypot(p[0], p[1], p[2]);
+    a.airborne = false;
+    a.peakRadius = len;
+    groundMotion(a, len, now);
+    a.relocations = (a.relocations ?? 0) + 1;
+    a.client.send("correct", { x: p[0], y: p[1], z: p[2], seq: a.state.seq });
+    return p;
   }
 
   /**
