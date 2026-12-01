@@ -10,16 +10,25 @@
 // body shares two materials, and a hidden one-triangle mesh of each sits in the group from the start
 // so the loading screen's warm-up compiles both before play.
 //
+// Lane sitefix (2026-11-23): each prefab's draped part (`<prefab>_floor`: its paved floor, the chest,
+// loose rubble) is laid on the terrain per site, every vertex lifted by the ground's height above the
+// site's base at its x, z, and merged into both LODs (no extra draw). The vertex colours' alpha is light
+// baked in Blender from the site's lamps and fills; the lit material adds colour × alpha as emission, so
+// the halls read inside by day and by night with no light in the scene.
+//
 // Fallback: if the GLB can't load, the collider solids are drawn as plain boxes and cylinders (two
 // instanced draws), so nothing blocks the player invisibly.
 
 import * as THREE from "three/webgpu";
-import { vertexColor } from "three/tsl";
+import { float, mix, vertexColor } from "three/tsl";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { Terrain } from "@firstlight/shared";
 import { wildSitePlacements, wildSiteSolids, type WildSitePlacement } from "@firstlight/shared/planet/wildSites";
 import { config } from "../config.ts";
+import { atmo } from "../render/atmosphere.ts";
+import { footGrass, siteFootprints } from "./siteGrass.ts";
 import type { ResolvedSettings } from "../render/quality.ts";
 
 /** Camera distance (m) within which a site is drawn; landmarks reach further. */
@@ -42,11 +51,18 @@ interface SiteMeshes {
 let litMaterial: THREE.MeshStandardNodeMaterial | null = null;
 let glowMaterial: THREE.MeshBasicNodeMaterial | null = null;
 
-/** The sites' lit material: vertex colours, matte, with a faint height tint so the ground contact reads. */
+/** Baked light (vertex alpha) as emission: colour × alpha × this, by day and at lamplight (atmo.lamps). */
+export const SITE_BAKED_LIGHT = { day: 0.8, night: 1.0 } as const;
+/** Draped vertices sit this far over the terrain (the terrain mesh matches groundHeight within 1 mm). */
+export const DRAPE_LIFT = 0.04;
+
+/** The sites' lit material: vertex colours, matte, plus the baked lamplight in the alpha as emission. */
 function siteMaterial(): THREE.MeshStandardNodeMaterial {
   if (!litMaterial) {
     const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 });
-    m.colorNode = vertexColor();
+    const c = vertexColor();
+    m.colorNode = c.rgb;
+    m.emissiveNode = c.rgb.mul(c.a).mul(mix(float(SITE_BAKED_LIGHT.day), float(SITE_BAKED_LIGHT.night), atmo.lamps));
     m.name = "wildSites:lit";
     litMaterial = m;
   }
@@ -157,6 +173,12 @@ export class WildSites {
         continue;
       }
       const m = frameMatrix(place);
+      // The draped part, laid on this site's ground, joins both LODs; the glow's low bits on a floor follow it.
+      const gf = geo.get(`${name}_floor`);
+      const floor = gf ? this.drape(place, gf, () => true) : null;
+      const both = (g: THREE.BufferGeometry) => (floor ? mergeGeometries([g, floor]) ?? g : g);
+      const feet = siteFootprints(place).filter((_, i) => i < (place.prefab.floors?.length ?? 0));
+      const glowOnFloor = (x: number, y: number, z: number) => y < 1.0 && feet.length > 0 && footGrass(feet, x, z) < 1;
       const mk = (g: THREE.BufferGeometry, mat: THREE.Material, label: string) => {
         const mesh = new THREE.Mesh(g, mat);
         mesh.name = `wildSite:${place.site.id}:${label}`;
@@ -168,15 +190,44 @@ export class WildSites {
         this.group.add(mesh);
         return mesh;
       };
-      const lod: [THREE.Mesh, THREE.Mesh] = [mk(g0, siteMaterial(), "lod0"), mk(g1, siteMaterial(), "lod1")];
+      const lod: [THREE.Mesh, THREE.Mesh] = [mk(both(g0), siteMaterial(), "lod0"), mk(both(g1), siteMaterial(), "lod1")];
       const gg = geo.get(`${name}_glow`);
-      const glow = gg ? mk(gg, siteGlowMaterial(), "glow") : null;
+      const glow = gg ? mk(feet.length ? this.drape(place, gg, glowOnFloor) : gg, siteGlowMaterial(), "glow") : null;
       if (glow) glow.receiveShadow = false;
       const centre = new THREE.Vector3(place.frame.px, place.frame.py, place.frame.pz).addScaledVector(
         new THREE.Vector3(place.frame.ux, place.frame.uy, place.frame.uz), place.prefab.height * 0.4);
       const far = place.site.kind === "landmark" ? SITE_DRAW_DISTANCE.landmark : SITE_DRAW_DISTANCE.site;
       this.sites.push({ place, lod, glow, centre, far, shown: -1 });
     }
+  }
+
+  /**
+   * A copy of `g` (prefab space) with every vertex that `which` picks lifted by the ground's height above
+   * the site's base under it (and DRAPE_LIFT), flat-shaded again. Heights are sampled once per x, z.
+   */
+  private drape(place: WildSitePlacement, g: THREE.BufferGeometry, which: (x: number, y: number, z: number) => boolean): THREE.BufferGeometry {
+    const out = g.clone();
+    const pos = out.getAttribute("position") as THREE.BufferAttribute;
+    const f = place.frame;
+    const t = this.terrain;
+    const memo = new Map<string, number>();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (!which(x, y, z)) continue;
+      const key = `${x.toFixed(3)},${z.toFixed(3)}`;
+      let lift = memo.get(key);
+      if (lift === undefined) {
+        const px = f.px + f.rx * x + f.fx * z, py = f.py + f.ry * x + f.fy * z, pz = f.pz + f.rz * x + f.fz * z;
+        const l = Math.hypot(px, py, pz);
+        lift = t.groundHeight(px / l, py / l, pz / l) - place.base + DRAPE_LIFT;
+        memo.set(key, lift);
+      }
+      pos.setY(i, y + lift);
+    }
+    pos.needsUpdate = true;
+    out.computeVertexNormals();
+    out.computeBoundingSphere();
+    return out;
   }
 
   /** The colliders as plain stone (boxes and cylinders, two instanced draws). */

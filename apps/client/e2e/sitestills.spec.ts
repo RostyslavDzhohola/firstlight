@@ -17,6 +17,14 @@ const ONLY = (process.env.SITESTILLS_BODIES ?? "").split(",").filter(Boolean);
 
 /** Where to stand and what to look at, in the prefab frame (x right, z front, y up). */
 interface Shot { from: [number, number]; at: [number, number, number] }
+/** Deep inside: the camera (3–4 m behind the player) inside too. */
+const DEEP: Record<string, Shot> = {
+  old_toll_hall: { from: [0, 0.5], at: [0, -6.5, 1.0] },
+  weeping_crypt: { from: [0, 0.5], at: [0, -6, 1.0] },
+  shelter_seventeen: { from: [0, 0.5], at: [0, -6.5, 1.0] },
+  sunken_barrow: { from: [0, 0.5], at: [0, -4.5, 0.6] },
+  stillwater_observatory: { from: [0, 1.0], at: [0, -4.5, 1.2] },
+};
 const SITES: Partial<Record<BodyId, { id: string; outside: Shot; inside?: Shot }[]>> = {
   arcadia: [
     { id: "old_toll_hall", outside: { from: [5, 17], at: [0, 0, 2.5] }, inside: { from: [0, 5.2], at: [0, -6, 1.2] } },
@@ -69,7 +77,12 @@ for (const [body, sites] of Object.entries(SITES) as [BodyId, NonNullable<(typeo
         const ws = wildSitePlacements(t).find((p) => p.site.id === s.id)!;
         const at = (x: number, z: number, y = 0): V => prefabPoint(ws.frame, x, z, y) as V;
         const take = async (shot: Shot, where: string) => {
-          await player.npc("clear"); // a quiet still: the pack comes back on its own timer
+          // A quiet still: the site's pack (it comes back on its own timer) and anything else near.
+          await player.npc("clear");
+          const c = at(0, 0);
+          for (const m of await player.npcList()) {
+            if (!m.boss && m.hp > 0 && Math.hypot(m.x - c[0], m.y - c[1], m.z - c[2]) < 60) await player.npc("hurt", { id: m.id, amount: 100_000 });
+          }
           await stand(at(...shot.from));
           await look(at(shot.at[0], shot.at[1], shot.at[2]));
           await player.admin("heal");
@@ -78,6 +91,7 @@ for (const [body, sites] of Object.entries(SITES) as [BodyId, NonNullable<(typeo
         };
         await take(s.outside, "outside");
         if (s.inside) await take(s.inside, "inside");
+        if (DEEP[s.id] && TAG !== "before") await take(DEEP[s.id]!, "deep");
       }
     });
   }

@@ -186,7 +186,7 @@ self.onmessage = (e: MessageEvent<ChunkRequest>) => {
   const hub = body.terrain.kind === "hub";
   const pads = hub ? [] : padDirs(body);
   const dir: V3 = [0, 0, 0];
-  if (!siteMasks.has(req.body)) siteMasks.set(req.body, siteGrassMask(body));
+  if (!siteMasks.has(req.body)) siteMasks.set(req.body, siteGrassMask(terrain));
   const siteMask = siteMasks.get(req.body)!;
 
   // Worn earth (0..1) per grid vertex: round the landing pads' aprons and along the site's paths

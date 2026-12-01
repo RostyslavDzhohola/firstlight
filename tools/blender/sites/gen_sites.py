@@ -19,9 +19,13 @@ lines = [
     "// Prefab frame (like the outposts'): x right, z front (the front faces south at yaw 0), y up from the base.",
     "// Solids are TownSolids ([shape 0 box | 1 cylinder, cx, cz, hx, hz, y0, y1, yaw°]); `chest`, `guards` are",
     "// [x, z] spots; `lookout` is [x, z, y]; `foot` is how far the solids reach from the origin (m); `radius`",
-    "// and `height` bound the mesh; `tris` = [LOD0, LOD1, glow].",
+    "// and `height` bound the mesh; `tris` = [LOD0, LOD1, glow] (the draped floor counted in both LODs).",
+    "// `floors` ([shape 0 box | 1 disc, cx, cz, hx, hz, yaw°]) are the paved floors the client drapes on the",
+    "// ground (the GLB's `<name>_floor` node); no grass grows on them.",
     "",
     "import type { TownSolid } from \"./portusTown.ts\";",
+    "",
+    "export type SiteFloor = readonly [shape: 0 | 1, cx: number, cz: number, hx: number, hz: number, yaw: number];",
     "",
     "export interface WildSitePrefab {",
     "  name: string;",
@@ -30,6 +34,7 @@ lines = [
     "  radius: number;",
     "  foot: number;",
     "  solids: readonly TownSolid[];",
+    "  floors?: readonly SiteFloor[];",
     "  chest: readonly [number, number];",
     "  guards: readonly (readonly [number, number])[];",
     "  lookout: readonly [number, number, number];",
@@ -48,6 +53,8 @@ for p in data["prefabs"]:
     for s in p["solids"]:
         lines.append(f"      {arr(s)},")
     lines.append("    ],")
+    if p.get("floors"):
+        lines.append(f"    floors: [{', '.join(arr(f) for f in p['floors'])}],")
     lines.append("  },")
 lines.append("];")
 lines.append("")

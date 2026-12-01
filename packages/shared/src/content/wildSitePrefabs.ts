@@ -5,9 +5,13 @@
 // Prefab frame (like the outposts'): x right, z front (the front faces south at yaw 0), y up from the base.
 // Solids are TownSolids ([shape 0 box | 1 cylinder, cx, cz, hx, hz, y0, y1, yaw°]); `chest`, `guards` are
 // [x, z] spots; `lookout` is [x, z, y]; `foot` is how far the solids reach from the origin (m); `radius`
-// and `height` bound the mesh; `tris` = [LOD0, LOD1, glow].
+// and `height` bound the mesh; `tris` = [LOD0, LOD1, glow] (the draped floor counted in both LODs).
+// `floors` ([shape 0 box | 1 disc, cx, cz, hx, hz, yaw°]) are the paved floors the client drapes on the
+// ground (the GLB's `<name>_floor` node); no grass grows on them.
 
 import type { TownSolid } from "./portusTown.ts";
+
+export type SiteFloor = readonly [shape: 0 | 1, cx: number, cz: number, hx: number, hz: number, yaw: number];
 
 export interface WildSitePrefab {
   name: string;
@@ -16,16 +20,17 @@ export interface WildSitePrefab {
   radius: number;
   foot: number;
   solids: readonly TownSolid[];
+  floors?: readonly SiteFloor[];
   chest: readonly [number, number];
   guards: readonly (readonly [number, number])[];
   lookout: readonly [number, number, number];
 }
 
-export const WILD_SITE_PREFABS_VERSION = "a5084110f0022c09";
+export const WILD_SITE_PREFABS_VERSION = "ff844f1c7eab7911";
 
 export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
   {
-    name: "a_watchtower", tris: [4520, 1208, 12], height: 11.75, radius: 6.11, foot: 6.39,
+    name: "a_watchtower", tris: [4520, 1252, 12], height: 11.75, radius: 6.11, foot: 6.39,
     chest: [-3, -1.2], lookout: [0, 0, 6],
     guards: [[-5.5, 4], [5, -4.5], [-5, -4.5], [6, 1]],
     solids: [
@@ -65,7 +70,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "a_ruin", tris: [5072, 1442, 12], height: 7.24, radius: 16.47, foot: 13.47,
+    name: "a_ruin", tris: [5072, 1484, 12], height: 7.24, radius: 16.47, foot: 13.47,
     chest: [-4.6, -3.6], lookout: [-7, -6, 6.5],
     guards: [[1.5, -4], [0, 2.5], [2.8, -0.6], [5.2, -0.8], [-4, 0.6], [0, 9.5]],
     solids: [
@@ -83,7 +88,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "a_arch", tris: [3100, 930, 140], height: 23.66, radius: 20.03, foot: 18.09,
+    name: "a_arch", tris: [3100, 972, 140], height: 23.66, radius: 20.03, foot: 18.09,
     chest: [1.5, 1], lookout: [0, 0, 21],
     guards: [[0, -3], [-4, 3], [4.5, 4], [0, 6.5], [-3, -7.5], [3.5, -7.5]],
     solids: [
@@ -97,7 +102,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "h_shrine", tris: [800, 234, 60], height: 6.85, radius: 11.21, foot: 7.88,
+    name: "h_shrine", tris: [800, 280, 60], height: 6.85, radius: 11.21, foot: 7.88,
     chest: [-3.5, -2.7], lookout: [0, -0.8, 0.6],
     guards: [[0, 3.5], [-4, 0], [4, -0.5], [0, 10], [-1.5, -4.8]],
     solids: [
@@ -114,7 +119,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "h_cave", tris: [1960, 588, 192], height: 8.77, radius: 9.6, foot: 11.6,
+    name: "h_cave", tris: [2516, 1452, 240], height: 8.77, radius: 9.6, foot: 11.6,
     chest: [0, -4.3], lookout: [0, 0, 7],
     guards: [[0, -0.5], [-2.5, -1.5], [2.5, 1], [-3.5, 11], [3.5, 11.5]],
     solids: [
@@ -132,9 +137,10 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
       [0, 0, 0, 8.2, 8.2, 4, 7.5, 0],
       [0, 0, 6.4, 4.35, 2.2, 3.5, 7, 0],
     ],
+    floors: [[1, 0, -0.2, 5.1, 5.1, 0]],
   },
   {
-    name: "h_tree", tris: [2520, 746, 60], height: 36.77, radius: 13.5, foot: 14.33,
+    name: "h_tree", tris: [2520, 792, 60], height: 36.77, radius: 13.5, foot: 14.33,
     chest: [1.8, 4.4], lookout: [0, 0, 30],
     guards: [[-6, 7], [6, 7.5], [0, 9.5], [-9, -2], [9, -1]],
     solids: [
@@ -154,7 +160,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "m_relay", tris: [2044, 602, 24], height: 19.03, radius: 7.18, foot: 5.87,
+    name: "m_relay", tris: [2044, 650, 24], height: 19.03, radius: 7.18, foot: 5.87,
     chest: [-3.2, -1], lookout: [1.2, -0.6, 6],
     guards: [[-6, 1], [6.5, 1.5], [0, 7], [2, -6.5], [-5, -6]],
     solids: [
@@ -196,7 +202,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "m_depot", tris: [1820, 452, 12], height: 7.3, radius: 10.91, foot: 15.25,
+    name: "m_depot", tris: [1820, 498, 12], height: 7.3, radius: 10.91, foot: 15.25,
     chest: [0, -5.1], lookout: [4, -2.5, 2.6],
     guards: [[0, -0.5], [-3, 3], [3, 4], [-5.5, 4.5], [6.5, 0.5], [0, 9.5]],
     solids: [
@@ -214,7 +220,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "m_hull", tris: [1468, 369, 0], height: 13.5, radius: 25.13, foot: 27,
+    name: "m_hull", tris: [1468, 413, 0], height: 13.5, radius: 25.13, foot: 27,
     chest: [-0.2, 1.2], lookout: [8, 0, 11],
     guards: [[0, 7], [-6, 7.5], [6, 7], [0, -7.5], [-8, -7], [8, -7.5]],
     solids: [
@@ -232,7 +238,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "a_mill", tris: [1100, 298, 0], height: 14.34, radius: 9.19, foot: 12.51,
+    name: "a_mill", tris: [1100, 344, 0], height: 14.34, radius: 9.19, foot: 12.51,
     chest: [2.4, 3.8], lookout: [0, 4.5, 0],
     guards: [[-4.5, 5.5], [4.5, 6], [-6, -1], [6, -1.5]],
     solids: [
@@ -242,7 +248,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "a_tollhall", tris: [808, 224, 72], height: 6.33, radius: 9.02, foot: 12.31,
+    name: "a_tollhall", tris: [2080, 1434, 84], height: 6.33, radius: 9.02, foot: 12.31,
     chest: [0, -5.6], lookout: [0, 0, 6],
     guards: [[0, -1.5], [-1.3, 2.5], [1.3, -3.5], [-3, 10], [3, 10.5]],
     solids: [
@@ -266,9 +272,10 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
       [1, 3, 0, 0.34, 0.34, -2, 4.2, 0],
       [1, 3, -3.5, 0.34, 0.34, -2, 4.2, 0],
     ],
+    floors: [[0, 0, 0, 4.7, 6.7, 0], [0, 0, 7.9, 1.7, 0.6, 0]],
   },
   {
-    name: "h_stones", tris: [312, 72, 132], height: 4.75, radius: 10.86, foot: 11.49,
+    name: "h_stones", tris: [312, 118, 132], height: 4.75, radius: 10.86, foot: 11.49,
     chest: [0, -2.4], lookout: [0, 0, 0.9],
     guards: [[-3, 2.5], [3, 2], [-3.5, -2.5], [3.5, -3], [0, 4.5]],
     solids: [
@@ -286,7 +293,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "h_crypt", tris: [808, 224, 72], height: 5.94, radius: 8.32, foot: 11.31,
+    name: "h_crypt", tris: [2008, 1318, 84], height: 5.94, radius: 8.32, foot: 11.31,
     chest: [0, -5.1], lookout: [0, 0, 5.6],
     guards: [[0, -1.5], [-1.3, 2.5], [1.3, -3.5], [-3, 9.5], [3, 10]],
     solids: [
@@ -310,9 +317,10 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
       [1, 3, 0, 0.34, 0.34, -2, 3.8, 0],
       [1, 3, -3.25, 0.34, 0.34, -2, 3.8, 0],
     ],
+    floors: [[0, 0, 0, 4.2, 6.2, 0], [0, 0, 7.4, 1.7, 0.6, 0]],
   },
   {
-    name: "m_pumpworks", tris: [1128, 259, 28], height: 6.55, radius: 10, foot: 8.32,
+    name: "m_pumpworks", tris: [4344, 1667, 60], height: 9.15, radius: 9.54, foot: 8.32,
     chest: [5.5, 1], lookout: [0, 4, 0.1],
     guards: [[0.5, 2.5], [-2, 5], [2.5, 5], [6, -4], [-7, -4.5]],
     solids: [
@@ -320,10 +328,13 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
       [1, -1, -3.2, 1.9, 1.9, -1, 5.95, 0],
       [1, 3, -2.5, 1.9, 1.9, -1, 6.55, 0],
       [0, -4, 3, 3.2, 0.9, -1, 2, 0],
+      [0, 6.2, -1.8, 1.1, 0.9, -1, 2.4, 0],
+      [1, -7.3, 0.5, 0.3, 0.3, -1, 9, 0],
     ],
+    floors: [[0, 0, 0, 8, 6, 0]],
   },
   {
-    name: "m_shelter", tris: [856, 236, 72], height: 6.13, radius: 9.02, foot: 12.31,
+    name: "m_shelter", tris: [3132, 2062, 108], height: 11, radius: 10.56, foot: 12.31,
     chest: [0, -5.6], lookout: [0, 0, 5.8],
     guards: [[0, -1.5], [-1.3, 2.5], [1.3, -3.5], [-3, 10], [3, 10.5]],
     solids: [
@@ -347,10 +358,20 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
       [1, 3, 0, 0.34, 0.34, -2, 4, 0],
       [1, 3, -3.5, 0.34, 0.34, -2, 4, 0],
       [0, -2.6, 7.9, 1.2, 0.2, -1, 2.8, -18],
+      [0, -4.38, 4.6, 0.28, 0.8, -1, 1.7, 0],
+      [0, -4.38, 1.8, 0.28, 0.8, -1, 1.7, 0],
+      [0, -4.38, -1.8, 0.28, 0.8, -1, 1.7, 0],
+      [0, -4.38, -4.6, 0.28, 0.8, -1, 1.7, 0],
+      [0, 4.38, 4.6, 0.28, 0.8, -1, 1.7, 0],
+      [0, 4.38, 1.8, 0.28, 0.8, -1, 1.7, 0],
+      [0, 4.38, -1.8, 0.28, 0.8, -1, 1.7, 0],
+      [0, 4.38, -4.6, 0.28, 0.8, -1, 1.7, 0],
+      [0, 2.2, -4.8, 0.8, 0.4, -1, 0.8, 0],
     ],
+    floors: [[0, 0, 0, 4.7, 6.7, 0], [0, 0, 7.9, 1.7, 0.6, 0]],
   },
   {
-    name: "l_observatory", tris: [616, 145, 156], height: 5.96, radius: 10.28, foot: 9.48,
+    name: "l_observatory", tris: [3224, 1514, 372], height: 7.05, radius: 10.3, foot: 9.48,
     chest: [0, -4.7], lookout: [0, 0, 0.1],
     guards: [[-2, 2], [2, 2.5], [-3, -2], [-3, 9.5], [3, 9]],
     solids: [
@@ -370,6 +391,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
       [0, 0, 0, 6.7, 6.7, 4.2, 7, 0],
       [1, 0, -1, 0.7, 0.7, -1, 1.4, 0],
     ],
+    floors: [[0, 0, 7, 1.6, 0.8, 0], [1, 0, 0, 5.85, 5.85, 0]],
   },
 ];
 
