@@ -20,6 +20,7 @@ import { showCharacterPick, type CharacterChoice, type CharacterPickOptions } fr
 import { showDeath, type DeathInfo } from "./death.ts";
 import type { ZoneInfo } from "./zoneLabel.ts";
 import { MomentsHud } from "./momentsView.ts";
+import { flags } from "../config.ts";
 
 export type YouPlus = YouState & { selected: number; level: number; dead: boolean };
 export type { DamageKind } from "./hudFormat.ts";
@@ -197,6 +198,8 @@ export class Hud {
     this.root.dataset.hud = "";
     const host = uiRoot();
     if (!host.classList.contains("fl-ui")) this.root.classList.add("fl-ui");
+    // ?nohints (evidence stills): no toasts, banners or first-run hints over the scene; the HUD stays.
+    if (flags.has("nohints")) this.root.classList.add("is-nohints");
     host.appendChild(this.root);
     this.vignette.setAttribute("aria-hidden", "true");
     this.buildCross();

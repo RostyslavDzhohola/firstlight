@@ -135,6 +135,7 @@ button.fl-mission:focus-visible { outline: 1px solid var(--photon); outline-offs
 .fl-mission.is-trial b { font-weight: 600; color: var(--paper); }
 .fl-mission .fl-mission__k { display: block; font: 600 calc(.85 * var(--t-xs))/1.2 var(--font-display); letter-spacing: .12em; text-transform: uppercase; color: var(--mc, var(--photon)); }
 
+.fl-hud.is-nohints .fl-toasts, .fl-hud.is-nohints .fl-moments { display: none; }
 .fl-toasts { width: 100%; display: flex; flex-direction: column; gap: calc(.5 * var(--u)); align-items: flex-end; z-index: var(--z-toast); }
 .fl-toast { display: flex; align-items: center; gap: calc(.7 * var(--u)); max-width: 100%; padding: calc(.55 * var(--u)) calc(.8 * var(--u)) calc(.55 * var(--u)) calc(.6 * var(--u)); animation: fl-pop .45s var(--ease-snap) both; }
 .fl-toast.is-out { animation: fl-toast-out var(--dur-2) var(--ease-in-out) both; }
