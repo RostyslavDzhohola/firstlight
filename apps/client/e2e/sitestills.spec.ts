@@ -100,3 +100,78 @@ for (const [body, sites] of Object.entries(SITES) as [BodyId, NonNullable<(typeo
     });
   }
 }
+
+// A walk-in clip per site (stop-motion like sitefilm.spec.ts: a step, then a frame): from the front,
+// through the door, down the hall to the chest, then a slow look round. Frames go to
+// $SITEFILM_OUT/<site>-<when>/; ffmpeg makes the clip. SITEFILM_SITES=id:body:time,… picks them.
+const FILM = process.env.SITEFILM_OUT ?? "";
+const FILM_SITES = (process.env.SITEFILM_SITES ?? "old_toll_hall:arcadia:0.02,shelter_seventeen:meridian:0.40").split(",").map((s) => s.split(":") as [string, BodyId, string]);
+for (const [id, body, time] of FILM_SITES) {
+  test(`sitefixfilm · ${id} ${time}`, { tag: ["@sitefixfilm"] }, async ({ player, page }) => {
+    test.skip(!FILM, "set SITEFILM_OUT to film");
+    test.setTimeout(20 * 60_000);
+    const t = createTerrain(body);
+    const ws = wildSitePlacements(t).find((p) => p.site.id === id)!;
+    const at = (x: number, z: number, y = 0): V => prefabPoint(ws.frame, x, z, y) as V;
+    const dir = path.join(FILM, `${id}-${time}`);
+    mkdirSync(dir, { recursive: true });
+    let n = 0;
+    const shot = () => page.screenshot({ path: path.join(dir, `${String(n++).padStart(4, "0")}.jpg`), type: "jpeg", quality: 85 });
+    await player.joinAsDevAdmin({ starter: "Unit 7", body, extra: { tier: "medium", time, weather: "clear", nohints: true } });
+    await player.waitInWorld(240_000, body);
+    await player.lock();
+    await player.admin("level", { level: 20 });
+    const quiet = async () => {
+      const c = at(0, 0);
+      for (const m of await player.npcList()) {
+        if (!m.boss && m.hp > 0 && Math.hypot(m.x - c[0], m.y - c[1], m.z - c[2]) < 60) await player.npc("hurt", { id: m.id, amount: 100_000 });
+      }
+    };
+    const steer = (p: V, pitch: number) =>
+      page.evaluate(([x, y, z, pitch]) => {
+        const pc = (window as unknown as { __game: { player: { pos: { x: number; y: number; z: number; length(): number }; camForward: { set(x: number, y: number, z: number): void }; camPitch: number } } }).__game.player;
+        const l = pc.pos.length(), ux = pc.pos.x / l, uy = pc.pos.y / l, uz = pc.pos.z / l;
+        let dx = x! - pc.pos.x, dy = y! - pc.pos.y, dz = z! - pc.pos.z;
+        const k = dx * ux + dy * uy + dz * uz;
+        dx -= k * ux; dy -= k * uy; dz -= k * uz;
+        const d = Math.hypot(dx, dy, dz);
+        if (d > 1e-6) pc.camForward.set(dx / d, dy / d, dz / d);
+        pc.camPitch = pitch!;
+        return d;
+      }, [p[0], p[1], p[2], pitch] as const);
+    await quiet();
+    const start = at(0, 17);
+    const l = Math.hypot(...start);
+    const d0: V = [start[0] / l, start[1] / l, start[2] / l];
+    const r = t.body.radius + Math.max(t.groundHeight(...d0), t.body.waterLevel);
+    await player.admin("teleport", { x: d0[0] * r, y: d0[1] * r, z: d0[2] * r });
+    await page.waitForTimeout(4000);
+    await steer(at(0, 0), 0.05);
+    await page.waitForTimeout(600);
+    for (let i = 0; i < 12; i++) await shot();
+    // Walk in: to the door, then down the nave to the chest.
+    for (const [x, z] of [[0, 9], [0, 4], [0, -2.5]] as const) {
+      for (let k = 0; k < 60; k++) {
+        const dist = await steer(at(x, z), -0.05);
+        if (dist < 0.6) break;
+        if (k % 6 === 0) { await quiet(); await player.admin("heal"); }
+        await player.hold(["KeyW"], dist > 2 ? 220 : 110);
+        await shot();
+      }
+    }
+    // Look round the hall: the camera turns 10° a frame.
+    for (let i = 0; i < 36; i++) {
+      await page.evaluate(() => {
+        const pc = (window as unknown as { __game: { player: { pos: { x: number; y: number; z: number; length(): number }; camForward: { x: number; y: number; z: number; set(x: number, y: number, z: number): void }; camPitch: number } } }).__game.player;
+        const l = pc.pos.length(), u = [pc.pos.x / l, pc.pos.y / l, pc.pos.z / l], f = pc.camForward;
+        const rr = [f.y * u[2]! - f.z * u[1]!, f.z * u[0]! - f.x * u[2]!, f.x * u[1]! - f.y * u[0]!];
+        const c = Math.cos(0.175), sn = Math.sin(0.175);
+        pc.camForward.set(f.x * c + rr[0]! * sn, f.y * c + rr[1]! * sn, f.z * c + rr[2]! * sn);
+        pc.camPitch = 0.08;
+      });
+      await page.waitForTimeout(60);
+      await shot();
+    }
+    console.log(`[sitefixfilm] ${id}: ${n} frames`);
+  });
+}
