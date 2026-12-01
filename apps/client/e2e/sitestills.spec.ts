@@ -91,7 +91,11 @@ for (const [body, sites] of Object.entries(SITES) as [BodyId, NonNullable<(typeo
         };
         await take(s.outside, "outside");
         if (s.inside) await take(s.inside, "inside");
-        if (DEEP[s.id] && TAG !== "before") await take(DEEP[s.id]!, "deep");
+        if (TAG !== "before") {
+          // Closer and square on: the before stills' outside framing put a rise or a tree in the way at some sites.
+          await take({ from: [2.5, 13.5], at: [0, 0, 2.2] }, "front");
+          if (DEEP[s.id]) await take(DEEP[s.id]!, "deep");
+        }
       }
     });
   }
