@@ -174,7 +174,7 @@ function scopeTo(room: BodyRoom, sb: Sandbox) {
 const CLIENT_ANIMS: ReadonlySet<number> = new Set([ANIM.IDLE, ANIM.WALK, ANIM.RUN, ANIM.SPRINT, ANIM.JUMP, ANIM.FALL, ANIM.SWIM, ANIM.DODGE, ANIM.ATTACK, ANIM.HEAVY, ANIM.BLOCK, ANIM.AIM, ANIM.CAST, ANIM.EMOTE]);
 
 export class BodyRoom extends Room<{ state: BodyState; metadata: BodyRoomMetadata }> implements HubRoom {
-  maxClients = NET.MAX_CLIENTS;
+  maxClients: number = NET.MAX_CLIENTS;
   patchRate = NET.TICK_MS;
   maxMessagesPerSecond = 60;
   autoDispose = true;
