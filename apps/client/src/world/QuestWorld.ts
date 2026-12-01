@@ -181,6 +181,8 @@ interface Prop {
   /** A story character's catalogue cosmetics, and the marker over them while they have a step for you. */
   rig?: CosmeticRig;
   marker?: THREE.Object3D;
+  /** The story character's prop (storyCast.ts), built for this figure: its geometry goes with the body. */
+  castProp?: THREE.Object3D;
 }
 
 
@@ -325,7 +327,7 @@ export class QuestWorld {
         p.npc.root.userData.occluderFade = true;
         this.group.add(p.npc.root);
         if (cast.wear) (p.rig = new CosmeticRig(p.npc)).set(cast.wear);
-        if (cast.prop) p.npc.attach(cast.prop.socket, cast.prop.build());
+        if (cast.prop) p.npc.attach(cast.prop.socket, (p.castProp = cast.prop.build()));
         const l = label(d.name, `${cast.role} · E to talk`);
         l.position.set(0, 2.5, 0);
         r.add(l);
@@ -664,6 +666,12 @@ export class QuestWorld {
     for (const p of this.props) {
       p.rig?.dispose();
       p.npc?.dispose();
+      // The avatar lets go of what hangs on it but frees no geometry: the prop's own (its materials are
+      // this module's shared cache, kept).
+      if (p.castProp) {
+        p.castProp.removeFromParent();
+        disposeTree(p.castProp, (r) => shared.has(r));
+      }
     }
     this.group.removeFromParent();
     disposeTree(this.group, (r) => shared.has(r));

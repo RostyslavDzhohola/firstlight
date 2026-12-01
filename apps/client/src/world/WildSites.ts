@@ -136,6 +136,12 @@ export class WildSites {
   /** Resolves once the meshes (or the fallback) are in the group. */
   readonly ready: Promise<void>;
   private fallback: THREE.InstancedMesh[] = [];
+  /**
+   * Geometry and materials this instance made (draped copies, LODs merged with their floor, the
+   * warm-up triangle, the fallback's shapes): disposed with it. The GLB's own geometries are the
+   * shared cache (loadSiteGeometry) and the lit and glow materials are shared too: never disposed here.
+   */
+  private readonly owned = new Set<{ dispose(): void }>();
   private lodDistance: number;
   private shadows: boolean;
   private disposed = false;
@@ -149,6 +155,7 @@ export class WildSites {
     tri.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0.01, 0, 0, 0, 0.01, 0], 3));
     tri.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     tri.setAttribute("color", new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+    this.owned.add(tri);
     for (const mat of [siteMaterial(), siteGlowMaterial()]) {
       const m = new THREE.Mesh(tri, mat);
       m.visible = false;
@@ -176,7 +183,11 @@ export class WildSites {
       // The draped part, laid on this site's ground, joins both LODs; the glow's low bits on a floor follow it.
       const gf = geo.get(`${name}_floor`);
       const floor = gf ? this.drape(place, gf, () => true) : null;
-      const both = (g: THREE.BufferGeometry) => (floor ? mergeGeometries([g, floor]) ?? g : g);
+      const both = (g: THREE.BufferGeometry) => {
+        const merged = floor ? mergeGeometries([g, floor]) : null;
+        if (merged) this.owned.add(merged);
+        return merged ?? g;
+      };
       const feet = siteFootprints(place).filter((_, i) => i < (place.prefab.floors?.length ?? 0));
       const glowOnFloor = (x: number, y: number, z: number) => y < 1.0 && feet.length > 0 && footGrass(feet, x, z) < 1;
       const mk = (g: THREE.BufferGeometry, mat: THREE.Material, label: string) => {
@@ -192,13 +203,19 @@ export class WildSites {
       };
       const lod: [THREE.Mesh, THREE.Mesh] = [mk(both(g0), siteMaterial(), "lod0"), mk(both(g1), siteMaterial(), "lod1")];
       const gg = geo.get(`${name}_glow`);
-      const glow = gg ? mk(feet.length ? this.drape(place, gg, glowOnFloor) : gg, siteGlowMaterial(), "glow") : null;
+      const glow = gg ? mk(feet.length ? this.own(this.drape(place, gg, glowOnFloor)) : gg, siteGlowMaterial(), "glow") : null;
+      floor?.dispose(); // merged into both LODs: the draped copy itself isn't drawn
       if (glow) glow.receiveShadow = false;
       const centre = new THREE.Vector3(place.frame.px, place.frame.py, place.frame.pz).addScaledVector(
         new THREE.Vector3(place.frame.ux, place.frame.uy, place.frame.uz), place.prefab.height * 0.4);
       const far = place.site.kind === "landmark" ? SITE_DRAW_DISTANCE.landmark : SITE_DRAW_DISTANCE.site;
       this.sites.push({ place, lod, glow, centre, far, shown: -1 });
     }
+  }
+
+  private own<T extends { dispose(): void }>(x: T): T {
+    this.owned.add(x);
+    return x;
   }
 
   /**
@@ -233,9 +250,9 @@ export class WildSites {
   /** The colliders as plain stone (boxes and cylinders, two instanced draws). */
   private buildFallback() {
     const solids = wildSiteSolids(this.terrain);
-    const mat = new THREE.MeshStandardNodeMaterial({ color: 0x8a8378, roughness: 0.9 });
-    const box = new THREE.BoxGeometry(2, 1, 2).translate(0, 0.5, 0);
-    const cyl = new THREE.CylinderGeometry(1, 1, 1, 12).translate(0, 0.5, 0);
+    const mat = this.own(new THREE.MeshStandardNodeMaterial({ color: 0x8a8378, roughness: 0.9 }));
+    const box = this.own(new THREE.BoxGeometry(2, 1, 2).translate(0, 0.5, 0));
+    const cyl = this.own(new THREE.CylinderGeometry(1, 1, 1, 12).translate(0, 0.5, 0));
     for (const shape of [0, 1] as const) {
       const list = solids.filter((s) => s.shape === shape);
       if (!list.length) continue;
@@ -307,6 +324,8 @@ export class WildSites {
       f.removeFromParent();
       f.dispose();
     }
+    for (const x of this.owned) x.dispose();
+    this.owned.clear();
     this.group.clear();
   }
 }
