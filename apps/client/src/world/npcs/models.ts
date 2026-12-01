@@ -632,7 +632,7 @@ function cratermaw(): ModelDef {
 // Readable at 10–30 m against black basalt (lead review, 2026-12-01): the crust is a warm grey-brown,
 // lighter than the ground, with molten seams that glow above the bloom threshold, a lit core and
 // a white-hot rim along the top edges, and each kind a little larger than life.
-const SLAG = 0x5a463c, SLAG2 = 0x6e5446, CRUST = 0x846452, OBSIDIAN = 0x2a2634, EMBER = 0xff6a1a, WHITEHOT = 0xffd27a;
+const SLAG = 0x5a463c, SLAG2 = 0x6e5446, CRUST = 0x846452, OBSIDIAN = 0x2a2634, GLASS = 0x6a5a78, EMBER = 0xff6a1a, WHITEHOT = 0xffd27a;
 
 /** Every part of a model scaled by `k` about its feet (sizes, positions and pivots). */
 function scaled(m: ModelDef, k: number): ModelDef {
@@ -653,7 +653,7 @@ function slagling(): ModelDef {
       ...pair((s) => [gbox(WHITEHOT, [0.12 * s, 0.46, 0.33], [0.1, 0.08, 0.04], { i: 4 })]),
       ...pair((s, k) => [box(SLAG, [0.2 * s, 0.07, 0.05], [0.18, 0.14, 0.26], { a: k("legL", "legR"), pv: [0.2 * s, 0.14, 0] })]),
     ],
-  }, 1.35);
+  }, 1.6);
 }
 
 /** A lean furnace-dog: grey slag plates on a molten frame that glows between them, a grate mouth, a spine of embers, a burning tail. */
@@ -695,9 +695,12 @@ function glassback(): ModelDef {
       gsph(EMBER, [0, 0.4, -0.1], [1.2, 0.32, 1.5], { i: 3 }),
       box(SLAG2, [0, 0.98, -0.4], [1.2, 0.3, 1.0], { r: [0.1, 0, 0] }),
       ...[-0.4, 0, 0.4].map((x) => gbox(EMBER, [x, 1.14, -0.4], [0.06, 0.04, 0.9], { i: 3, d: true })),
-      mbox(OBSIDIAN, [0, 0.92, 0.64], [1.7, 1.1, 0.14], { r: [-0.45, 0, 0], ...shield }),
-      mbox(OBSIDIAN, [0.62, 0.86, 0.5], [0.55, 0.9, 0.12], { r: [-0.4, -0.5, 0], ...shield }),
-      mbox(OBSIDIAN, [-0.62, 0.86, 0.5], [0.55, 0.9, 0.12], { r: [-0.4, 0.5, 0], ...shield }),
+      mbox(GLASS, [0, 0.92, 0.64], [1.7, 1.1, 0.14], { r: [-0.45, 0, 0], ...shield }),
+      mbox(GLASS, [0.62, 0.86, 0.5], [0.55, 0.9, 0.12], { r: [-0.4, -0.5, 0], ...shield }),
+      mbox(GLASS, [-0.62, 0.86, 0.5], [0.55, 0.9, 0.12], { r: [-0.4, 0.5, 0], ...shield }),
+      // The glass is crazed with molten cracks: a lit web across its face.
+      ...([[-0.45, 0.25, 0.5], [0.4, 0.1, -0.6], [-0.1, -0.2, 0.9], [0.2, 0.35, 0.2]] as const).map(([x, y, rz]) =>
+        gbox(EMBER, [x, 0.92 + y * 0.9, 0.73 - y * 0.42], [0.62, 0.04, 0.03], { r: [-0.45, 0, rz], ...shield, i: 3.2 })),
       // The shell's glowing outline: a white-hot rim and a seam down its face.
       gbox(WHITEHOT, [0, 1.38, 0.43], [1.72, 0.06, 0.06], { r: [-0.45, 0, 0], ...shield, i: 4 }),
       gbox(WHITEHOT, [0, 0.42, 0.88], [1.72, 0.06, 0.06], { r: [-0.45, 0, 0], ...shield, i: 3.4 }),

@@ -471,12 +471,13 @@ export function buildBellowsFar(radius: number): SilhouetteBuilder {
   const b = new SilhouetteBuilder();
   const dir = norm([...anchorDirOf(BODIES.scoria.peaks[0]!.at)] as V3);
   const f = new Frame(dir, radius, -30, 0);
-  const N = 48, H = 820, RB = 400, RT = 70, CR = 52;
+  const N = 48, H = 1050, RB = 520, RT = 64, CR = 48;
   const rock = rgb(0x221c1a), rockHi = rgb(0x3e3430), ash = rgb(0x5a504a), ember = rgb(0xff6a1a), white = rgb(0xffc060);
   const r = rng(0xbe110);
   const jag = Array.from({ length: N }, () => 0.92 + r() * 0.16);
   // A concave stratovolcano profile, steep at the top: (radius share, height share) from the foot to the rim.
-  const prof: [number, number][] = [[1, 0], [0.55, 0.2], [0.3, 0.48], [0.17, 0.8], [RT / RB, 1]];
+  // Broad high up: from the far pads only its top ~400 m clears the horizon, and that must read as a volcano.
+  const prof: [number, number][] = [[1, 0], [0.72, 0.3], [0.47, 0.6], [0.26, 0.86], [RT / RB, 1]];
   const at = (k: number, i: number): V3 => {
     const a = ((i % N) / N) * Math.PI * 2, [rr, hh] = prof[k]!;
     const j = k === 0 || k === prof.length - 1 ? 1 : jag[i % N]!;

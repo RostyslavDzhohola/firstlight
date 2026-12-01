@@ -576,7 +576,7 @@ export const NPC_DEFS: readonly NpcDef[] = [
   // Bellows Priest lobs cinders from range and backs off when you close.
   {
     id: "slagling", name: "Slagling", planet: "scoria", family: "kilnborn", tier: "regular", temper: "hostile",
-    levels: [8, 14], hp: 20, speed: 2.6, runSpeed: 4.8, locomotion: "ground", radius: 0.5, height: 0.95, ...PERCEPTION,
+    levels: [8, 14], hp: 20, speed: 2.6, runSpeed: 4.8, locomotion: "ground", radius: 0.6, height: 1.15, ...PERCEPTION,
     pack: [4, 7], coinMult: 0.5, swarm: 24, respawn: "pack", model: "slagling",
     attacks: [atk({ id: "spatter", name: "Slag Spatter", shape: "leap", weight: "light", damage: 6, telegraph: 0.5, radius: 1.4, range: 3.5, cooldown: 1.4, recovery: 0.5 })],
     drops: [tonic(1 / 14)],
