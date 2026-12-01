@@ -131,7 +131,7 @@ export class Portals {
       const gate = courtless ? PORTAL_GATES.scoria : PORTAL_GATES[body];
       const color = PORTAL_COLORS[to];
       const g = new THREE.Group();
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.16, 12, 48), glow(color, courtless ? 3.2 : ringK));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.16, 12, 48), glow(color, ringK));
       ring.position.y = 2.6;
       const disc = new THREE.Mesh(new THREE.CircleGeometry(2.05, 40), glow(color, 0.9, 0.35));
       disc.position.y = 2.6;
@@ -146,7 +146,7 @@ export class Portals {
       const fill: (typeof this.fills)[number] = { arch: null, disc: { plain: disc, vortex: discVortex }, ring, hub: def.terrain.kind === "hub", fx: [discFx], center: new THREE.Vector3() };
       this.fills.push(fill);
       if (def.terrain.kind !== "hub") this.portalBases.push(base);
-      // (A courtless Portus ring keeps its base and burns brighter, so it reads from across the plaza.)
+      // (A courtless Portus ring keeps its base.)
       if (gate.style === "arch") {
         // Gate A: the membrane fills the arch. Portus' courts always stand; on a planet the gate is an
         // outpost model, so the ring and base come back when the models aren't drawn (setPadModels).

@@ -564,7 +564,7 @@ export class QuestWorld {
       g.fillStyle = got ? "#f5e6c8" : "#b8a588";
       g.fillText(got ? p.label : p.hiddenLabel, L.side, y);
       g.textAlign = "right";
-      g.font = got ? `800 ${L.rowFont}px ui-sans-serif, system-ui, sans-serif` : `italic ${L.rowFont - 2}px ui-sans-serif, system-ui, sans-serif`;
+      g.font = got ? `800 ${L.rowFont}px ui-sans-serif, system-ui, sans-serif` : `italic ${L.rowFont - 1}px ui-sans-serif, system-ui, sans-serif`;
       g.fillStyle = got ? "#ffd27a" : "#8c7a62";
       g.fillText(got ? got.name.slice(0, 40) : "unclaimed", c.width - L.side, y);
     });
