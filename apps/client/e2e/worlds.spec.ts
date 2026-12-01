@@ -53,9 +53,14 @@ async function sdkPlayer(body: string, name: string): Promise<Room> {
   const r = (await res.json()) as { ok: boolean; reservation?: unknown };
   if (!r.ok) throw new Error(`second player refused: ${JSON.stringify(r)}`);
   const room = await new Client(`http://127.0.0.1:${PORT}`).consumeSeatReservation(r.reservation as never);
-  room.onMessage("*", () => {});
+  const box = new Map<string, unknown>();
+  heard.set(room, box);
+  room.onMessage("*", (type, m) => box.set(String(type), m));
   return room;
 }
+const heard = new WeakMap<Room, Map<string, unknown>>();
+/** The last message of `type` an SDK player heard. */
+const lastHeard = <T>(room: Room, type: string): T | undefined => heard.get(room)?.get(type) as T | undefined;
 
 test.describe("worlds lane journeys", () => {
   test("JW.1 · a world event is announced: banner, status strip, compass marker; stepping in starts it", { tag: ["@JW", "@JW.1"] }, async ({ player, page }) => {
@@ -78,9 +83,10 @@ test.describe("worlds lane journeys", () => {
   });
 
   test("JW.2 · the open race board: shown at the start line; a run is timed; a person's run posts to the board for everyone", { tag: ["@JW", "@JW.2"] }, async ({ player, page }) => {
-    test.setTimeout(6 * 60_000);
+    test.setTimeout(8 * 60_000);
     const me = await player.joinAsDevAdmin({ starter: "Unit 7", body: "arcadia" });
     await player.waitInWorld(240_000, "arcadia");
+    await player.lock();
     await listen(player);
     const course = raceCourseOn("arcadia")!;
     const rings = raceRingDirs(course).map((d) => ground("arcadia", d));
@@ -90,12 +96,12 @@ test.describe("worlds lane journeys", () => {
     const board = page.locator('[data-e2e="race-board"]');
     await expect(board, "the board at the start line").toBeVisible({ timeout: 15_000 });
     await player.shot("race-board-before");
-    for (const r of rings) {
-      await tp(player, r);
-      await page.waitForTimeout(350);
-    }
+    await player.admin("heal");
+    // Run it on foot: a teleport during a run voids it (the server judges the path, D-worlds review).
+    const ran = await runOnFoot(player, rings, 150_000);
     const strip = page.locator('[data-e2e="race-hud"]');
     await expect(strip, "the finish").toContainText("Race finished", { timeout: 15_000 });
+    expect(ran, "ran the course to the finish").toBe(true);
     const done = (await seen<{ state: string; ms: number; ranked: boolean; best: boolean }>(player, "race")).at(-1)!;
     expect(done.state).toBe("done");
     expect(done.ms).toBeGreaterThan(0);
@@ -105,10 +111,8 @@ test.describe("worlds lane journeys", () => {
     // A person (an SDK client without the test marker) runs it: the board updates for everyone here.
     const mate = await sdkPlayer("arcadia", "Rook");
     try {
-      for (const r of rings) {
-        mate.send("admin", { cmd: "teleport", args: { x: r[0], y: r[1], z: r[2] } });
-        await page.waitForTimeout(350);
-      }
+      await sdkRun(mate, pad, rings);
+      expect(lastHeard<{ state: string }>(mate, "race")?.state, "the person's run finished").toBe("done");
       await expect(board, "the board lists the person's run").toContainText("Rook", { timeout: 15_000 });
       await player.shot("race-board-after");
     } finally {
@@ -116,6 +120,91 @@ test.describe("worlds lane journeys", () => {
     }
   });
 });
+
+/**
+ * Run a ring course in the browser the way a person does: sprint held down, steering at the next ring
+ * (the server's `race` message says which), hopping and side-stepping when something holds us up.
+ * True once the run is done.
+ */
+async function runOnFoot(player: Player, rings: V[], timeoutMs: number): Promise<boolean> {
+  const page = player.page;
+  const until = Date.now() + timeoutMs;
+  const last = async () => (await seen<{ state: string; next: number }>(player, "race")).at(-1);
+  await page.keyboard.down("ShiftLeft");
+  await page.keyboard.down("KeyW");
+  let mark = { at: Date.now(), pos: (await player.snap()).player!.pos };
+  try {
+    while (Date.now() < until) {
+      const r = await last();
+      if (r?.state === "done") return true;
+      const k = r?.state === "running" ? r.next : 0;
+      const t = await player.targetOf(rings[Math.min(k, rings.length - 1)]!);
+      if (t && Math.abs(t.bearing) > 6) await player.turn(t.bearing);
+      await page.waitForTimeout(120);
+      if (Date.now() - mark.at > 1500) {
+        const pos = (await player.snap()).player!.pos;
+        if (Math.hypot(pos[0]! - mark.pos[0]!, pos[1]! - mark.pos[1]!, pos[2]! - mark.pos[2]!) < 2) {
+          // Held up (a stone, a bush): back off a step, hop and go on.
+          await page.keyboard.up("KeyW");
+          await player.hold(["KeyS"], 300);
+          await page.keyboard.down("KeyW");
+          await player.tap("Space");
+        }
+        mark = { at: Date.now(), pos };
+      }
+    }
+    return (await last())?.state === "done";
+  } finally {
+    await page.keyboard.up("KeyW");
+    await page.keyboard.up("ShiftLeft");
+  }
+}
+
+/**
+ * An SDK player runs the course with validated movement: 20 Hz inputs along the rings at 6 m/s. A
+ * refused step (`correct`: a tree, a rock) puts it back where the server has it, and it side-steps a
+ * few metres, alternating sides, before heading on.
+ */
+async function sdkRun(room: Room, from: V, rings: V[]) {
+  room.send("admin", { cmd: "teleport", args: { x: from[0], y: from[1], z: from[2] } });
+  await new Promise((ok) => setTimeout(ok, 800)); // a room tick takes the teleport before the run starts
+  const t = createTerrain("arcadia");
+  const R = t.body.radius;
+  const unit = (v: readonly number[]): V => {
+    const l = Math.hypot(v[0]!, v[1]!, v[2]!);
+    return [v[0]! / l, v[1]! / l, v[2]! / l];
+  };
+  let at: V = from;
+  let refusedAt = 0;
+  room.onMessage("correct", (m: { x: number; y: number; z: number }) => {
+    at = [m.x, m.y, m.z];
+    refusedAt = Date.now();
+  });
+  let seq = 1000, detour = 0, side = 1;
+  for (const goal of rings) {
+    for (let i = 0; i < 3000; i++) {
+      const d = [goal[0] - at[0], goal[1] - at[1], goal[2] - at[2]];
+      const l = Math.hypot(d[0]!, d[1]!, d[2]!);
+      if (l < 1.5) break;
+      if (Date.now() - refusedAt < 60 && detour <= 0) {
+        detour = 12;
+        side = -side;
+      }
+      let dir = unit(d);
+      if (detour > 0) {
+        detour--;
+        const u = unit(at);
+        const s = [u[1] * dir[2] - u[2] * dir[1], u[2] * dir[0] - u[0] * dir[2], u[0] * dir[1] - u[1] * dir[0]];
+        dir = unit(dir.map((v, k) => v * 0.3 + s[k]! * side));
+      }
+      const u = unit(at.map((v, k) => v + dir[k]! * Math.min(l, 0.3)));
+      const r = R + Math.max(t.groundHeight(u[0], u[1], u[2]), t.body.waterLevel - 1.05);
+      at = [u[0] * r, u[1] * r, u[2] * r];
+      room.send("input", { seq: ++seq, x: at[0], y: at[1], z: at[2], fx: dir[0], fy: dir[1], fz: dir[2], anim: 2, t: Date.now() });
+      await new Promise((ok) => setTimeout(ok, 50));
+    }
+  }
+}
 
 // ------------------------------------------------------------------------------------------- films
 
@@ -258,8 +347,8 @@ test.describe("worlds lane films", () => {
     await page.waitForTimeout(800);
     await face(mp);
     for (let i = 0; i < 10; i++) await shot(); // the offer
-    await player.tap("KeyY");
-    mate.send("duel", { action: "accept" });
+    await player.tap("BracketRight"); // ] accepts a duel (Y / N are the party invites')
+    mate.send("duel", { action: "accept", offer: lastHeard<{ offer?: number }>(mate, "duel")?.offer ?? 0 });
     for (let i = 0; i < 14; i++) await shot(); // the countdown
     for (let i = 0; i < 220; i++) {
       const d = (await seen<{ state: string }>(player, "duel")).at(-1);

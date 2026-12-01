@@ -74,13 +74,15 @@ test("J-story · the main quest's first step: taken from Bramwell Holt, done on 
   await face(player, holt, -0.1);
   await page.waitForTimeout(1200);
   await frame(4);
-  for (let i = 0; i < 8; i++) {
-    const t = await player.targetOf(holt);
-    if (!t || t.surface < 2.4) break;
-    await player.hold(["KeyW"], 300);
-    await face(player, holt, -0.1);
-    await frame();
-  }
+  // On foot round whatever stands between (the Hall's planters since the Scoria portal moved him), then face him.
+  const near = (s: { player?: { pos: number[] } | null }) => !!s.player && Math.hypot(s.player.pos[0]! - holt[0], s.player.pos[1]! - holt[1], s.player.pos[2]! - holt[2]) < 2.4;
+  if (!dir) await player.walkTo(() => player.targetOf(holt), near, { timeoutMs: 40_000, sprint: false });
+  else
+    for (let i = 0; i < 40 && !near(await player.snap()); i++) {
+      await player.walkTo(() => player.targetOf(holt), near, { timeoutMs: 400, sprint: false });
+      await frame();
+    }
+  await face(player, holt, -0.1);
   await player.tap("KeyE");
   const accept = page.locator('[data-e2e="accept-XW1"]');
   await expect(accept, "Bramwell's panel offers the main quest's first step").toBeVisible({ timeout: 15_000 });
