@@ -25,7 +25,7 @@ import { buildSpawnPoints, type SpawnPoint } from "./spawns.ts";
 import { ECO_RETURN_SECONDS, Ecology } from "./ecology.ts";
 import { GRANNY_ID, grannyArmour, grannySay } from "./granny.ts";
 import { ECO } from "@firstlight/shared/content/ecology";
-import { clearOfStructures, makeGround, npcBody, placeOnGround, type Ground } from "./steer.ts";
+import { clearOfStructures, makeGround, npcBody, placeOnGround, standsClear, type Ground } from "./steer.ts";
 import { NPC_TUNING } from "./tuning.ts";
 import { dist, dist2, dot, flatDist, len, stableTangentAt, tangentDir, tangentize, up } from "./vec.ts";
 import { walk } from "@firstlight/shared/content/arenas";
@@ -309,6 +309,27 @@ export class NpcSystem implements RoomSystem {
     this.onKilled(prey, null, true);
   }
 
+  /**
+   * The bearing a returning food-chain group walks in from (#15): the point's own, turned by a sixth
+   * of a turn at a time until every member's arrival spot stands clear (a wild site or a tree there
+   * would push them back onto their home).
+   */
+  private arriveAngle(pt: SpawnPoint): number {
+    const base = (pt.id * 2.399963) % (Math.PI * 2);
+    const R = this.ground.R;
+    for (let k = 0; k < 6; k++) {
+      const a = base + (k * Math.PI) / 3;
+      const ok = pt.members.every((m) => {
+        const def = NPC_DEFS[m.def]!;
+        const d = walk(pt.dir, pt.t1, m.a + Math.cos(a) * ECO.arriveFrom, pt.t2, m.b + Math.sin(a) * ECO.arriveFrom, R);
+        const pos = placeOnGround(this.ground, [d[0] * R, d[1] * R, d[2] * R], def.locomotion, def.hover ?? 0);
+        return standsClear(this.ground, pos, npcBody(def.radius, def.height));
+      });
+      if (ok) return a;
+    }
+    return base;
+  }
+
   /** Nearest player of any kind (alive, connected or lingering) — spawning only needs presence. */
   private nearestLiveAny(p: V3): number {
     return this.nearestLive(p);
@@ -335,7 +356,7 @@ export class NpcSystem implements RoomSystem {
     }
     g.active = true;
     // Returning: they walk in from ECO.arriveFrom metres off, in a direction of the point's own.
-    const arrive = eco && g.arrive ? ((pt.id * 2.399963) % (Math.PI * 2)) : null;
+    const arrive = eco && g.arrive ? this.arriveAngle(pt) : null;
     g.arrive = false;
     for (let i = 0; i < pt.members.length; i++) {
       if (g.dead[i] || g.members[i]) continue;

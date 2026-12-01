@@ -372,6 +372,52 @@ for (const body of Object.keys(NEW_SITES)) {
   });
 }
 
+
+/** Stills of the new sites (and the halls from inside), straight to $WORLDSSTILLS_OUT/worlds-site-<id>[-inside].png. */
+const STILLS = process.env.WORLDSSTILLS_OUT ?? "";
+for (const body of Object.keys(NEW_SITES)) {
+  test(`worldsstills · new sites on ${body}`, { tag: ["@worldsstills"] }, async ({ player, page }) => {
+    test.skip(!STILLS, "set WORLDSSTILLS_OUT for the stills");
+    test.setTimeout(10 * 60_000);
+    mkdirSync(STILLS, { recursive: true });
+    const t = createTerrain(body as Parameters<typeof createTerrain>[0]);
+    await player.joinAsDevAdmin({ starter: "Unit 7", body, extra: { tier: "medium", time: "0.40" } });
+    await player.waitInWorld(240_000, body);
+    await player.lock();
+    await player.admin("level", { level: 20 });
+    const face = async (p: readonly number[]) => {
+      for (let i = 0; i < 3; i++) {
+        const tg = await player.targetOf(p);
+        if (!tg || Math.abs(tg.bearing) <= 3) return;
+        await player.turn(tg.bearing);
+      }
+    };
+    const stand = async (p: V) => {
+      const l = Math.hypot(...p);
+      await tp(player, ground(body as Parameters<typeof createTerrain>[0], [p[0] / l, p[1] / l, p[2] / l]));
+      await page.waitForTimeout(3500);
+    };
+    for (const id of NEW_SITES[body]!) {
+      const ws = wildSitePlacements(t).find((p) => p.site.id === id)!;
+      const at = (x: number, z: number, y = 0): V => prefabPoint(ws.frame, x, z, y) as V;
+      await player.npc("clear"); // a quiet still: the site's pack comes back on its own timer
+      await stand(at(2, 15));
+      await face(at(0, 0, 3));
+      await player.admin("heal");
+      await page.screenshot({ path: path.join(STILLS, `worlds-site-${id}.png`) });
+      if (INTERIOR.has(id)) {
+        // Inside, by the door, looking down the hall to the chest at the back.
+        await player.npc("clear");
+        await stand(at(0, 4));
+        await face(at(0, -6, 1));
+        await player.admin("heal");
+        await page.waitForTimeout(800);
+        await page.screenshot({ path: path.join(STILLS, `worlds-site-${id}-inside.png`) });
+      }
+    }
+  });
+}
+
 /** A ground direction `m` metres off `up` (due "east" of its tangent frame). */
 function townish(up: V, m: number, R: number): V {
   const a: V = Math.abs(up[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
