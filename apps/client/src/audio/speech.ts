@@ -1,6 +1,6 @@
 // Spoken lines (2026-11-13, voice lane): characters say authored lines (shared content/dialogue.ts
 // SPOKEN_LINES), recorded with a free local text-to-speech model by tools/voice and shipped in the
-// client (public/voice/<id>.mp3, listed with their text keys in voiceLines.json). A file plays only
+// client (public/voice/<id>.<ext>, listed with their text keys and format in voiceLines.json). A file plays only
 // when it was made from the line's current words, so the voice always matches the subtitle; without
 // one (or with the sound off) the subtitle alone shows. Subtitles are on by default (Settings → Audio).
 //
@@ -17,6 +17,8 @@ import { hideSubtitle, holdSubtitle, showSubtitle } from "../ui/subtitle.ts";
 import { uiSettings } from "../ui/uiSettings.ts";
 
 const LINES = (manifest as { lines: Record<string, { k: string; ms: number }> }).lines;
+/** The recordings' file extension (tools/voice/lib.ts VOICE_EXT: Opus in WebM since 2026-12-01). */
+export const VOICE_EXT: string = (manifest as { ext?: string }).ext ?? "mp3";
 
 /** A line has a recording that matches its current text. */
 export function hasVoice(id: string, lines: Record<string, { k: string; ms: number }> = LINES): boolean {
@@ -27,7 +29,7 @@ export function hasVoice(id: string, lines: Record<string, { k: string; ms: numb
 
 /** Where a line's file is served (Vite's public dir, under the app's base path). */
 export function voiceUrl(id: string, base: string = import.meta.env?.BASE_URL ?? "/"): string {
-  return `${base.replace(/\/*$/, "/")}voice/${encodeURIComponent(id)}.mp3`;
+  return `${base.replace(/\/*$/, "/")}voice/${encodeURIComponent(id)}.${VOICE_EXT}`;
 }
 
 /** How long the subtitle stays: the recording plus a beat, or a reading time for the text. */

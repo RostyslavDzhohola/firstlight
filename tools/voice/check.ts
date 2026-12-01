@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { SPOKEN_LINES, textKey } from "../../packages/shared/src/content/dialogue.ts";
-import { judge, type Measured, type VoiceManifest } from "./lib.ts";
+import { judge, VOICE_EXT, type Measured, type VoiceManifest } from "./lib.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const FILES = join(ROOT, "apps/client/public/voice");
@@ -20,12 +20,13 @@ const manifest = JSON.parse(readFileSync(join(ROOT, "apps/client/src/audio/voice
 const run = promisify(execFile);
 
 async function measure(id: string): Promise<Measured> {
-  const f = join(FILES, `${id}.mp3`);
+  const f = join(FILES, `${id}.${VOICE_EXT}`);
   const { stderr } = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", f, "-af", "ebur128=peak=sample,silencedetect=n=-45dB:d=0.3,astats=measure_perchannel=none", "-f", "null", "-"], { maxBuffer: 1 << 26 });
   const summary = stderr.slice(stderr.lastIndexOf("Summary:"));
   const num = (re: RegExp, s = stderr) => Number(re.exec(s)?.[1] ?? NaN);
   const samples = num(/Number of samples: (\d+)/);
-  const sec = samples / 24000;
+  // The decoder's own rate (Opus decodes at 48 kHz, the takes are 24 kHz).
+  const sec = samples / num(/Audio: [^,]+, (\d+) Hz/);
   // Silences inside the line (the edges are trimmed by generate.ts, so a long one is a stall).
   let gap = 0;
   for (const m of stderr.matchAll(/silence_end: ([\d.]+) \| silence_duration: ([\d.]+)/g)) {
@@ -46,15 +47,19 @@ async function measure(id: string): Promise<Measured> {
 const lines = new Map(SPOKEN_LINES.map((l) => [l.id, l]));
 const problems: string[] = [];
 for (const l of SPOKEN_LINES) {
-  if (!existsSync(join(FILES, `${l.id}.mp3`))) problems.push(`${l.id}: no file`);
+  if (!existsSync(join(FILES, `${l.id}.${VOICE_EXT}`))) problems.push(`${l.id}: no file`);
   const e = manifest.lines[l.id];
   if (!e) problems.push(`${l.id}: not in the manifest`);
   else if (e.k !== textKey(l.text)) problems.push(`${l.id}: recorded from other words`);
 }
-for (const f of readdirSync(FILES)) if (f.endsWith(".mp3") && !lines.has(f.slice(0, -4))) problems.push(`${f}: no spoken line`);
+for (const f of readdirSync(FILES)) {
+  if (!f.endsWith(`.${VOICE_EXT}`)) problems.push(`${f}: not a .${VOICE_EXT} file`);
+  else if (!lines.has(f.slice(0, -VOICE_EXT.length - 1))) problems.push(`${f}: no spoken line`);
+}
+if (manifest.ext !== VOICE_EXT) problems.push(`the manifest says .${manifest.ext}, the files are .${VOICE_EXT}`);
 for (const id of Object.keys(manifest.lines)) if (!lines.has(id)) problems.push(`${id}: manifest entry for no spoken line`);
 
-const ids = SPOKEN_LINES.map((l) => l.id).filter((id) => existsSync(join(FILES, `${id}.mp3`)));
+const ids = SPOKEN_LINES.map((l) => l.id).filter((id) => existsSync(join(FILES, `${id}.${VOICE_EXT}`)));
 const measured: Measured[] = [];
 for (let i = 0; i < ids.length; i += 6) measured.push(...(await Promise.all(ids.slice(i, i + 6).map(measure))));
 

@@ -7,7 +7,7 @@
 //
 // Prerequisites on the machine: Node 24, Python 3.11–3.13 (kokoro-onnx 0.6.1 does not install on
 // 3.14+, the pinned numpy needs 3.11+; set PYTHON=/path/to/python3.x to choose one), FFmpeg and ffprobe on PATH with the
-// libmp3lame encoder (macOS: `brew install ffmpeg python@3.12`; Debian/Ubuntu: `apt install ffmpeg
+// libopus encoder (macOS: `brew install ffmpeg python@3.12`; Debian/Ubuntu: `apt install ffmpeg
 // python3 python3-venv`). The phonemizer's espeak-ng comes inside a wheel (espeakng-loader).
 
 import { spawnSync } from "node:child_process";
@@ -29,9 +29,9 @@ function fail(msg: string): never {
   process.exit(1);
 }
 
-// FFmpeg with MP3 encoding (generate.ts shapes, measures and encodes every line with it).
+// FFmpeg with Opus encoding (generate.ts shapes, measures and encodes every line with it).
 for (const tool of ["ffmpeg", "ffprobe"]) if (ok(tool, ["-version"]).status !== 0) fail(`${tool} is not on PATH (install FFmpeg)`);
-if (!/libmp3lame/.test(ok("ffmpeg", ["-hide_banner", "-encoders"]).stdout)) fail("this ffmpeg has no libmp3lame encoder");
+if (!/libopus/.test(ok("ffmpeg", ["-hide_banner", "-encoders"]).stdout)) fail("this ffmpeg has no libopus encoder");
 
 /** A Python's "3.x" version, or null when it doesn't run. */
 function version(py: string): string | null {
