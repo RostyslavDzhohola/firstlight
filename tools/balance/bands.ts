@@ -3,12 +3,14 @@
 // number that left its band; `pnpm balance` exits non-zero on any.
 
 import { PLAIN_STARTER, STARTERS, WEAPONS } from "../../packages/shared/src/content/weapons.ts";
-import { maxHp, REGEN } from "../../packages/shared/src/content/progression.ts";
+import { LEVEL_CAP, maxHp, REGEN, xpAtLevel } from "../../packages/shared/src/content/progression.ts";
 import { BASE_MOVE, STARTER_STATS, starterMaxHp } from "../../packages/shared/src/content/starters.ts";
 import {
   affordability, BURST_FAMILIES, bossRows, COMBAT_FAMILIES, creatureRows, dominations, duelResults, median, progression,
   encounterGaps, oneRun, pvpCell, PVP_LEVELS, regenSafety, roleLeaders, spellPeaks, weaponTable, buildRows, GUARD_FAMILIES, type Family,
+  ROUTES, routeRun, SKIP_STORY, STORY, STORY_STEPS,
 } from "./model.ts";
+import { MISSIONS } from "../../packages/shared/src/content/missions.ts";
 import { BLOCK_CAP, buildStats, TREE } from "../../packages/shared/src/content/tree.ts";
 import { WISHFALL } from "../../packages/shared/src/content/spells.ts";
 import { WILD_SITES } from "../../packages/shared/src/content/wildSites.ts";
@@ -152,18 +154,40 @@ function allChecks(): Check[] {
     add({ id: `regen.${e.kind}.${e.id}`, what: `Longest pause in ${e.kind} ${e.id} (${e.where})${paused ? "; regen held for the encounter" : ""}`, value: fmt(e.gapS), band: paused ? `held (REGEN.PAUSED_IN)` : `< ${REGEN.DELAY_S} s (regen's delay)`, ok: paused || e.gapS < REGEN.DELAY_S, source: "#77, D-fixplay-2 (regen can't out-heal a boss or a trial)" });
   }
 
-  // --- progression and coins
+  // --- progression and coins, for the player who skips the story and the one who does it (D-balance-9).
+  // The story player is held to the bands' floors (no faster than the curve allows) and to the cap's
+  // ceiling; the story's own minutes at a level are content a player chose, not a wall, so the level-5
+  // ceiling and the step check stay the skip-story player's (the skip-story ids keep their names).
   const prog = progression();
-  const at = (L: number) => prog.find((r) => r.level === L)!.reachedAt;
-  add({ id: "xp.level2", what: "Level 2 reached at (min)", value: fmt(at(2), 1), band: "≤ 2", ok: at(2) <= 2, source: "(D) level 2 ≈ 1 min" });
-  add({ id: "xp.level5", what: "Level 5 reached at (min)", value: fmt(at(5), 1), band: "7–13", ok: inBand(at(5), 7, 13), source: "(D) level 5 ≈ 9–10 min" });
-  add({ id: "xp.cap", what: "Level 20 reached at (min)", value: fmt(at(20), 0), band: "60–150", ok: inBand(at(20), 60, 150), source: "content §1.1 (60–120 min brief, 112 modelled)" });
-  for (let i = 1; i < prog.length - 2; i++) {
-    const r = prog[i]!;
-    const nb = (prog[i - 1]!.minutes + prog[i + 1]!.minutes) / 2;
-    const k = r.minutes / nb;
-    add({ id: `xp.step.L${r.level}`, what: `L${r.level} minutes ÷ neighbours' mean`, value: fmt(k), band: "≤ 2 and ≤ 15 min", ok: k <= 2 && r.minutes <= 15, source: "D-balance-1 (no level twice its neighbours)" });
+  for (const route of ROUTES) {
+    const skip = route === SKIP_STORY;
+    const rows = skip ? prog : progression(route);
+    const pre = skip ? "xp" : `xp.${route.id}`;
+    const who = skip ? "" : ` (the player who ${route.name})`;
+    const at = (L: number) => rows.find((r) => r.level === L)!.reachedAt;
+    add({ id: `${pre}.level2`, what: `Level 2 reached at (min)${who}`, value: fmt(at(2), 1), band: "≤ 2", ok: at(2) <= 2, source: "(D) level 2 ≈ 1 min" });
+    add({ id: `${pre}.level5`, what: `Level 5 reached at (min)${who}`, value: fmt(at(5), 1), band: skip ? "7–13" : "≥ 7", ok: skip ? inBand(at(5), 7, 13) : at(5) >= 7, source: "(D) level 5 ≈ 9–10 min" });
+    add({ id: `${pre}.cap`, what: `Level 20 reached at (min)${who}`, value: fmt(at(20), 0), band: "60–150", ok: inBand(at(20), 60, 150), source: "content §1.1 (60–120 min brief)" });
+    for (let i = 1; skip && i < rows.length - 2; i++) {
+      const r = rows[i]!;
+      const nb = (rows[i - 1]!.minutes + rows[i + 1]!.minutes) / 2;
+      const k = r.minutes / nb;
+      add({ id: `${pre}.step.L${r.level}`, what: `L${r.level} minutes ÷ neighbours' mean${who}`, value: fmt(k), band: "≤ 2 and ≤ 15 min", ok: k <= 2 && r.minutes <= 15, source: "D-balance-1 (no level twice its neighbours)" });
+    }
+    if (!skip) {
+      for (const a of affordability(rows)) {
+        const slack = a.item.startsWith("Heavy") ? 3 : 1;
+        add({ id: `shop.${route.id}.${a.item}`, what: `${a.item} (${a.price}) affordable at level${who}`, value: String(a.affordableAt), band: `≤ ${a.gate + slack}`, ok: a.affordableAt <= a.gate + slack, source: "content §1.4 (T2 at L6, T3 at L12)" });
+      }
+    }
   }
+  // The story's XP lands below the cap (D-balance-9): the story player does every chain step before level 20, and
+  // the missions it does (the guides' and the chain steps) pay 45–60% of the XP from level 1 to the cap.
+  const story = routeRun(STORY);
+  const late = story.steps.filter((s) => STORY_STEPS.includes(s.id) && s.level >= LEVEL_CAP);
+  add({ id: "xp.story.overshoot", what: "Chain steps the story player reaches only at the cap (their XP lost)", value: late.length ? late.map((s) => s.id).join(", ") : "none", band: "none", ok: late.length === 0, source: "D-balance-9 (story XP never overshoots the cap)" });
+  const share = MISSIONS.filter((m) => STORY.missionLevel[m.id] !== undefined).reduce((s, m) => s + m.reward.xp, 0) / xpAtLevel(LEVEL_CAP);
+  add({ id: "xp.story.share", what: "Mission XP on the story route (guides + chain steps) ÷ XP to the cap", value: fmt(share), band: "0.45–0.6", ok: inBand(share, 0.45, 0.6), source: "D-balance-9 (missions are half the curve, not all of it)" });
   // --- world events (content §3.10): one share over the event's usual minutes ÷ farming XP per minute at
   // that level, at every level an event can run (its sites' upper bands). Above the band, joining events
   // would beat the route; below it, nobody would walk over.

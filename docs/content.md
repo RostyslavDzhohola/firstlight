@@ -42,6 +42,9 @@ The models behind the tables were computed in this session. Section 1.1 gives th
 XP `10 + 5E`; onboarding pays **50 XP** (since #68 the attack lesson is one left click: a training dummy it reaches falls for 10 XP and the completion tops a level-1 trainee up to 50, D-fixes-4; a swing that reaches no dummy pays the 50 at completion), so **level 2 lands at
 the end of the ~60 s tutorial**. That is also the moment the game offers "save your character" (D).
 Mission XP is credited at the level it is usually done. Boss XP is excluded, so it only speeds things up.
+Since D-balance-9 the route model (`pnpm balance`) also counts each mission's minutes, carries XP past a level into
+the next, and runs a second player who does the story (§5.2): the table below is the original model's; the
+report's progression tables are the current ones.
 
 | L | XP to next | Cumulative at start of L | Model XP/min | Min at this L | Reached at (min) |
 |---:|---:|---:|---:|---:|---:|
@@ -1145,38 +1148,49 @@ Rules:
 
 | # | Chain · step | Giver (where) | Played on | Type | Name | Objective | Rec. Lv | Reward |
 |---|---|---|---|---|---|---|---|---|
-| P1 | The Cracked Arch · 1/4 | Maren Kettle (Portus) | Arcadia | collect | Dew-Cut Quartz | 5 quartz chips on Glasswater Lake's south meadow shore (untimed) | 2–5 | 150 XP, 50 coins |
-| P2 | The Cracked Arch · 2/4 | Maren Kettle (Portus) | Hollowmere | find | Fen-Silt Putty | The tin of bog-silt on the path down to the Fen jetty | 7–10 | 750 XP, 130 coins |
-| P4 | The Cracked Arch · 4/4 | Maren Kettle (Portus) | Meridian | defend | A Borrowed Spark | Annealing beacon on Brinewater Lake's shore, 14 m ring, 60 s (10 s grace); waves at L14: 2 Associates at 2 s, 2 Collectors at 22 s, 2 Associates and an Enforcer at 42 s | 13–16 | 2,200 XP, 320 coins, 2 Large Tonics |
-| AC1 | The Singing Bricks · 1/3 | Rowan Bale (Dawnpad) | Arcadia | hunt | Stone-Eaters | Kill 5 Sparkflies in Pinewhistle Wood | 2–4 | 110 XP, 40 coins, 2 Small Tonics |
-| AC2 | The Singing Bricks · 2/3 | Rowan Bale | Arcadia | find | The Plumb-Cube | The Surveyor's Plumb-Cube in the rubble on Highscore Hill's west slope | 4–6 | 240 XP, 70 coins |
-| AC3 | The Singing Bricks · 3/3 | Rowan Bale | Arcadia | defend | Hold the Wall | Boundary lantern 55 m from Blockyard Camp, 14 m ring, 60 s; waves at L6: 3 Hopbits at 2 s, 2 Sparkflies at 22 s, a Pixel Lancer and 2 Hopbits at 42 s | 5–7 | 380 XP, 100 coins, 1 Large Tonic |
-| HM1 | The Unrung Note · 1/3 | Maud Corbel (Lanternfall) | Hollowmere | collect | Cracked Clappers | 5 bronze clappers across Whisper Fen (untimed) | 6–9 | 650 XP, 115 coins |
-| HM2 | The Unrung Note · 2/3 | Maud Corbel | Hollowmere | hunt | Dampening the Choir | Kill 6 Bonewalkers (anywhere on Hollowmere) and 2 Bone Archers at Saint Orrin's ruin | 8–11 | 920 XP, 155 coins, 1 Large Tonic |
-| HM3 | The Unrung Note · 3/3 | Maud Corbel | Hollowmere | reach | The Low Pitch | The 8 m trigger at the ruined choir-arch on Mourning Mere's shore (new place `choir_arch`) | 10–13 | 1,200 XP, 195 coins |
-| LM1 | Dead Weight · 1/3 | Tomas Kerr (Moonfall Pad) | Lumen | collect | Scattered Ballast | 6 hull-plates 22–30 m round Moonfall Pad, within 150 s of the first | 6–8 | 550 XP, 100 coins |
-| LM2 | Dead Weight · 2/3 | Tomas Kerr | Lumen | race | Low-G Relay | 7 rings on a 55 m loop round the Hush (~345 m), in order, within 70 s of ring 1 | 7–9 | 700 XP, 125 coins |
-| LM3 | Dead Weight · 3/3 | Tomas Kerr | Lumen | hunt | Clear the Hold | Kill 5 Dustmoths and 4 Glimmerhops (the pointer leads to the Quietfall Wreck) | 8–9 | 850 XP, 145 coins, 1 Large Tonic |
-| MR1 | Off the Ledger · 1/4 | Nadia Pelham (Waystation Nine) | Meridian | hunt | Line Inspection | Kill 6 Associates and 2 Collectors in the Cinder Canyons | 12–15 | 1,850 XP, 280 coins |
-| MR2 | Off the Ledger · 2/4 | Nadia Pelham | Meridian | collect | Unfiled Requisitions | 6 relay-cards 30–50 m round the Foreclosed Depot, within 180 s of the first | 14–17 | 2,350 XP, 345 coins |
-| MR3 | Off the Ledger · 3/4 | Nadia Pelham | Meridian | find | The Siphon Blueprint | The copper routing-ledger at the foot of the Chrome Spires (Waystation side) | 15–18 | 2,650 XP, 380 coins, 2 Large Tonics |
-| MR4 | Off the Ledger · 4/4 | Nadia Pelham | Meridian | defend | Void the Invoice | Jammer beacon on the Glasspan Salt Flats, 14 m ring, 75 s; waves at L17: 3 Associates at 2 s, 2 Auditors at 22 s, an Enforcer and 2 Associates at 42 s, a Compliance Officer and 2 Collectors at 58 s | 16–19 | 3,000 XP, 430 coins, 2 Large Tonics |
-| XW1 | The Draft of First Light · 1/7 | Bramwell Holt (Portus) | Arcadia | find | The Scorched Margin | The Brass Survey Pin in the clover 33 m west of the lone oak | 3–6 | 220 XP, 65 coins |
-| XW2 | The Draft of First Light · 2/7 | Tomas Kerr (Lumen) | Lumen | reach | What Ticks in the Hush | The 10 m trigger at the centre of the Hush | 6–9 | 650 XP, 115 coins, 1 Large Tonic |
-| XW3 | The Draft of First Light · 3/7 | Bramwell Holt (Portus) | Hollowmere | find | The Borrowed Bell | The Foundry Tuning-Plate on the Tolling Tower's hill, 15 m below its top | 8–11 | 950 XP, 160 coins |
-| XW5 | The Draft of First Light · 5/7 | Bramwell Holt (Portus) | Meridian | hunt | The Siphon Trunk | Kill 4 Auditors on The Last Billboard mesa and 2 Enforcers under the Chrome Spires | 13–16 | 2,100 XP, 310 coins |
-| XW6 | The Draft of First Light · 6/7 | Nadia Pelham (Meridian) | Meridian | race | The Original Invoice | 8 breaker-rings in a line down the Cinder Canyons (~315 m), in order, within 85 s of ring 1 | 14–17 | 2,500 XP, 365 coins, 2 Large Tonics |
-| P3 | The Cracked Arch · 3/4 | Maren Kettle (Portus) | Scoria | collect | Cold Black Glass | 6 obsidian slivers on a 40 m circle across Slagmere, within 180 s of the first | 10–13 | 1,450 XP, 225 coins |
-| XW4 | The Draft of First Light · 4/7 | Bramwell Holt (Portus) | Scoria | collect | Follow the Heat | 5 signal-spikes on the Glasshorn Spires' flanks (40–65 m from the peak), within 180 s of the first | 10–13 | 1,500 XP, 230 coins |
-| XW7 | The Draft of First Light · 7/7 | Bramwell Holt (Portus) | Scoria | defend | Steady the Draft | The Relief Beacon on Mount Bellows' shoulder 80 m below the Vent Terrace, 14 m ring, 90 s; waves at L15: 3 Slaglings and a Kiln Hound at 2 s, 2 Kiln Hounds and a Bellows Priest at 24 s, 2 Glassbacks and a Bellows Priest at 48 s, 2 Kiln Hounds and 2 Bellows Priests at 70 s | 14–16 | 2,800 XP, 450 coins, 3 Large Tonics |
-| SC1 | The Maker's Stamp · 1/4 | Marta Braze (Anvil Rest) | Scoria | find | The First Rubbing | The stamped cast-plate at the Glasshorn Spires' foot (Anvil Rest side) | 9–12 | 1,100 XP, 175 coins |
-| SC2 | The Maker's Stamp · 2/4 | Marta Braze | Scoria | hunt | Stoked to Burst | Kill 4 Kiln Hounds and 2 Glassbacks on the Slag Causeway | 10–13 | 1,450 XP, 225 coins, 1 Large Tonic |
-| SC3 | The Maker's Stamp · 3/4 | Marta Braze | Scoria | race | The Ember Run | 8 rings on a 48 m loop round Slagmere (~300 m), in order, within 80 s of ring 1 | 11–14 | 1,650 XP, 250 coins |
-| SC4 | The Maker's Stamp · 4/4 | Marta Braze | Scoria | defend | Read the Mould | Survey brazier on Crucible Lake's north shore, 14 m ring, 75 s; waves at L14: 3 Slaglings at 2 s, 2 Kiln Hounds at 20 s, a Glassback and a Bellows Priest at 40 s, 2 Kiln Hounds and a Bellows Priest at 58 s | 13–16 | 2,150 XP, 320 coins, 2 Large Tonics |
+| P1 | The Cracked Arch · 1/4 | Maren Kettle (Portus) | Arcadia | collect | Dew-Cut Quartz | 5 quartz chips on Glasswater Lake's south meadow shore (untimed) | 2–5 | 40 XP (was 150), 50 coins |
+| P2 | The Cracked Arch · 2/4 | Maren Kettle (Portus) | Hollowmere | find | Fen-Silt Putty | The tin of bog-silt on the path down to the Fen jetty | 7–10 | 190 XP (was 750), 130 coins |
+| P4 | The Cracked Arch · 4/4 | Maren Kettle (Portus) | Meridian | defend | A Borrowed Spark | Annealing beacon on Brinewater Lake's shore, 14 m ring, 60 s (10 s grace); waves at L14: 2 Associates at 2 s, 2 Collectors at 22 s, 2 Associates and an Enforcer at 42 s | 13–16 | 550 XP (was 2,200), 320 coins, 2 Large Tonics |
+| AC1 | The Singing Bricks · 1/3 | Rowan Bale (Dawnpad) | Arcadia | hunt | Stone-Eaters | Kill 5 Sparkflies in Pinewhistle Wood | 2–4 | 30 XP (was 110), 40 coins, 2 Small Tonics |
+| AC2 | The Singing Bricks · 2/3 | Rowan Bale | Arcadia | find | The Plumb-Cube | The Surveyor's Plumb-Cube in the rubble on Highscore Hill's west slope | 4–6 | 60 XP (was 240), 70 coins |
+| AC3 | The Singing Bricks · 3/3 | Rowan Bale | Arcadia | defend | Hold the Wall | Boundary lantern 55 m from Blockyard Camp, 14 m ring, 60 s; waves at L6: 3 Hopbits at 2 s, 2 Sparkflies at 22 s, a Pixel Lancer and 2 Hopbits at 42 s | 5–7 | 95 XP (was 380), 100 coins, 1 Large Tonic |
+| HM1 | The Unrung Note · 1/3 | Maud Corbel (Lanternfall) | Hollowmere | collect | Cracked Clappers | 5 bronze clappers across Whisper Fen (untimed) | 6–9 | 165 XP (was 650), 115 coins |
+| HM2 | The Unrung Note · 2/3 | Maud Corbel | Hollowmere | hunt | Dampening the Choir | Kill 6 Bonewalkers (anywhere on Hollowmere) and 2 Bone Archers at Saint Orrin's ruin | 8–11 | 230 XP (was 920), 155 coins, 1 Large Tonic |
+| HM3 | The Unrung Note · 3/3 | Maud Corbel | Hollowmere | reach | The Low Pitch | The 8 m trigger at the ruined choir-arch on Mourning Mere's shore (new place `choir_arch`) | 10–13 | 300 XP (was 1,200), 195 coins |
+| LM1 | Dead Weight · 1/3 | Tomas Kerr (Moonfall Pad) | Lumen | collect | Scattered Ballast | 6 hull-plates 22–30 m round Moonfall Pad, within 150 s of the first | 6–8 | 140 XP (was 550), 100 coins |
+| LM2 | Dead Weight · 2/3 | Tomas Kerr | Lumen | race | Low-G Relay | 7 rings on a 55 m loop round the Hush (~345 m), in order, within 70 s of ring 1 | 7–9 | 175 XP (was 700), 125 coins |
+| LM3 | Dead Weight · 3/3 | Tomas Kerr | Lumen | hunt | Clear the Hold | Kill 5 Dustmoths and 4 Glimmerhops (the pointer leads to the Quietfall Wreck) | 8–9 | 215 XP (was 850), 145 coins, 1 Large Tonic |
+| MR1 | Off the Ledger · 1/4 | Nadia Pelham (Waystation Nine) | Meridian | hunt | Line Inspection | Kill 6 Associates and 2 Collectors in the Cinder Canyons | 12–15 | 465 XP (was 1,850), 280 coins |
+| MR2 | Off the Ledger · 2/4 | Nadia Pelham | Meridian | collect | Unfiled Requisitions | 6 relay-cards 30–50 m round the Foreclosed Depot, within 180 s of the first | 14–17 | 590 XP (was 2,350), 345 coins |
+| MR3 | Off the Ledger · 3/4 | Nadia Pelham | Meridian | find | The Siphon Blueprint | The copper routing-ledger at the foot of the Chrome Spires (Waystation side) | 15–18 | 665 XP (was 2,650), 380 coins, 2 Large Tonics |
+| MR4 | Off the Ledger · 4/4 | Nadia Pelham | Meridian | defend | Void the Invoice | Jammer beacon on the Glasspan Salt Flats, 14 m ring, 75 s; waves at L17: 3 Associates at 2 s, 2 Auditors at 22 s, an Enforcer and 2 Associates at 42 s, a Compliance Officer and 2 Collectors at 58 s | 16–19 | 750 XP (was 3,000), 430 coins, 2 Large Tonics |
+| XW1 | The Draft of First Light · 1/7 | Bramwell Holt (Portus) | Arcadia | find | The Scorched Margin | The Brass Survey Pin in the clover 33 m west of the lone oak | 3–6 | 55 XP (was 220), 65 coins |
+| XW2 | The Draft of First Light · 2/7 | Tomas Kerr (Lumen) | Lumen | reach | What Ticks in the Hush | The 10 m trigger at the centre of the Hush | 6–9 | 165 XP (was 650), 115 coins, 1 Large Tonic |
+| XW3 | The Draft of First Light · 3/7 | Bramwell Holt (Portus) | Hollowmere | find | The Borrowed Bell | The Foundry Tuning-Plate on the Tolling Tower's hill, 15 m below its top | 8–11 | 240 XP (was 950), 160 coins |
+| XW5 | The Draft of First Light · 5/7 | Bramwell Holt (Portus) | Meridian | hunt | The Siphon Trunk | Kill 4 Auditors on The Last Billboard mesa and 2 Enforcers under the Chrome Spires | 13–16 | 525 XP (was 2,100), 310 coins |
+| XW6 | The Draft of First Light · 6/7 | Nadia Pelham (Meridian) | Meridian | race | The Original Invoice | 8 breaker-rings in a line down the Cinder Canyons (~315 m), in order, within 85 s of ring 1 | 14–17 | 625 XP (was 2,500), 365 coins, 2 Large Tonics |
+| P3 | The Cracked Arch · 3/4 | Maren Kettle (Portus) | Scoria | collect | Cold Black Glass | 6 obsidian slivers on a 40 m circle across Slagmere, within 180 s of the first | 10–13 | 365 XP (was 1,450), 225 coins |
+| XW4 | The Draft of First Light · 4/7 | Bramwell Holt (Portus) | Scoria | collect | Follow the Heat | 5 signal-spikes on the Glasshorn Spires' flanks (40–65 m from the peak), within 180 s of the first | 10–13 | 375 XP (was 1,500), 230 coins |
+| XW7 | The Draft of First Light · 7/7 | Bramwell Holt (Portus) | Scoria | defend | Steady the Draft | The Relief Beacon on Mount Bellows' shoulder 80 m below the Vent Terrace, 14 m ring, 90 s; waves at L15: 3 Slaglings and a Kiln Hound at 2 s, 2 Kiln Hounds and a Bellows Priest at 24 s, 2 Glassbacks and a Bellows Priest at 48 s, 2 Kiln Hounds and 2 Bellows Priests at 70 s | 14–16 | 700 XP (was 2,800), 450 coins, 3 Large Tonics |
+| SC1 | The Maker's Stamp · 1/4 | Marta Braze (Anvil Rest) | Scoria | find | The First Rubbing | The stamped cast-plate at the Glasshorn Spires' foot (Anvil Rest side) | 9–12 | 275 XP (was 1,100), 175 coins |
+| SC2 | The Maker's Stamp · 2/4 | Marta Braze | Scoria | hunt | Stoked to Burst | Kill 4 Kiln Hounds and 2 Glassbacks on the Slag Causeway | 10–13 | 365 XP (was 1,450), 225 coins, 1 Large Tonic |
+| SC3 | The Maker's Stamp · 3/4 | Marta Braze | Scoria | race | The Ember Run | 8 rings on a 48 m loop round Slagmere (~300 m), in order, within 80 s of ring 1 | 11–14 | 415 XP (was 1,650), 250 coins |
+| SC4 | The Maker's Stamp · 4/4 | Marta Braze | Scoria | defend | Read the Mould | Survey brazier on Crucible Lake's north shore, 14 m ring, 75 s; waves at L14: 3 Slaglings at 2 s, 2 Kiln Hounds at 20 s, a Glassback and a Bellows Priest at 40 s, 2 Kiln Hounds and a Bellows Priest at 58 s | 13–16 | 540 XP (was 2,150), 320 coins, 2 Large Tonics |
 
 The story on Scoria (2026-12-01): P3, XW4, XW7 and The Maker's Stamp (SC1–SC4) above; Orla Clinker's S1–S3 (§5, the planet lane's) speak the script's accept, progress, complete and after lines. P4 requires P3 and XW5 requires XW4; no step waits for a world. The main quest's finale points down to **the Kilnwright** (its epilogue, said in XW7's moment and the journal): "The Kilnwright still hammers in the Crucible Hearth below the Vent Terrace. Bring a crew."
 
-**Totals:** the 28 story steps pay **37,070 XP and 5,870 coins per life** (the 21 off Scoria 24,970 XP and 3,995 coins, the 7 on it 12,100 and 1,875); all 46 missions **56,710 XP and 9,005 coins**, well over the 33,570 XP from level 1 to the cap (§1.1). This moves no `pnpm balance` band: the route model (tools/balance/model.ts MISSION_LEVEL) still credits only the nine guide missions, so its level times are those of a player who skips the story. A player who does every story step at its recommended level needs roughly 25,000 XP less from kills over a life; the cap comes correspondingly sooner. The rewards are the writer's, kept as written.
+**Totals (D-balance-9, superseding D-story-4):** the 28 story steps pay **9,305 XP and 5,870 coins per life** (the 21 off Scoria 6,270 XP and 3,995 coins, the 7 on it 3,035 and 1,875); all 46 missions **28,945 XP and 9,005 coins**. The script's XP (37,070 for the story, 56,710 for all 46, against 33,570 XP from level 1 to the cap, §1.1) is scaled by 0.25 and rounded to 5; coins and items are the script's. `pnpm balance` now runs two players (`tools/balance/model.ts` `ROUTES`): one who skips the story (the nine guide missions and the wild sites) and one who also does every chain step from the low end of its recommended range (never before the step it requires). Missions take time on both routes: a hunt is its kills; anything else 90 s out from the giver and then its task (a defend its hold, a race or timed collect 0.6 of its limit, an untimed collect 20 s a piece). With the script's XP the story player reached the cap at 87.5 min with six steps still to do (SC4, MR2, XW6, XW7, MR3, MR4: 15,450 of the story's XP landing at the cap, where it counts for nothing). With a quarter, the largest round scale at which no step's XP lands at the cap, the story player reaches level 5 at 13.3 min and the cap at 112 min with MR4 the step that takes it there; the missions it does (the guides' 10,280 and the story's 9,305) are 58% of the XP to the cap. The player who skips the story reaches level 5 at 10.6 min and the cap at 76 min.
+
+| Chain | Steps | XP before | XP now | Coins |
+|---|---|---:|---:|---:|
+| The Cracked Arch (Maren Kettle) | P1–P4 | 4,550 | 1,145 | 725 |
+| The Singing Bricks (Rowan Bale) | AC1–AC3 | 730 | 185 | 210 |
+| The Unrung Note (Maud Corbel) | HM1–HM3 | 2,770 | 695 | 465 |
+| Dead Weight (Tomas Kerr) | LM1–LM3 | 2,100 | 530 | 370 |
+| Off the Ledger (Nadia Pelham) | MR1–MR4 | 9,850 | 2,470 | 1,435 |
+| The Draft of First Light (main quest) | XW1–XW7 | 10,720 | 2,685 | 1,695 |
+| The Maker's Stamp (Marta Braze) | SC1–SC4 | 6,350 | 1,595 | 970 |
+| **All 28 steps** | | **37,070** | **9,305** | **5,870** |
 
 **Changes from the script, each the smallest that keeps the beat** (the script: `docs/story/missions.json`):
 - XW7: the Vent Terrace is 60 m from the Crucible Hearth's centre, inside the Kilnwright's reach and well within the 100 m every trial site keeps beyond a boss arena, so the Relief Beacon stands on Mount Bellows' shoulder 80 m below the terrace toward Anvil Rest; the objective says so ("below the Vent Terrace"), the spoken lines still say "Vent Terrace". Its waves are L15 (the step's 14–16).

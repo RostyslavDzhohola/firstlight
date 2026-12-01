@@ -11,9 +11,9 @@
 // Simplifications are named where they happen. Times are seconds.
 
 import { WEAPONS, STARTERS, type WeaponDef, type TierStats } from "../../packages/shared/src/content/weapons.ts";
-import { damageMult, killCoins, killXp, LEVEL_CAP, maxHp, ONBOARDING_XP, REGEN, xpToNext } from "../../packages/shared/src/content/progression.ts";
+import { damageMult, killCoins, killXp, LEVEL_CAP, maxHp, ONBOARDING_XP, REGEN, xpAtLevel, xpToNext } from "../../packages/shared/src/content/progression.ts";
 import { AI_CAPS, aiHitCap, attackDamage, BOSS_DEFS, GRANNY, NPC_AREAS, NPC_DEFS, npcCoins, npcDef, npcMaxHp, npcShieldHp, type AttackDef, type NpcDef } from "../../packages/shared/src/content/npcs.ts";
-import { MISSIONS } from "../../packages/shared/src/content/missions.ts";
+import { MISSIONS, type MissionDef } from "../../packages/shared/src/content/missions.ts";
 import { siteDiscoveryXp, WILD_SITES, type WildSiteDef } from "../../packages/shared/src/content/wildSites.ts";
 import { STARTER_STATS, starterMaxHp, starterMove, starterSpellPower } from "../../packages/shared/src/content/starters.ts";
 import { FROSTBLOOM, SPELL_BY_ID, spellDamage, wardShell, WISHFALL } from "../../packages/shared/src/content/spells.ts";
@@ -900,6 +900,35 @@ export const OVERHEAD_S = 20;
 /** Where each mission is usually done (content §1.1 "credited at the level it is usually done"). */
 export const MISSION_LEVEL: Record<string, number> = { A1: 3, A2: 4, A3: 5, H1: 8, H2: 9, H3: 10, M1: 14, M2: 15, M3: 16 };
 
+/**
+ * The level a chain step is done at on the story route: the low end of its recommended range, the
+ * first level the journal points a player to it, and never before the step it requires. The low end is
+ * the hard case for the bands: XP taken early replaces the slowest kills (D-balance-9).
+ */
+export function storyStepLevel(id: string): number {
+  const m = MISSIONS.find((x) => x.id === id)!;
+  return Math.max(m.recLevel[0], m.requires ? storyStepLevel(m.requires) : 1);
+}
+
+/** The writer's chain steps (content §5.2): every mission that is a step of a chain. */
+export const STORY_STEPS: readonly string[] = MISSIONS.filter((m) => m.chain).map((m) => m.id);
+
+/** A player's way through a life: which missions it credits, and at what level. */
+export interface Route {
+  id: string;
+  name: string;
+  missionLevel: Readonly<Record<string, number>>;
+}
+
+/** The player who skips the story: the nine guide missions, the wild sites and the best farming (content §1.1). */
+export const SKIP_STORY: Route = { id: "skip", name: "skips the story", missionLevel: MISSION_LEVEL };
+/** The player who does the story: the same route plus every chain step, each at its storyStepLevel (D-balance-9). */
+export const STORY: Route = {
+  id: "story", name: "does the story",
+  missionLevel: { ...MISSION_LEVEL, ...Object.fromEntries(STORY_STEPS.map((id) => [id, storyStepLevel(id)])) },
+};
+export const ROUTES: readonly Route[] = [SKIP_STORY, STORY];
+
 /** Camps cleared once on the way (chest coins at the camp's top level). */
 export const CAMP_LEVEL: Record<string, number> = { blockyard_camp: 7, ossuary_camp: 13, checkpoint_seven: 17 };
 
@@ -937,6 +966,50 @@ export function siteVisit(site: WildSiteDef, L = siteVisitLevel(site)): SiteVisi
 
 export const siteVisits = (): SiteVisit[] => WILD_SITES.map((s) => siteVisit(s));
 
+/**
+ * A mission on a route takes its time like a wild site (D-balance-9). A hunt is farming at a named place:
+ * its kills one after another with the search between them (OVERHEAD_S, the walk included, as in
+ * areaRate), each paying its XP and coins at the creature's level on that body. Any other mission is
+ * MISSION_TRIP_S for the walk out from its giver (a wild site's allowance) and then its task: nothing more
+ * for a find or a reach; COLLECT_PIECE_S a piece for an untimed collect; RUN_SHARE of the limit for a race
+ * or a timed collect (the limits leave about a third spare: content §5's T1 sizing, a 45 s sprint in
+ * 75 s); the hold for a defend (its waves pay nothing).
+ */
+export const MISSION_TRIP_S = 90;
+export const COLLECT_PIECE_S = 20;
+export const RUN_SHARE = 0.6;
+
+export interface MissionVisit {
+  id: string;
+  level: number;
+  /** The reward's XP and coins, and the hunt's kills'. */
+  rewardXp: number;
+  killXp: number;
+  coins: number;
+  minutes: number;
+}
+
+export function missionVisit(m: MissionDef, L: number): MissionVisit {
+  let task = m.hunt ? 0 : MISSION_TRIP_S, kx = 0, coins = m.reward.coins;
+  if (m.race) task += RUN_SHARE * m.race.limitS;
+  else if (m.collect) task += m.collect.limitS ? RUN_SHARE * m.collect.limitS : m.collect.pieces.length * COLLECT_PIECE_S;
+  else if (m.defend) task += m.defend.holdS;
+  else if (m.hunt) {
+    for (const t of m.hunt.targets) {
+      const def = npcDef(t.npcKind);
+      const [lo, hi] = def.levelsByPlanet?.[m.body] ?? def.levels;
+      const E = Math.max(lo, Math.min(hi, L));
+      kx += t.count * killXp(def.tier, E, L);
+      coins += t.count * npcCoins(def, E);
+      task += t.count * (playerKillsCreature(def, E, L).median + OVERHEAD_S);
+    }
+  }
+  return { id: m.id, level: L, rewardXp: m.reward.xp, killXp: kx, coins, minutes: task / 60 };
+}
+
+/** Every mission a route credits, at its level. */
+export const missionVisits = (route: Route): MissionVisit[] => MISSIONS.filter((m) => route.missionLevel[m.id] !== undefined).map((m) => missionVisit(m, route.missionLevel[m.id]!));
+
 export interface LevelRow {
   level: number;
   area: string;
@@ -971,36 +1044,114 @@ export function areaRate(areaId: string, L: number): { xpPerMin: number; coinsPe
   return { xpPerMin: (xp / total) / (time / total / 60), coinsPerMin: (coins / total) / (time / total / 60) };
 }
 
-/**
- * The intended route: at each level, the missions and wild sites usually done there, then the
- * best-paying named area whose range holds the level for the rest.
- */
-export function progression(): LevelRow[] {
-  const rows: LevelRow[] = [];
-  let reached = 0;
-  let coins = 0;
-  const sites = siteVisits();
-  for (let L = 1; L < LEVEL_CAP; L++) {
-    const need = L === 1 ? xpToNext(1) - ONBOARDING_XP : xpToNext(L);
-    const here = sites.filter((v) => v.level === L);
-    const missionXp = MISSIONS.filter((m) => MISSION_LEVEL[m.id] === L).reduce((s, m) => s + m.reward.xp, 0) + here.reduce((s, v) => s + v.discoveryXp + v.fightXp, 0);
-    const missionCoins = MISSIONS.filter((m) => MISSION_LEVEL[m.id] === L).reduce((s, m) => s + m.reward.coins, 0) + here.reduce((s, v) => s + v.coins, 0);
-    const siteMinutes = here.reduce((s, v) => s + v.minutes, 0);
-    const chest = NPC_AREAS.filter((a) => CAMP_LEVEL[a.id] === L).reduce((s, a) => s + (a.camp?.chest?.coins ?? 0), 0);
-    const candidates = NPC_AREAS.filter((a) => a.groups.length + (a.camp ? 1 : 0) > 0 && a.levels[0] <= L && L <= a.levels[1]);
+/** The best-paying named area whose range holds level L (XP per minute). */
+export function bestArea(L: number): { area: string; xpPerMin: number; coinsPerMin: number } {
+  return memo(`bestArea|${L}`, () => {
     let best = { area: "-", xpPerMin: 0, coinsPerMin: 0 };
-    for (const a of candidates) {
+    for (const a of NPC_AREAS) {
+      if (!(a.groups.length + (a.camp ? 1 : 0) > 0 && a.levels[0] <= L && L <= a.levels[1])) continue;
       const r = areaRate(a.id, L);
       if (r.xpPerMin > best.xpPerMin) best = { area: a.id, ...r };
     }
-    const grind = Math.max(0, need - missionXp);
-    const minutes = (L === 1 ? 1 : 0) + siteMinutes + grind / best.xpPerMin; // L1: the ~60 s tutorial pays 50 XP
-    rows.push({ level: L, area: best.area, xpPerMin: best.xpPerMin, coinsPerMin: best.coinsPerMin, minutes, reachedAt: reached, coinsAtStart: coins });
-    coins += best.coinsPerMin * (grind / best.xpPerMin) + missionCoins + chest;
-    reached += minutes;
+    return best;
+  });
+}
+
+interface Activity {
+  /** A mission or wild site id, or the camp's id for its chest. */
+  id: string;
+  /** The level it is first done at; a player already past it does it at the level they are. */
+  at: number;
+  run(L: number): { xp: number; coins: number; minutes: number };
+}
+
+/** One thing a route did: at which level (`at` it opened, `level` the player was) and when it was done (min). */
+export interface RouteStep {
+  id: string;
+  at: number;
+  level: number;
+  doneAt: number;
+  xp: number;
+}
+
+export interface RouteRun {
+  rows: LevelRow[];
+  steps: RouteStep[];
+}
+
+/**
+ * A life along a route, as a clock: the ~60 s tutorial (50 XP), then, whenever something the route
+ * does is open at the player's level (a mission or wild site at its level, a camp's chest), that; else
+ * farming the best-paying area for the level until the next. XP past a level carries on (a large
+ * turn-in can lift a player two levels, as the server's addXp does), and anything the route does that
+ * a player has out-levelled is done at the level they are (its kills paying less).
+ */
+export function progression(route: Route = SKIP_STORY): LevelRow[] {
+  return routeRun(route).rows;
+}
+
+/** progression() with the log of what the route did, in order. */
+export function routeRun(route: Route = SKIP_STORY): RouteRun {
+  return memo(`route|${route.id}`, () => runRoute(route));
+}
+
+function runRoute(route: Route): RouteRun {
+  const todo: Activity[] = [
+    ...WILD_SITES.map((site): Activity => ({ id: site.id, at: siteVisitLevel(site), run: (L) => {
+      const v = siteVisit(site, L);
+      return { xp: v.discoveryXp + v.fightXp, coins: v.coins, minutes: v.minutes };
+    } })),
+    ...MISSIONS.filter((m) => route.missionLevel[m.id] !== undefined).map((m): Activity => ({ id: m.id, at: route.missionLevel[m.id]!, run: (L) => {
+      const v = missionVisit(m, L);
+      return { xp: v.rewardXp + v.killXp, coins: v.coins, minutes: v.minutes };
+    } })),
+    ...NPC_AREAS.filter((a) => CAMP_LEVEL[a.id] !== undefined).map((a): Activity => ({ id: a.id, at: CAMP_LEVEL[a.id]!, run: () => ({ xp: 0, coins: a.camp?.chest?.coins ?? 0, minutes: 0 }) })),
+  ].sort((a, b) => a.at - b.at);
+  const reachedAt: number[] = [0, 0];
+  const coinsAt: number[] = [0, 0];
+  let t = 1; // L1: the ~60 s tutorial pays 50 XP
+  let xp = ONBOARDING_XP;
+  let coins = 0;
+  let L = 1;
+  const steps: RouteStep[] = [];
+  const bump = () => {
+    while (L < LEVEL_CAP && xp >= xpAtLevel(L + 1)) {
+      L++;
+      reachedAt[L] = t;
+      coinsAt[L] = coins;
+    }
+  };
+  bump();
+  for (let guard = 0; guard < 1000 && L < LEVEL_CAP; guard++) {
+    const i = todo.findIndex((a) => a.at <= L);
+    if (i >= 0) {
+      const a = todo.splice(i, 1)[0]!;
+      const r = a.run(L);
+      t += r.minutes;
+      xp += r.xp;
+      coins += r.coins;
+      steps.push({ id: a.id, at: a.at, level: L, doneAt: t, xp: r.xp });
+    } else {
+      const best = bestArea(L);
+      const grind = xpAtLevel(L + 1) - xp;
+      t += grind / best.xpPerMin;
+      coins += best.coinsPerMin * (grind / best.xpPerMin);
+      xp += grind;
+    }
+    bump();
   }
-  rows.push({ level: LEVEL_CAP, area: "-", xpPerMin: 0, coinsPerMin: 0, minutes: 0, reachedAt: reached, coinsAtStart: coins });
-  return rows;
+  const rows: LevelRow[] = [];
+  for (let k = 1; k <= LEVEL_CAP; k++) {
+    const best = k < LEVEL_CAP ? bestArea(k) : { area: "-", xpPerMin: 0, coinsPerMin: 0 };
+    rows.push({ level: k, area: best.area, xpPerMin: best.xpPerMin, coinsPerMin: best.coinsPerMin, minutes: k < LEVEL_CAP ? reachedAt[k + 1]! - reachedAt[k]! : 0, reachedAt: reachedAt[k]!, coinsAtStart: coinsAt[k]! });
+  }
+  // What is still open at the cap is done there (its XP goes nowhere): logged at the cap's time onward.
+  for (const a of todo) {
+    const r = a.run(LEVEL_CAP);
+    t += r.minutes;
+    steps.push({ id: a.id, at: a.at, level: LEVEL_CAP, doneAt: t, xp: r.xp });
+  }
+  return { rows, steps };
 }
 
 export interface Affordability {

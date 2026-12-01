@@ -10,7 +10,9 @@ import { checks } from "./bands.ts";
 import {
   affordability, bossRows, COMBAT_FAMILIES, siteVisits, SITE_TRIP_S, creatureRows, duelWins, frailHp, novaHeadshotLevels, progression, pvpCell, PVP_LEVELS, roleLeaders,
   encounterGaps, regenSafety, SPELL_LEVELS, spellPeaks, spellRows, starterRoles, weaponTable, buildRows,
+  COLLECT_PIECE_S, MISSION_TRIP_S, missionVisits, OVERHEAD_S, ROUTES, routeRun, RUN_SHARE, STORY, STORY_STEPS,
 } from "./model.ts";
+import { MISSION_BY_ID } from "../../packages/shared/src/content/missions.ts";
 import { REGEN } from "../../packages/shared/src/content/progression.ts";
 
 const args = new Set(process.argv.slice(2));
@@ -30,7 +32,7 @@ const all = checks();
 const failed = all.filter((c) => !c.ok);
 
 if (args.has("--json")) {
-  console.log(JSON.stringify({ weapons: weaponTable(), pvp: COMBAT_FAMILIES.flatMap((fam) => PVP_LEVELS.map((l) => pvpCell(fam, l))), creatures: creatureRows(), bosses: bossRows(), sites: siteVisits(), progression: progression(), shop: affordability(), starters: starterRoles(), builds: buildRows(), spells: spellRows(), spellPeaks: spellPeaks(), checks: all }, null, 2));
+  console.log(JSON.stringify({ weapons: weaponTable(), pvp: COMBAT_FAMILIES.flatMap((fam) => PVP_LEVELS.map((l) => pvpCell(fam, l))), creatures: creatureRows(), bosses: bossRows(), sites: siteVisits(), progression: progression(), storyProgression: progression(STORY), storySteps: routeRun(STORY).steps, missions: missionVisits(STORY), shop: affordability(), starters: starterRoles(), builds: buildRows(), spells: spellRows(), spellPeaks: spellPeaks(), checks: all }, null, 2));
 } else if (!args.has("--failures")) {
   console.log("# FIRSTLIGHT balance report (tools/balance; D-balance-1)");
   table("Weapon DPS at the tier's gate level (sustained: 60 s with reloads, heat and cooldowns; burst: first 3 s with headshots)",
@@ -69,10 +71,20 @@ if (args.has("--json")) {
     ["Site", "Done at L", "Discovery XP", "Fight XP", "Coins (chest + kills)", "Minutes"],
     siteVisits().map((v) => [v.id, v.level, v.discoveryXp, v.fightXp, v.coins, f(v.minutes, 1)]));
   const prog = progression();
-  table("Progression along the intended route (20 s between kills; missions and wild sites credited at their usual level)",
-    ["Level", "Area", "XP/min", "Coins/min", "Minutes", "Reached at", "Coins at start"],
-    prog.map((r) => [r.level, r.area, f(r.xpPerMin, 0), f(r.coinsPerMin, 1), f(r.minutes, 1), f(r.reachedAt, 1), Math.round(r.coinsAtStart)]));
-  table("Shop: first level a one-life purse covers the price (T3 after buying the T2 and ~100 of tonics)", ["Item", "Price", "Gate", "Affordable at"], affordability(prog).map((a) => [a.item, a.price, a.gate, a.affordableAt]));
+  table(`Missions on the routes (D-balance-9): a hunt is its kills (+ ${OVERHEAD_S} s search each); anything else ${MISSION_TRIP_S} s out from the giver, then its task (a collect ${COLLECT_PIECE_S} s a piece, or ${RUN_SHARE} of a race's or timed collect's limit; a defend its hold)`,
+    ["Mission", "Opens at L", "Reward XP", "Kill XP", "Coins (reward + kills)", "Minutes"],
+    missionVisits(STORY).map((v) => [v.id, v.level, v.rewardXp, v.killXp, v.coins, f(v.minutes, 1)]));
+  for (const route of ROUTES) {
+    const rows = progression(route);
+    table(`Progression for the player who ${route.name} (20 s between kills; missions and wild sites at the level they open, or later if the player is busy; XP past a level carries on)`,
+      ["Level", "Area", "XP/min", "Coins/min", "Minutes", "Reached at", "Coins at start"],
+      rows.map((r) => [r.level, r.area, f(r.xpPerMin, 0), f(r.coinsPerMin, 1), f(r.minutes, 1), f(r.reachedAt, 1), Math.round(r.coinsAtStart)]));
+  }
+  const run = routeRun(STORY);
+  table("The story player's chain steps: the level each opens at (its recommended low end), the level the player is when done, and when (min)",
+    ["Step", "Opens at L", "Done at L", "Recommended", "Done at (min)", "XP"],
+    run.steps.filter((s) => STORY_STEPS.includes(s.id)).map((s) => [s.id, s.at, s.level, MISSION_BY_ID.get(s.id)!.recLevel.join("–"), f(s.doneAt, 1), s.xp]));
+  table("Shop: first level a one-life purse covers the price (T3 after buying the T2 and ~100 of tonics), skipping the story / doing it", ["Item", "Price", "Gate", "Affordable at", "Doing the story"], affordability(prog).map((a, i) => [a.item, a.price, a.gate, a.affordableAt, affordability(progression(STORY))[i]!.affordableAt]));
   const roles = starterRoles();
   const wins = duelWins();
   table("Starters (issue #9): stats and what each is best at",

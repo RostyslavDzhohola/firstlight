@@ -3,7 +3,8 @@ import { WEAPONS } from "../../packages/shared/src/content/weapons.ts";
 import { npcDef } from "../../packages/shared/src/content/npcs.ts";
 import { STARTER_STATS, starterMaxHp } from "../../packages/shared/src/content/starters.ts";
 import { buildChecks, checks } from "./bands.ts";
-import { clampHits, closingTime, creatureTimeline, damageBy, dodgeFactor, gatedTier, hitTimeline, novaHeadshotLevels, progression, pvpCell, SERVER_CHARGE_ALLOWANCE, SERVER_RATE_ALLOWANCE, SITE_TRIP_S, siteVisits, spellPeaks, spellRows, timeToKill } from "./model.ts";
+import { clampHits, closingTime, creatureTimeline, damageBy, dodgeFactor, gatedTier, hitTimeline, MISSION_LEVEL, MISSION_TRIP_S, missionVisit, novaHeadshotLevels, OVERHEAD_S, progression, pvpCell, routeRun, SERVER_CHARGE_ALLOWANCE, SERVER_RATE_ALLOWANCE, SITE_TRIP_S, siteVisits, spellPeaks, spellRows, STORY, STORY_STEPS, storyStepLevel, timeToKill } from "./model.ts";
+import { MISSION_BY_ID, MISSIONS } from "../../packages/shared/src/content/missions.ts";
 import { siteDiscoveryXp, WILD_SITES } from "../../packages/shared/src/content/wildSites.ts";
 import { buildStats, NEUTRAL_BUILD, TREE_BY_ID, type BuildStats } from "../../packages/shared/src/content/tree.ts";
 
@@ -248,6 +249,47 @@ describe("the shipped catalogues", () => {
     }
     const wreck = progression().find((r) => r.level === 19)!;
     expect(wreck.minutes).toBeGreaterThan(v.at(-1)!.minutes); // the site's time is on the level it is done at
+  });
+
+  it("the story route does every chain step, each opening at its recommended low end and never before the step it requires (D-balance-9)", () => {
+    const chain = MISSIONS.filter((m) => m.chain);
+    expect(STORY_STEPS).toEqual(chain.map((m) => m.id));
+    expect(STORY_STEPS.length).toBe(28);
+    for (const m of chain) {
+      expect(STORY.missionLevel[m.id], m.id).toBe(storyStepLevel(m.id));
+      expect(storyStepLevel(m.id), m.id).toBeGreaterThanOrEqual(m.recLevel[0]);
+      if (m.requires) expect(storyStepLevel(m.id), m.id).toBeGreaterThanOrEqual(storyStepLevel(m.requires));
+    }
+    for (const [id, L] of Object.entries(MISSION_LEVEL)) expect(STORY.missionLevel[id]).toBe(L);
+    const run = routeRun(STORY);
+    for (const id of [...STORY_STEPS, ...Object.keys(MISSION_LEVEL)]) expect(run.steps.filter((s) => s.id === id).length, id).toBe(1);
+  });
+
+  it("a mission takes its time: a hunt its kills, a find the trip, a defend the trip and its hold (D-balance-9)", () => {
+    const at = (id: string, L: number) => missionVisit(MISSION_BY_ID.get(id)!, L);
+    expect(at("MR3", 15).minutes).toBeCloseTo(MISSION_TRIP_S / 60);
+    expect(at("MR3", 15).killXp).toBe(0);
+    expect(at("MR4", 16).minutes).toBeCloseTo((MISSION_TRIP_S + MISSION_BY_ID.get("MR4")!.defend!.holdS) / 60);
+    const a1 = at("A1", 3);
+    expect(a1.killXp).toBeGreaterThan(0);
+    expect(a1.minutes).toBeLessThan(8 * (10 + OVERHEAD_S) / 60);
+    expect(a1.minutes).toBeGreaterThan(8 * OVERHEAD_S / 60);
+  });
+
+  it("XP past a level carries on: a turn-in worth two levels lifts the player two (D-balance-9)", () => {
+    const m = MISSION_BY_ID.get("P1")!;
+    const xp = m.reward.xp;
+    try {
+      (m.reward as { xp: number }).xp = 5000;
+      const rows = progression(STORY);
+      const run = routeRun(STORY);
+      const p1 = run.steps.find((s) => s.id === "P1")!;
+      // Done at level 2: its 5,000 XP lands the player past level 6 at once.
+      expect(p1.level).toBe(2);
+      for (const L of [3, 4, 5, 6]) expect(rows[L - 1]!.reachedAt, `L${L}`).toBeCloseTo(p1.doneAt);
+    } finally {
+      (m.reward as { xp: number }).xp = xp;
+    }
   });
 
   it("every balance check is in band (run `pnpm balance` for the report)", () => {

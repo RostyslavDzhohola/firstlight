@@ -21,7 +21,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "P1", body: "arcadia", guide: "Maren Kettle", giver: "maren_kettle", chain: "portus_glaze", step: 1, type: "collect", name: "Dew-Cut Quartz",
     objective: "Gather 5 sun-warmed quartz chips along the meadow shore of Glasswater Lake", recLevel: [2, 5],
-    reward: { xp: 150, coins: 50, items: [] },
+    reward: { xp: 40, coins: 50, items: [] },
     collect: { pieces: ids("p1_quartz", 5), radius: 2.5, itemName: "quartz chips" },
     pitch: "The Portus arches have a singing crack. Bring me five clean quartz chips from Arcadia's lake shore.",
     routes: "Glasswater Lake's meadow edge; reveals square casting-seams under Arcadia's natural stone.",
@@ -35,7 +35,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "P2", body: "hollowmere", guide: "Maren Kettle", giver: "maren_kettle", chain: "portus_glaze", step: 2, requires: "P1", type: "find", name: "Fen-Silt Putty",
     objective: "Pick up the tin of blue bog-silt on the path down to the Fen jetty in Whisper Fen", recLevel: [7, 10],
-    reward: { xp: 750, coins: 130, items: [] },
+    reward: { xp: 190, coins: 130, items: [] },
     find: { object: "p2_tin", itemName: "the tin of bog-silt" },
     pitch: "Quartz needs binder. There's a tin of blue bog-silt left on Hollowmere's Fen jetty—fetch it for me.",
     routes: "Whisper Fen and the Fen jetty; reveals iron-smell matching Portus's own portal hinges.",
@@ -49,7 +49,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "P4", body: "meridian", guide: "Maren Kettle", giver: "maren_kettle", chain: "portus_glaze", step: 4, requires: "P3", type: "defend", name: "A Borrowed Spark",
     objective: "Light Maren's annealing beacon beside Brinewater Lake and hold its ring for 60 seconds", recLevel: [13, 16],
-    reward: { xp: 2200, coins: 320, items: items(["tonic_large", 2]) },
+    reward: { xp: 550, coins: 320, items: items(["tonic_large", 2]) },
     defend: {
       beacon: "p4_beacon", radius: 14, holdS: 60, graceS: 10, level: 14,
       waves: [
@@ -73,7 +73,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "AC1", body: "arcadia", guide: "Rowan Bale", giver: "rowan_bale", chain: "arcadia_bricks", step: 1, type: "hunt", name: "Stone-Eaters",
     objective: "Kill 5 Sparkflies in Pinewhistle Wood", recLevel: [2, 4],
-    reward: { xp: 110, coins: 40, items: items(["tonic_small", 2]) },
+    reward: { xp: 30, coins: 40, items: items(["tonic_small", 2]) },
     hunt: { targets: [{ npcKind: "sparkfly", count: 5, label: "Sparkflies" }], place: "pinewhistle_wood" },
     pitch: "Sparkflies in Pinewhistle Wood keep hovering in straight lines like surveyors. Knock five down for me.",
     routes: "Pinewhistle Wood; reveals Sparkflies lining up along an underground seam toward Highscore Hill.",
@@ -87,7 +87,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "AC2", body: "arcadia", guide: "Rowan Bale", giver: "rowan_bale", chain: "arcadia_bricks", step: 2, requires: "AC1", type: "find", name: "The Plumb-Cube",
     objective: "Pick up the Surveyor's Plumb-Cube in the rubble on Highscore Hill's west slope", recLevel: [4, 6],
-    reward: { xp: 240, coins: 70, items: [] },
+    reward: { xp: 60, coins: 70, items: [] },
     find: { object: "ac2_cube", itemName: "the Surveyor's Plumb-Cube" },
     pitch: "There's an old brass plumb-cube wedged in the rubble atop Highscore Hill. Bring it down before it walks.",
     routes: "Highscore Hill; reveals a slow three-beat hum inside Arcadia's voxel stonework.",
@@ -101,7 +101,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "AC3", body: "arcadia", guide: "Rowan Bale", giver: "rowan_bale", chain: "arcadia_bricks", step: 3, requires: "AC2", type: "defend", name: "Hold the Wall",
     objective: "Light Rowan's boundary lantern outside Blockyard Camp and hold its ring for 60 seconds", recLevel: [5, 7],
-    reward: { xp: 380, coins: 100, items: items(["tonic_large", 1]) },
+    reward: { xp: 95, coins: 100, items: items(["tonic_large", 1]) },
     defend: {
       beacon: "ac3_lantern", radius: 14, holdS: 60, graceS: 10, level: 6,
       waves: [
@@ -125,7 +125,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "HM1", body: "hollowmere", guide: "Maud Corbel", giver: "maud_corbel", chain: "hollowmere_note", step: 1, type: "collect", name: "Cracked Clappers",
     objective: "Gather 5 fallen bronze bell-clappers across Whisper Fen", recLevel: [6, 9],
-    reward: { xp: 650, coins: 115, items: [] },
+    reward: { xp: 165, coins: 115, items: [] },
     collect: { pieces: ids("hm1_clapper", 5), radius: 2.5, itemName: "bell-clappers" },
     pitch: "Five bog-bells dropped their clappers into Whisper Fen last night. Bring me the bronze.",
     routes: "Whisper Fen; reveals every clapper snapped on its north edge toward Mourning Mere.",
@@ -139,7 +139,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "HM2", body: "hollowmere", guide: "Maud Corbel", giver: "maud_corbel", chain: "hollowmere_note", step: 2, requires: "HM1", type: "hunt", name: "Dampening the Choir",
     objective: "Kill 6 Bonewalkers (at Saint Orrin's ruin or on the fen roads) and 2 Bone Archers at the ruin", recLevel: [8, 11],
-    reward: { xp: 920, coins: 155, items: items(["tonic_large", 1]) },
+    reward: { xp: 230, coins: 155, items: items(["tonic_large", 1]) },
     hunt: { targets: [{ npcKind: "bonewalker", count: 6, label: "Bonewalkers", place: null }, { npcKind: "bone_archer", count: 2, label: "Bone Archers" }], place: "saint_orrins" },
     pitch: "The dead at Saint Orrin's ruin are humming my flat pitch. Quiet six Bonewalkers and two Archers.",
     routes: "Saint Orrin's ruin; reveals the Hollow Court's bones resonate with a cross-portal hum.",
@@ -153,7 +153,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "HM3", body: "hollowmere", guide: "Maud Corbel", giver: "maud_corbel", chain: "hollowmere_note", step: 3, requires: "HM2", type: "reach", name: "The Low Pitch",
     objective: "Reach the ruined choir-arch on the shore of Mourning Mere", recLevel: [10, 13],
-    reward: { xp: 1200, coins: 195, items: [] },
+    reward: { xp: 300, coins: 195, items: [] },
     reach: { place: "choir_arch", radius: 8 },
     pitch: "Carry my tuning-pin to the choir-arch by Mourning Mere and let it take the lake's note.",
     routes: "Mourning Mere; reveals Hollowmere's bells contain Scorian slag and dampen the sky's light-draft.",
@@ -169,7 +169,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "LM1", body: "lumen", guide: "Tomas Kerr", giver: "tomas_kerr", chain: "lumen_salvage", step: 1, type: "collect", name: "Scattered Ballast",
     objective: "Gather 6 copper hull-plates around the crater rim near Moonfall Pad within 150 seconds of the first", recLevel: [6, 8],
-    reward: { xp: 550, coins: 100, items: [] },
+    reward: { xp: 140, coins: 100, items: [] },
     collect: { pieces: ids("lm1_plate", 6), radius: 2.5, limitS: 150, itemName: "hull-plates" },
     pitch: "Six copper hull-plates spun off the Quietfall near the pad rim. Grab them in two and a half minutes.",
     routes: "Moonfall Pad's outer crater rim; reveals the Quietfall burned from inside its cargo hold.",
@@ -183,7 +183,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "LM2", body: "lumen", guide: "Tomas Kerr", giver: "tomas_kerr", chain: "lumen_salvage", step: 2, requires: "LM1", type: "race", name: "Low-G Relay",
     objective: "Pass through 7 survey calibration rings looping around the Hush, in order, within 70 seconds of the first", recLevel: [7, 9],
-    reward: { xp: 700, coins: 125, items: [] },
+    reward: { xp: 175, coins: 125, items: [] },
     race: { rings: ids("lm2_ring", 7), radius: 4.5, limitS: 70 },
     pitch: "Run seven calibration rings round the Hush in seventy seconds. Let's ping what killed the ship's drive.",
     routes: "The Hush; reveals an older First Light relay shut the freighter's drive down mid-drop.",
@@ -197,7 +197,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "LM3", body: "lumen", guide: "Tomas Kerr", giver: "tomas_kerr", chain: "lumen_salvage", step: 3, requires: "LM2", type: "hunt", name: "Clear the Hold",
     objective: "Kill 5 Dustmoths and 4 Glimmerhops around the Quietfall Wreck", recLevel: [8, 9],
-    reward: { xp: 850, coins: 145, items: items(["tonic_large", 1]) },
+    reward: { xp: 215, coins: 145, items: items(["tonic_large", 1]) },
     hunt: { targets: [{ npcKind: "dustmoth", count: 5, label: "Dustmoths" }, { npcKind: "glimmerhop", count: 4, label: "Glimmerhops" }], site: "quietfall_wreck" },
     pitch: "Dustborn are stripping the Quietfall Wreck bare. Clear five Dustmoths and four Glimmerhops for me.",
     routes: "The Quietfall Wreck; Tomas admits he loaded the ship and names Foreclosure Yard as the buyer.",
@@ -213,7 +213,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "MR1", body: "meridian", guide: "Nadia Pelham", giver: "nadia_pelham", chain: "meridian_ledger", step: 1, type: "hunt", name: "Line Inspection",
     objective: "Kill 6 Associates and 2 Collectors in the Cinder Canyons", recLevel: [12, 15],
-    reward: { xp: 1850, coins: 280, items: [] },
+    reward: { xp: 465, coins: 280, items: [] },
     hunt: { targets: [{ npcKind: "associate", count: 6, label: "Associates" }, { npcKind: "collector", count: 2, label: "Collectors" }], place: "cinder_canyons" },
     pitch: "Oversight patrols in Cinder Canyons are running unlicensed scans. Retire six Associates and two Collectors.",
     routes: "Cinder Canyons; reveals Collectors are measuring ambient light-density leaking through the canyon rock.",
@@ -227,7 +227,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "MR2", body: "meridian", guide: "Nadia Pelham", giver: "nadia_pelham", chain: "meridian_ledger", step: 2, requires: "MR1", type: "collect", name: "Unfiled Requisitions",
     objective: "Gather 6 dropped relay-cards around the Foreclosed Depot within 180 seconds of the first", recLevel: [14, 17],
-    reward: { xp: 2350, coins: 345, items: [] },
+    reward: { xp: 590, coins: 345, items: [] },
     collect: { pieces: ids("mr2_card", 6), radius: 2.5, limitS: 180, itemName: "relay-cards" },
     pitch: "Six relay-cards scattered round the Foreclosed Depot. Sweep them up inside three minutes before drones wipe them.",
     routes: "The Foreclosed Depot wild site; reveals Oversight stopped mining salt and shifted all freight to siphon-coils.",
@@ -241,7 +241,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "MR3", body: "meridian", guide: "Nadia Pelham", giver: "nadia_pelham", chain: "meridian_ledger", step: 3, requires: "MR2", type: "find", name: "The Siphon Blueprint",
     objective: "Pick up the copper routing-ledger at the foot of the Chrome Spires", recLevel: [15, 18],
-    reward: { xp: 2650, coins: 380, items: items(["tonic_large", 2]) },
+    reward: { xp: 665, coins: 380, items: items(["tonic_large", 2]) },
     find: { object: "mr3_ledger", itemName: "the copper routing-ledger" },
     pitch: "Oversight keeps its master routing-ledger bolted outside Chrome Spires. Unbolt it and bring it home.",
     routes: "Chrome Spires; links Meridian's siphon coils directly to The Receiver at Foreclosure Yard.",
@@ -255,7 +255,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "MR4", body: "meridian", guide: "Nadia Pelham", giver: "nadia_pelham", chain: "meridian_ledger", step: 4, requires: "MR3", type: "defend", name: "Void the Invoice",
     objective: "Light Nadia's jammer beacon on the Glasspan Salt Flats and hold its ring for 75 seconds", recLevel: [16, 19],
-    reward: { xp: 3000, coins: 430, items: items(["tonic_large", 2]) },
+    reward: { xp: 750, coins: 430, items: items(["tonic_large", 2]) },
     defend: {
       beacon: "mr4_jammer", radius: 14, holdS: 75, graceS: 10, level: 17,
       waves: [
@@ -281,7 +281,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "XW1", body: "arcadia", guide: "Bramwell Holt", giver: "bramwell_holt", chain: "first_draft", step: 1, type: "find", name: "The Scorched Margin",
     objective: "Pick up the Brass Survey Pin in the clover west of the lone oak in Clover Fields", recLevel: [3, 6],
-    reward: { xp: 220, coins: 65, items: [] },
+    reward: { xp: 55, coins: 65, items: [] },
     find: { object: "xw1_pin", itemName: "the Brass Survey Pin" },
     pitch: "The Hall ledger is blistering with heat. Fetch a brass survey pin by Arcadia's lone oak—it's in my oldest footnote.",
     routes: "The lone oak in Clover Fields, then through Dawnpad's moon portal to Tomas Kerr on Lumen.",
@@ -295,7 +295,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "XW2", body: "lumen", guide: "Tomas Kerr", giver: "tomas_kerr", chain: "first_draft", step: 2, requires: "XW1", type: "reach", name: "What Ticks in the Hush",
     objective: "Enter the 10 m trigger at the centre of the Hush on Lumen", recLevel: [6, 9],
-    reward: { xp: 650, coins: 115, items: items(["tonic_large", 1]) },
+    reward: { xp: 165, coins: 115, items: items(["tonic_large", 1]) },
     reach: { place: "the_hush", radius: 10 },
     pitch: "Bramwell's pin matches my wreck transponder. Walk it into the Hush and let's hear what Odile's been dodging.",
     routes: "The Hush on Lumen; confirms an Oversight relay-core is faking a cold-furnace alarm. Return to Bramwell Holt in Portus.",
@@ -309,7 +309,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "XW3", body: "hollowmere", guide: "Bramwell Holt", giver: "bramwell_holt", chain: "first_draft", step: 3, requires: "XW2", type: "find", name: "The Borrowed Bell",
     objective: "Pick up the Foundry Tuning-Plate at the base of the Tolling Tower", recLevel: [8, 11],
-    reward: { xp: 950, coins: 160, items: [] },
+    reward: { xp: 240, coins: 160, items: [] },
     find: { object: "xw3_plate", itemName: "the Foundry Tuning-Plate" },
     pitch: "A false alarm from Lumen has to pass Hollowmere's bells. Fetch the tuning-plate under the Tolling Tower.",
     routes: "Tolling Tower on Hollowmere; proves the false alarm passes through Hollowmere's foundry-cast bells. Return to Bramwell Holt in Portus.",
@@ -323,7 +323,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "XW5", body: "meridian", guide: "Bramwell Holt", giver: "bramwell_holt", chain: "first_draft", step: 5, requires: "XW4", type: "hunt", name: "The Siphon Trunk",
     objective: "Kill 4 Auditors on The Last Billboard mesa and 2 Enforcers under the Chrome Spires", recLevel: [13, 16],
-    reward: { xp: 2100, coins: 310, items: [] },
+    reward: { xp: 525, coins: 310, items: [] },
     hunt: { targets: [{ npcKind: "auditor", count: 4, label: "Auditors" }, { npcKind: "enforcer", count: 2, label: "Enforcers", place: "oversight_lobby" }], place: "last_billboard" },
     pitch: "Those Scoria spikes beam straight to Meridian's Last Billboard. Clear four Auditors and two Enforcers guarding its base.",
     routes: "The Last Billboard mesa on Meridian, then straight to Nadia Pelham at Waystation Nine.",
@@ -337,7 +337,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "XW6", body: "meridian", guide: "Nadia Pelham", giver: "nadia_pelham", chain: "first_draft", step: 6, requires: "XW5", type: "race", name: "The Original Invoice",
     objective: "Pass through 8 breaker-rings along the Cinder Canyons relay line, in order, within 85 seconds of the first", recLevel: [14, 17],
-    reward: { xp: 2500, coins: 365, items: items(["tonic_large", 2]) },
+    reward: { xp: 625, coins: 365, items: items(["tonic_large", 2]) },
     race: { rings: ids("xw6_ring", 8), radius: 4.5, limitS: 85 },
     pitch: "Bramwell's right—the siphon runs down Cinder Canyons. Trip eight breaker-rings in eighty-five seconds.",
     routes: "Cinder Canyons; blows Oversight's siphon fuse and sends surging pressure back toward Scoria. Return to Bramwell Holt in Portus for the finale.",
@@ -359,7 +359,7 @@ export const SCORIA_STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "P3", body: "scoria", guide: "Maren Kettle", giver: "maren_kettle", chain: "portus_glaze", step: 3, requires: "P2", type: "collect", name: "Cold Black Glass",
     objective: "Gather 6 obsidian slivers across Slagmere within 180 seconds of the first", recLevel: [10, 13],
-    reward: { xp: 1450, coins: 225, items: [] },
+    reward: { xp: 365, coins: 225, items: [] },
     collect: { pieces: ids("p3_sliver", 6), radius: 2.5, limitS: 180, itemName: "obsidian slivers" },
     pitch: "Six obsidian slivers off Scoria's Slagmere, grabbed before the heat-haze clouds them. Three minutes.",
     routes: "Slagmere on Scoria; reveals Portus's portal arches share Scoria's exact melting point.",
@@ -373,7 +373,7 @@ export const SCORIA_STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "XW4", body: "scoria", guide: "Bramwell Holt", giver: "bramwell_holt", chain: "first_draft", step: 4, requires: "XW3", type: "collect", name: "Follow the Heat",
     objective: "Gather 5 melted Oversight signal-spikes among the Glasshorn Spires within 180 seconds of the first", recLevel: [10, 13],
-    reward: { xp: 1500, coins: 230, items: [] },
+    reward: { xp: 375, coins: 230, items: [] },
     collect: { pieces: ids("xw4_spike", 5), radius: 2.5, limitS: 180, itemName: "signal-spikes" },
     pitch: "Something on Scoria is answering that ticking. Sweep five foreign metal spikes from the Glasshorn Spires—three minutes.",
     routes: "Glasshorn Spires on Scoria; proves Oversight planted siphon-pins on Scoria before Anvil Rest existed. Return to Bramwell Holt in Portus.",
@@ -389,7 +389,7 @@ export const SCORIA_STORY_MISSIONS: readonly MissionDef[] = [
     // Anvil Rest (the terrace itself is inside the Kilnwright's reach), and it points crews down to the Hearth.
     id: "XW7", body: "scoria", guide: "Bramwell Holt", giver: "bramwell_holt", chain: "first_draft", step: 7, requires: "XW6", type: "defend", name: "Steady the Draft",
     objective: "Light the First-Light Relief Beacon on Mount Bellows's shoulder below the Vent Terrace and hold its 14 m ring for 90 seconds", recLevel: [14, 16],
-    reward: { xp: 2800, coins: 450, items: items(["tonic_large", 3]) },
+    reward: { xp: 700, coins: 450, items: items(["tonic_large", 3]) },
     defend: {
       beacon: "xw7_beacon", radius: 14, holdS: 90, graceS: 10, level: 15,
       waves: [
@@ -417,7 +417,7 @@ export const SCORIA_STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "SC1", body: "scoria", guide: "Marta Braze", giver: "marta_braze", chain: "scoria_stamp", step: 1, type: "find", name: "The First Rubbing",
     objective: "Pick up the stamped basalt cast-plate at the foot of the Glasshorn Spires", recLevel: [9, 12],
-    reward: { xp: 1100, coins: 175, items: [] },
+    reward: { xp: 275, coins: 175, items: [] },
     find: { object: "sc1_plate", itemName: "the stamped cast-plate" },
     pitch: "There's a stamped cast-plate wedged under the Glasshorn Spires. Bring it back before it slags over!",
     routes: "Glasshorn Spires; reveals Scoria poured the mineral foundations of Arcadia, Hollowmere, Meridian, and Lumen.",
@@ -431,7 +431,7 @@ export const SCORIA_STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "SC2", body: "scoria", guide: "Marta Braze", giver: "marta_braze", chain: "scoria_stamp", step: 2, requires: "SC1", type: "hunt", name: "Stoked to Burst",
     objective: "Kill 4 Kiln Hounds and 2 Glassbacks along the Slag Causeway", recLevel: [10, 13],
-    reward: { xp: 1450, coins: 225, items: items(["tonic_large", 1]) },
+    reward: { xp: 365, coins: 225, items: items(["tonic_large", 1]) },
     hunt: { targets: [{ npcKind: "kiln_hound", count: 4, label: "Kiln Hounds" }, { npcKind: "glassback", count: 2, label: "Glassbacks" }], place: "slag_causeway" },
     pitch: "Bring me chassis stamps off four Kiln Hounds and two Glassbacks on the Slag Causeway. Please don't melt them.",
     routes: "The Slag Causeway; reveals the Kilnborn carry foundry workshop stamps, not military markings.",
@@ -445,7 +445,7 @@ export const SCORIA_STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "SC3", body: "scoria", guide: "Marta Braze", giver: "marta_braze", chain: "scoria_stamp", step: 3, requires: "SC2", type: "race", name: "The Ember Run",
     objective: "Pass through 8 pressure-check rings curving round Slagmere, in order, within 80 seconds of the first", recLevel: [11, 14],
-    reward: { xp: 1650, coins: 250, items: [] },
+    reward: { xp: 415, coins: 250, items: [] },
     race: { rings: ids("sc3_ring", 8), radius: 4.5, limitS: 80 },
     pitch: "Run eight pressure rings round Slagmere's rim in eighty seconds so my gauges log one full circuit.",
     routes: "Slagmere; reveals heat is being siphoned out through the portal network toward Meridian.",
@@ -459,7 +459,7 @@ export const SCORIA_STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "SC4", body: "scoria", guide: "Marta Braze", giver: "marta_braze", chain: "scoria_stamp", step: 4, requires: "SC3", type: "defend", name: "Read the Mould",
     objective: "Light Marta's survey brazier on Crucible Lake's north shore and hold its ring for 75 seconds", recLevel: [13, 16],
-    reward: { xp: 2150, coins: 320, items: items(["tonic_large", 2]) },
+    reward: { xp: 540, coins: 320, items: items(["tonic_large", 2]) },
     defend: {
       beacon: "sc4_brazier", radius: 14, holdS: 75, graceS: 10, level: 14,
       waves: [
