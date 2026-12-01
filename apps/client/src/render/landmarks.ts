@@ -464,40 +464,41 @@ export const BELLOWS_FAR = 620;
 /**
  * Mount Bellows' far silhouette (lead review, 2026-12-01): on an 850 m sphere a 250 m peak drops below
  * the horizon ~550 m out, and the terrain is drawn to 520 m. From farther away this stands in for it:
- * a broad dark cone ~900 m tall with gullied flanks, lava runs glowing down them and a glowing crater
+ * a dark cone ~1 km tall with lava runs flowing down its flanks and its summit lit by a glowing crater
  * under the plume, so the volcano owns the skyline from the far pads (only drawn beyond BELLOWS_FAR).
  */
 export function buildBellowsFar(radius: number): SilhouetteBuilder {
   const b = new SilhouetteBuilder();
   const dir = norm([...anchorDirOf(BODIES.scoria.peaks[0]!.at)] as V3);
   const f = new Frame(dir, radius, -30, 0);
-  const N = 28, H = 930, RB = 640, RT = 95, CR = 70;
-  const rock = rgb(0x2c2624), rockHi = rgb(0x4a3e38), ember = rgb(0xff6a1a), white = rgb(0xffc060);
+  const N = 48, H = 1000, RB = 700, RT = 80, CR = 60;
+  const rock = rgb(0x221c1a), rockHi = rgb(0x3e3430), ash = rgb(0x5a504a), ember = rgb(0xff6a1a), white = rgb(0xffc060);
   const r = rng(0xbe110);
-  const jag = Array.from({ length: N }, () => 0.85 + r() * 0.3);
-  const ring = (rad: number, y: number, k: number) => (i: number): V3 => {
-    const a = (i % N) / N * Math.PI * 2;
-    const j = k ? jag[i % N]! : 1;
-    return f.at(Math.cos(a) * rad * j, y, Math.sin(a) * rad * j);
+  const jag = Array.from({ length: N }, () => 0.92 + r() * 0.16);
+  // A concave stratovolcano profile, steep at the top: (radius share, height share) from the foot to the rim.
+  const prof: [number, number][] = [[1, 0], [0.55, 0.2], [0.3, 0.48], [0.17, 0.8], [RT / RB, 1]];
+  const at = (k: number, i: number): V3 => {
+    const a = ((i % N) / N) * Math.PI * 2, [rr, hh] = prof[k]!;
+    const j = k === 0 || k === prof.length - 1 ? 1 : jag[i % N]!;
+    return f.at(Math.cos(a) * RB * rr * j, H * hh, Math.sin(a) * RB * rr * j);
   };
-  const base = ring(RB, 0, 1), mid = ring(RB * 0.42, H * 0.62, 1), top = ring(RT, H, 1), lip = ring(CR, H - 60, 0);
+  const shade = [rock, rock, rockHi, rockHi, ash];
+  const NONE: V3 = [0, 0, 0];
+  // Glow per ring on the lava-run segments (they flow down from the rim) and round the summit (lit
+  // from the crater: what a far viewer sees, since the crater itself is above their eye line only up close).
+  const runGlow = (k: number): V3 => [2.6, k * 1.3, FLOW];
+  const lip = (i: number): V3 => { const a = ((i % N) / N) * Math.PI * 2; return f.at(Math.cos(a) * CR, H - 50, Math.sin(a) * CR); };
   for (let i = 0; i < N; i++) {
-    const lava = i % 7 === 3;
-    b.quad(base(i), base(i + 1), mid(i + 1), mid(i), rock, rock, rockHi, rockHi);
-    b.quad(mid(i), mid(i + 1), top(i + 1), top(i), rockHi, rockHi, rock, rock);
-    // The crater: its inner wall down to a glowing floor.
-    b.quad(top(i), top(i + 1), lip(i + 1), lip(i), rock, rock, ember, ember, [0, 0, STEADY], [0, 0, STEADY], [3.2, 0, STEADY], [3.2, 0, STEADY]);
-    b.tri(lip(i), lip(i + 1), f.at(0, H - 60, 0), white, white, white, [3.6, 0, STEADY]);
-    if (lava) {
-      // A lava run down the flank: a thin glowing ribbon from the crater to the foot.
-      const a = (i / N) * Math.PI * 2, c = Math.cos(a), s2 = Math.sin(a), w = 0.025;
-      const p = (t: number, side: number): V3 => {
-        const rad = RT + (RB * 0.9 - RT) * t, y = H - (H - 20) * t;
-        return f.at(Math.cos(a + side * w) * rad * 1.01, y, Math.sin(a + side * w) * rad * 1.01);
-      };
-      for (let k = 0; k < 6; k++) b.quad(p(k / 6, -1), p(k / 6, 1), p((k + 1) / 6, 1), p((k + 1) / 6, -1), ember, ember, ember, ember, [2.6, k * 0.8, FLOW]);
-      void c; void s2;
+    const run = i % 8 === 3;
+    for (let k = 0; k + 1 < prof.length; k++) {
+      const summit = k === prof.length - 2;
+      const c0 = run ? ember : shade[k]!, c1 = run || summit ? ember : shade[k + 1]!;
+      const g0 = run ? runGlow(k) : NONE, g1 = run ? runGlow(k + 1) : summit ? ([2.2, 0, STEADY] as V3) : NONE;
+      b.quad(at(k, i), at(k, i + 1), at(k + 1, i + 1), at(k + 1, i), c0, c0, c1, c1, g0, g0, g1, g1);
     }
+    // The crater: its inner wall glowing down to a white-hot floor under the plume.
+    b.quad(at(prof.length - 1, i), at(prof.length - 1, i + 1), lip(i + 1), lip(i), ember, ember, ember, ember, [3, 0, STEADY], [3, 0, STEADY], [3.4, 0, STEADY], [3.4, 0, STEADY]);
+    b.tri(lip(i), lip(i + 1), f.at(0, H - 50, 0), white, white, white, [3.8, 0, STEADY]);
   }
   return b;
 }
