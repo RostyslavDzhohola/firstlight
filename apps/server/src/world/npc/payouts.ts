@@ -1,4 +1,4 @@
-// Kill and boss payouts whose save failed are tried again on later ticks, a few times with backoff
+// Kill, boss and world-event payouts whose save failed are tried again on later ticks, a few times with backoff
 // (F12 confirm Sonnet SF1). A failed transaction leaves nothing behind (persist puts the characters
 // back and the pile writes roll back), so another try can't pay twice. Each payout is keyed (one per
 // kill, one per boss winner): a key is never queued twice, and once an attempt commits, the key is
@@ -7,8 +7,12 @@
 import type { PlayerActor } from "../actors.ts";
 import type { NpcWorld } from "./world.ts";
 
-/** Waits before each retry (ms after the failed attempt): three retries, the last ~10 s after the kill. */
-export const PAYOUT_RETRY = { delaysMs: [1000, 3000, 6000] };
+/**
+ * Waits before each retry (ms after the failed attempt): three retries, the last ~10 s after the kill.
+ * `perTick`: at most this many attempts (first tries from `queue`, and retries) run in one tick, so a
+ * big share-out or a failing disk can't stall the room; the rest wait for the next tick.
+ */
+export const PAYOUT_RETRY = { delaysMs: [1000, 3000, 6000], perTick: 8 };
 
 /** How long a settled key is remembered (ms): far longer than every retry together. */
 const SETTLED_MS = 60_000;
@@ -68,9 +72,24 @@ export class PayoutQueue {
     this.attempt(key, { what, commit, failures: 0, dueAt: now }, now);
   }
 
-  /** Retry the payouts whose wait is over; forget old settled keys. */
+  /**
+   * Pay on a coming tick (the first try is bounded like the retries), with the same retries and keys
+   * as `pay`. For share-outs that pay many at once (world events).
+   */
+  queue(key: string, what: string, commit: PayoutCommit, now: number): void {
+    if (this.pending.has(key) || this.settled.has(key)) return;
+    this.pending.set(key, { what, commit, failures: 0, dueAt: now });
+  }
+
+  /** Retry the payouts whose wait is over (at most PAYOUT_RETRY.perTick); forget old settled keys. */
   tick(now: number): void {
-    for (const [key, p] of [...this.pending]) if (now >= p.dueAt) this.attempt(key, p, now);
+    let budget = PAYOUT_RETRY.perTick;
+    for (const [key, p] of [...this.pending]) {
+      if (budget <= 0) break;
+      if (now < p.dueAt) continue;
+      budget--;
+      this.attempt(key, p, now);
+    }
     for (const [key, at] of this.settled) {
       if (now - at < SETTLED_MS) break; // the rest settled later
       this.settled.delete(key);

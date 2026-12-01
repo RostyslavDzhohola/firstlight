@@ -37,6 +37,7 @@ import type { BodyRoom } from "./BodyRoom.ts";
 import { emitGameEvent, onGameEvent } from "./events.ts";
 import type { V3 } from "./geometry.ts";
 import { npcSystemOf } from "./npc/index.ts";
+import { recipientOf, stillEligible } from "./npc/payouts.ts";
 import { MODE, type Npc } from "./npc/npc.ts";
 import type { RoomSystem } from "./systems.ts";
 
@@ -71,6 +72,8 @@ interface LiveEvent {
   state: State;
   /** Ground point: the landing spot, the ring's centre, or the herd's middle now. */
   pos: V3;
+  /** `pos` as last told to everyone (a herd's marker moves on when it is 2 m from this). */
+  sentPos?: V3;
   radius: number;
   from?: V3;
   to?: V3;
@@ -344,7 +347,9 @@ export class WorldEventSystem implements RoomSystem {
     const total = Math.max(1, ev.endsAt - ev.startedAt);
     const t = Math.min(1, (now - ev.startedAt) / total);
     const lead = this.room.snapToGround(this.lerpDir(ev.from!, ev.to!, t));
-    const moved = dist(lead, ev.pos) > 2;
+    // Against the position last broadcast: each step is well under 2 m, so comparing with the
+    // previous step never moved the marker.
+    const moved = dist(lead, ev.sentPos ?? ev.pos) > 2;
     ev.pos = lead;
     if (moved) this.broadcast(ev);
     const up = unit(lead);
@@ -455,34 +460,52 @@ export class WorldEventSystem implements RoomSystem {
     ev.state = state;
     ev.dropAt = now + ms(WORLD_EVENT_RULES.lingerS);
     this.dissolveAll(ev, now);
-    const paid: string[] = [];
-    const xp = worldEventXp(ev.kind, ev.level);
-    const coins = worldEventCoins(ev.kind, ev.level);
-    for (const a of state === "done" ? pay : []) {
-      if (a.identity.loadtest) continue;
-      let show = (): void => {};
-      try {
-        this.room.persist([a], () => {
-          show = this.room.addXp(a, xp);
-          a.char.coins += coins;
-          this.room.saveActor(a);
-        });
-      } catch {
-        continue; // a failed save pays nothing; the event is over for everyone
-      }
-      show();
-      a.youDirty = true;
-      paid.push(a.id);
-      a.client.send("worldEvent", { ...this.msg(ev), xp, coins });
-      a.client.send("toast", { text: `${ev.name} · your share: +${xp} XP · +${coins} ◎`, kind: "xp" });
-    }
-    const except = new Set(paid);
-    for (const a of this.room.actors.values()) if (!except.has(a.id)) a.client.send("worldEvent", this.msg(ev));
-    const word = state === "done" ? `${ev.name} is over: ${paid.length} shared it` : state === "failed" ? `${ev.name} failed` : `${ev.name} passed with nobody there`;
+    const shares = state === "done" ? pay.filter((a) => !a.identity.loadtest) : [];
+    // Everyone hears the end; each share follows on its own once it has committed (payShare).
+    this.broadcast(ev);
+    for (const a of shares) this.payShare(ev, a, now);
+    const word = state === "done" ? `${ev.name} is over: ${shares.length} shared it` : state === "failed" ? `${ev.name} failed` : `${ev.name} passed with nobody there`;
     this.room.broadcast("toast", { text: word, kind: state === "done" ? "info" : "warn" });
-    emitGameEvent(this.room, { type: "worldEvent", eventId: ev.id, kind: ev.kind, state, pos: ev.pos, playerIds: paid });
+    emitGameEvent(this.room, { type: "worldEvent", eventId: ev.id, kind: ev.kind, state, pos: ev.pos, playerIds: shares.map((a) => a.id) });
     const [lo, hi] = WORLD_EVENT_RULES.gapS;
     this.nextAt = now + ms(lo + this.rng() * (hi - lo));
+  }
+
+  /**
+   * One player's share, through the NPC system's payout queue (npc/payouts.ts): one transaction per
+   * share, a few at most per tick, retried with backoff when the save fails, keyed by event and
+   * account so it never pays twice. It pays only the life that earned it, still in the room; the
+   * share's `worldEvent` and toast go out after it commits.
+   */
+  private payShare(ev: LiveEvent, a: PlayerActor, now: number) {
+    const xp = worldEventXp(ev.kind, ev.level);
+    const coins = worldEventCoins(ev.kind, ev.level);
+    const msg: WorldEventMsg = { ...this.msg(ev), xp, coins };
+    const npcs = npcSystemOf(this.room);
+    const who = recipientOf(a);
+    const commit = () => {
+      const p = npcs ? stillEligible(npcs.world, who) : this.room.actors.get(who.sid) ?? null;
+      if (!p || p.dead || p.char.lifeStartedAt !== who.life) return () => {}; // left, died or reborn: forfeited
+      let show = (): void => {};
+      this.room.persist([p], () => {
+        show = this.room.addXp(p, xp);
+        p.char.coins += coins;
+        this.room.saveActor(p);
+      });
+      return () => {
+        show();
+        p.youDirty = true;
+        p.client.send("worldEvent", msg);
+        p.client.send("toast", { text: `${ev.name} · your share: +${xp} XP · +${coins} ◎`, kind: "xp" });
+      };
+    };
+    const key = `event:${this.room.roomId}:${ev.id}:${who.userId}`;
+    if (npcs) return npcs.payouts.queue(key, `world event ${ev.id} share for ${who.userId}`, commit, now);
+    try {
+      commit()(); // no NPC system (no event can run without one): one try
+    } catch {
+      // a failed save pays nothing
+    }
   }
 
   private dissolveAll(ev: LiveEvent, now: number) {
@@ -506,6 +529,7 @@ export class WorldEventSystem implements RoomSystem {
   }
 
   private broadcast(ev: LiveEvent) {
+    ev.sentPos = ev.pos;
     this.room.broadcast("worldEvent", this.msg(ev));
   }
 

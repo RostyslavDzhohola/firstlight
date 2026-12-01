@@ -11,6 +11,7 @@ import { dealDamage } from "../src/world/combat.ts";
 import { MODE } from "../src/world/npc/npc.ts";
 import { npcSystemOf } from "../src/world/npc/index.ts";
 import { WORLD_EVENT_RULES, worldEventsOf } from "../src/world/worldEvents.ts";
+import { PAYOUT_RETRY } from "../src/world/npc/payouts.ts";
 import { safeLeave, startServer } from "./helpers.ts";
 import { bot, dropSocket, harness, me, serverRoom, sleep, tpAndWait, until, type Bot } from "./quest-helpers.ts";
 
@@ -165,6 +166,7 @@ describe("world events: payouts", () => {
     await clear(a, guards.slice(0, 2));
     await clear(c, guards.slice(2));
     await until("done", () => lastEvent(a)?.state === "done" && lastEvent(c)?.state === "done");
+    await until("shares", () => lastEvent(a)?.xp !== undefined && lastEvent(c)?.xp !== undefined); // each after its save commits
     const xp = worldEventXp("skyfall", ev.level);
     expect(lastEvent(a)).toMatchObject({ xp, coins: worldEventCoins("skyfall", ev.level), progress: guards.length, goal: guards.length });
     await until("paid", () => a.you.coins !== before.ac && c.you.xp !== before.c);
@@ -186,10 +188,9 @@ describe("world events: payouts", () => {
     await sleep(300);
     expect(ev.state).toBe("waiting"); // nobody in the ring: nothing spawns
     expect(ev.npcs.size).toBe(0);
-    for (const b of [a, c]) {
-      await tpAndWait(b, ev.pos);
-      b.send("admin", { cmd: "unprotect" });
-    }
+    // Both step in within one tick (one admin teleport after the other could let the first wave rise for one).
+    for (const b of [a, c]) serverRoom(b).relocate(actor(b), ev.pos);
+    for (const b of [a, c]) b.send("admin", { cmd: "unprotect" });
     await until("live", () => lastEvent(a)?.state === "live" && ev.wave === 1);
     // Two inside: base + perPlayer × 2.
     expect(ev.npcs.size).toBe(Math.min(WORLD_EVENT_RULES.surge.cap, WORLD_EVENT_RULES.surge.base + 2 * WORLD_EVENT_RULES.surge.perPlayer));
@@ -198,8 +199,58 @@ describe("world events: payouts", () => {
     await until("second wave", () => ev.wave === 2, 8000);
     await clear(c, [...ev.npcs].filter((id) => !npcSystemOf(serverRoom(a))!.npcs.get(id)?.dead));
     await until("done", () => lastEvent(a)?.state === "done" && lastEvent(c)?.state === "done", 8000);
+    await until("shares", () => lastEvent(a)?.xp !== undefined && lastEvent(c)?.xp !== undefined);
     expect(lastEvent(a).xp).toBe(worldEventXp("surge", ev.level));
     expect(lastEvent(c).xp).toBe(worldEventXp("surge", ev.level));
+  });
+
+  it("a share whose save fails is retried from the payout queue and paid once, after it commits", async () => {
+    WORLD_EVENT_RULES.timeScale = 0.05;
+    WORLD_EVENT_RULES.surge.waves = 1;
+    const retry = [...PAYOUT_RETRY.delaysMs];
+    PAYOUT_RETRY.delaysMs = [150, 300, 450];
+    try {
+      const a = await bot("surge_retry", "arcadia");
+      a.send("admin", { cmd: "worldEvent", args: { start: "surge" } });
+      await until("waiting", () => lastEvent(a)?.state === "waiting");
+      const ev = [...sys(a).events.values()][0]!;
+      await tpAndWait(a, ev.pos);
+      a.send("admin", { cmd: "unprotect" });
+      await until("live", () => ev.wave === 1);
+      const room = serverRoom(a);
+      const save = room.saveActor.bind(room);
+      let failures = 0;
+      room.saveActor = ((x: Parameters<typeof save>[0]) => {
+        if (failures < 1) {
+          failures++;
+          throw new Error("disk I/O error (test)");
+        }
+        return save(x);
+      }) as typeof room.saveActor;
+      const before = { xp: actor(a).char.xp, coins: actor(a).char.coins };
+      await clear(a, ev.npcs);
+      await until("done", () => events(a).some((m) => m.state === "done"), 8000);
+      await until("paid after the retry", () => events(a).some((m) => m.state === "done" && m.xp !== undefined), 4000);
+      expect(failures).toBe(1);
+      expect(actor(a).char.coins - before.coins).toBe(worldEventCoins("surge", ev.level));
+      await sleep(1200); // past every retry: never paid twice
+      expect(events(a).filter((m) => m.xp !== undefined)).toHaveLength(1);
+      expect(actor(a).char.coins - before.coins).toBe(worldEventCoins("surge", ev.level));
+      room.saveActor = save;
+    } finally {
+      PAYOUT_RETRY.delaysMs = retry;
+    }
+  });
+
+  it("herd: its marker follows the herd as it walks (2 m from what was last told)", async () => {
+    WORLD_EVENT_RULES.timeScale = 0.25; // 6 m/s: 1.5 m a step, under the 2 m the marker moves by
+    const a = await bot("herd_marker", "meridian");
+    a.send("admin", { cmd: "worldEvent", args: { start: "herd" } });
+    await until("live", () => lastEvent(a)?.kind === "herd" && lastEvent(a)?.state === "live");
+    const n0 = events(a).length;
+    await sleep(1500);
+    const moves = events(a).slice(n0).filter((m) => m.state === "live").map((m) => m.pos.join(","));
+    expect(new Set(moves).size).toBeGreaterThanOrEqual(2);
   });
 
   it("surge: everyone walking out of the ring fails it after the grace, dissolving the wave", async () => {
@@ -247,6 +298,7 @@ describe("world events: payouts", () => {
     await tpAndWait(a, ev.to!);
     await until("done", () => lastEvent(a)?.state === "done", 10_000);
     expect(ev.progress).toBeGreaterThanOrEqual(WORLD_EVENT_RULES.herd.keep);
+    await until("share", () => lastEvent(a)?.xp !== undefined);
     expect(lastEvent(a).xp).toBe(worldEventXp("herd", ev.level));
   });
 });

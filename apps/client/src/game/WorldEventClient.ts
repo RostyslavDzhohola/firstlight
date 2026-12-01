@@ -26,6 +26,10 @@ const _up = new THREE.Vector3();
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _y = new THREE.Vector3(0, 1, 0);
+const _dir = new THREE.Vector3();
+const _mid = new THREE.Vector3();
+const _q2 = new THREE.Quaternion();
+const _spin = new THREE.Quaternion();
 const LAY_FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 const RING = new THREE.Color(EVENT_COLOUR).multiplyScalar(2.2);
 const RING_DONE = new THREE.Color(0.5, 1.6, 0.8);
@@ -107,20 +111,28 @@ class WorldEventClient implements ClientSystem {
     window.dispatchEvent(new CustomEvent("fl:worldEvent", { detail: m }));
   }
 
+  /** Nothing drawn and no strip: the frame has nothing to do until an event arrives. */
+  private idle = false;
+
   update(_dt: number, now: number) {
     const g = this.game;
     this.book.prune(now);
+    if (this.book.events.size === 0) {
+      if (this.idle) return;
+      this.idle = true; // one pass to clear the markers and the strip, then nothing per frame
+    } else this.idle = false;
     const serverNow = Date.now() + g.net.serverOffset;
-    const list = [...this.book.events.values()].map((e) => e.msg).slice(0, MAX);
     let falling = 0;
-    list.forEach((m, i) => {
+    let i = 0;
+    for (const { msg: m } of this.book.events.values()) {
+      if (i >= MAX) break;
       _p.set(m.pos[0], m.pos[1], m.pos[2]);
       _up.copy(_p).normalize();
       _q.setFromUnitVectors(_y, _up);
       // The ground ring: the event's radius (a skyfall's cache spot is small: show 1.5×).
       const r = m.kind === "skyfall" ? Math.max(4, m.radius * 1.5) : m.radius;
       const pulse = 1 + Math.sin(now / 260) * 0.03;
-      _m.compose(_a.copy(_p).addScaledVector(_up, 0.25), _q.clone().multiply(LAY_FLAT), _s.set(r * pulse, r * pulse, 40));
+      _m.compose(_a.copy(_p).addScaledVector(_up, 0.25), _q2.copy(_q).multiply(LAY_FLAT), _s.set(r * pulse, r * pulse, 40));
       this.rings.setMatrixAt(i, _m);
       this.rings.setColorAt(i, m.state === "done" ? RING_DONE : isOver(m) ? RING_OFF : RING);
       // The beam over it (7 m column scaled up): seen from across the land.
@@ -136,22 +148,23 @@ class WorldEventClient implements ClientSystem {
         const t = Math.max(0, Math.min(1, 1 - (m.endsAt - serverNow) / total));
         _a.set(m.from[0], m.from[1], m.from[2]);
         _b.copy(_a).lerp(_p, t * t); // speeding up as it falls
-        _m.compose(_b, _q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(_y, now / 200)), _s.set(5, 5, 5));
+        _m.compose(_b, _q2.copy(_q).multiply(_spin.setFromAxisAngle(_y, now / 200)), _s.set(5, 5, 5));
         this.cache.setMatrixAt(falling, _m);
         this.cache.setColorAt(falling, TRAIL);
         // Trail: a long column from 120 m behind the cache to it.
-        const dir = _a.clone().sub(_b);
+        const dir = _dir.copy(_a).sub(_b);
         const len = Math.min(dir.length(), 160);
         dir.normalize();
-        const mid = _b.clone().addScaledVector(dir, len / 2);
-        _m.compose(mid, new THREE.Quaternion().setFromUnitVectors(_y, dir), _s.set(4, len / 7, 4));
+        _mid.copy(_b).addScaledVector(dir, len / 2);
+        _m.compose(_mid, _q2.setFromUnitVectors(_y, dir), _s.set(4, len / 7, 4));
         this.trail.setMatrixAt(falling, _m);
         this.trail.setColorAt(falling, TRAIL);
         falling++;
       }
-    });
-    this.rings.count = list.length;
-    this.beams.count = list.length;
+      i++;
+    }
+    this.rings.count = i;
+    this.beams.count = i;
     this.cache.count = falling;
     this.trail.count = falling;
     for (const m of [this.rings, this.beams, this.cache, this.trail]) {
