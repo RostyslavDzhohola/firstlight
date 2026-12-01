@@ -4,6 +4,33 @@
 **Resume protocol:** SPEC §0. Read this file, check running tasks, continue at the first unchecked item.
 **Paused 2026-10-14 20:10 CDT by the owner:** their open requests (blinking, weapons, creeps, dodge delay, email-first sign-in, voice/radio removal, 3D characters, ElevenLabs SFX, pad outposts) are in the workspace handoff `../HANDOFF.md` (outside the repo). Start there.
 
+**The 2026-11-23 expansion run and the 2026-12-01 online-readiness loop (branch `expanse/integration`,
+protocol 8, props 8, migration 15; NOT deployed):** the story chains and their cast, world events, open
+races, the duel ring in Portus, regions and wildlife, twenty Blender-built wild sites on five planets (the
+nine of 2026-11-13, the Quietfall Wreck on Lumen, seven from the worlds lane and Scoria's three), and
+Scoria, the sixth body, with the Kilnwright. Then a readiness loop for real people playing together:
+- **Fixed:** Portus disconnected every browser while its world was building (the client asked for world
+  events Portus doesn't run, and the room had no handler; rooms now drop unknown messages, D-online-1);
+  Granny Gust's survival medal came late, which was also `granny.test.ts`'s 50 % flake (D-online-2); a
+  MAX_CLIENTS above 40 split a copy at 40 (the room now locks at matchmaking's cap); JW.2 and J-story
+  were stale after the integration.
+- **Two people together:** journey J10.1 (two guests in two browsers: see each other, a phrase, a party
+  while a duel offer stands, a duel to a knock-out, Scoria together) passes on both renderers in ~34 s;
+  J9.1, J-story, JW.1, JW.2 and J10.1 are now in the deploy gate (D-online-3).
+- **Load (local, quiet M1, `tools/bots` with `--metrics`, 120 s; Scoria 180 s):** tick p95 at most
+  4.8 ms (Arcadia, 40 bots firing) against the 50 ms tick, max 13 ms; 80 and 100 bots in one Portus copy
+  stay under 2.4 ms p95, and what grows is each player's download (~11 KB/s at 40, ~21 at 80, ~26 at 100:
+  everyone in view sees everyone). RSS 190 → 337 MB over seven runs with the heap flat (49–118 MB); no
+  server errors. A browser in the loaded Scoria copy drew all 40 others at a steady 60 fps (p95 16.7 ms,
+  no frame over 50 ms), no console errors.
+- **Gate (`pnpm e2e:gate`, 2026-12-01, local, quiet machine):** WebGL2 47/47; WebGPU 45/46, the one miss
+  J4.3 walking into an outpost house on its way to the waypoint (the journey now walks round it and passed
+  4/4 on rerun). The run before hit 429s from the funnel ingest's per-address limit on smoke and Jfail.8
+  (fixed, D-online-4). `pnpm typecheck` clean, `pnpm balance` 898/898 in band, Vitest 3,313 passed with
+  one load-sensitive wait in `scoria.test.ts` that passes alone.
+- **Before a deploy:** protocol 8 and props 8 are already bumped; migration 15 runs on boot (back up
+  `game.db`); upload the Scoria scatter and site assets with the client.
+
 **The 2026-11-13 run (pull request #89, protocol 7, props 7, migrations 11–14; NOT deployed):** one
 overnight run in lanes, each built by Claude Opus 5.5, reviewed by GPT-6.1 Sol (`docs/reviews/2026-11-13-*`,
 a fixes table per finding; the three new public surfaces were reviewed three times), fixed by a second
@@ -13,8 +40,8 @@ Opus pass and merged by Claude Fable 5.2. What it adds:
   the camera out; journey J8.1 on both renderers (D-view-*, D-fix-view-*). Camera out of walls and the
   head (#34), the jump after a Skipstep (#78), the Kappa's block stance (#76), long weapons carried clear
   of the head (#63).
-- **Places:** nine Blender-built wild sites, three per planet (watchtowers you climb, ruins, a shrine, a
-  cave, a landmark each), with a guardian, a pack in a level band, a chest and a once-per-life discovery
+- **Places:** nine Blender-built wild sites then, three per planet (twenty now: see the 2026-11-23 run
+  above; watchtowers you climb, ruins, a shrine, a cave, a landmark each), with a guardian, a pack in a level band, a chest and a once-per-life discovery
   (#72; content §3.7, D-world-*). **Lumen**, Arcadia's moon: a fifth body with a quarter of the gravity,
   reached by a portal on Dawnpad, its own creatures, guide and mission; sky bodies now orbit (#5, #6;
   content §3.8, D-sky-*).
