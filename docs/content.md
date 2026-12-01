@@ -863,7 +863,7 @@ radius + 40 m of the boss arena, never on a site's footprint.
 | Herd (Woolback Migration) | 6 Woolbacks walk 170 m at 1.5 m/s with 3 Dusk Wolves 14 m behind; while any wolf lives one woolback falls every 13 s | failed below 3 woolbacks, done on arrival with 3+ (hard stop 360 s) | wolf hunters within 60 m and everyone within 30 m of the herd on arrival |
 
 Event creatures pay nothing per kill (no XP, coins, drops: `spawned.reason "event"`). Each paid player
-gets one share: XP = share × XP from the level to the next (rounded to 5), coins = per-level × level.
+gets one share, saved on its own (a failed save is retried a few times, never paid twice), for the life that earned it: XP = share × XP from the level to the next (rounded to 5), coins = per-level × level.
 
 | Kind | XP share | Coins per level | Usual minutes (balance) | Level 3 / 7 / 9 / 13 / 17 |
 |---|---|---|---|---|
@@ -882,7 +882,10 @@ ring 26 m from the pad, 9 rings round a 45–65 m loop (Cinder Lap 45 m, on a ba
 above the lava and dry 6 m either side), a finish ring 9 m beside the start (10 rings), radius 4.5 m
 (Lumen 5 m), called off after 150 s (Salt Mile 160 s, Cinder Lap 140 s). Judged like the race missions (`ringJudge.ts`). No reward but the clock: a
 person's best per course is saved (`race_time`, migration 15) and the top 10 shown at the start line;
-agents, test accounts and load bots run but never rank. The session board shows this copy's 5 fastest.
+agents, test accounts, load bots and an admin's sandbox run but never rank. Being put somewhere by the server
+(a teleport, fast travel) mid-run ends it ("moved"); a Skipstep counts along its own path. Every world copy's
+board reads the saved times again when another copy saves a best or a ban changes, and at least every 30 s.
+The session board shows this copy's 5 fastest.
 
 **Duel ring** (`content/duels.ts`, server `world/duels.ts`). In Portus at town (−15, −23), radius 7 m.
 Exactly two players in the ring get an offer (20 s); both accept (**]** accepts, **[** declines: keys of
@@ -1073,7 +1076,8 @@ first ring), `defend` (E lights a beacon; hold its ring while waves arrive; outs
 the grace the attempt fails) and `collect` (walk over every piece; optionally timed from the first). Failing
 (time, death, leaving the ring, a dropped connection) ends the attempt; the mission stays accepted, so you try again. Waves pay nothing
 and belong to their runner: they come straight for the defender (sensed through cover within 60 m), never target or hurt
-anyone else, and nobody else's hits land on them.
+anyone else, and nobody else's hits land on them. A room holds at most 18 wave creatures (all defenders together):
+when a wave doesn't fit, the rest rise as space frees up and the hold clock waits meanwhile (the strip says so).
 
 | # | Planet / giver | Type | Name | Exact objective | Rec. Lv | Reward | Routes the player toward |
 |---|---|---|---|---|---|---|---|
