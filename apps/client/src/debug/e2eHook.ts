@@ -918,10 +918,18 @@ export function installE2eHook(win: Window & typeof globalThis): void {
       bosses: npcs.filter((n) => n.tier === "boss"),
       npcCount: room?.state.npcs?.size ?? 0,
       // Other players in this copy (journeys run side by side in one copy: don't shoot through them).
+      // `drawn`: their avatar is in the scene, shown, within 3 m of where the server has them; `plate`:
+      // their nameplate is on screen (it shows only while they are in view and within range).
       players: (() => {
         const out: Record<string, unknown>[] = [];
+        const avatars = (g as { avatars?: Map<string, { root: { visible: boolean; position: { x: number; y: number; z: number } } }> }).avatars;
+        const plates = new Set<string>();
+        for (const e of document.querySelectorAll<HTMLElement>(".fl-plate")) if (Number(e.style.opacity || 1) > 0.05) plates.add(e.firstChild?.textContent ?? "");
         room?.state.players?.forEach((o, id) => {
-          if (id !== room.sessionId) out.push({ id, name: o.name, dead: (o.flags & PF.DEAD!) !== 0, ...target(o.x, o.y, o.z) });
+          if (id === room.sessionId) return;
+          const av = avatars?.get(id);
+          const drawn = !!av && av.root.visible && Math.hypot(av.root.position.x - o.x, av.root.position.y - o.y, av.root.position.z - o.z) < 3;
+          out.push({ id, name: o.name, dead: (o.flags & PF.DEAD!) !== 0, drawn, plate: plates.has(o.name), ...target(o.x, o.y, o.z) });
         });
         return out;
       })(),

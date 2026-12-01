@@ -114,7 +114,7 @@ export interface Snap {
   bosses?: Npc[];
   npcCount?: number;
   /** Other players in this copy (journeys run side by side). */
-  players?: (Target & { id: string; name: string; dead: boolean })[];
+  players?: (Target & { id: string; name: string; dead: boolean; drawn: boolean; plate: boolean })[];
 }
 /** One row of the server's `npc list` (apps/server/src/world/npc/NpcSystem.ts). */
 export interface ServerNpc {
@@ -519,7 +519,7 @@ export class Player {
    * Walk toward a target until `arrived`, steering round structures and props with the colliders
    * (clearance) and, if still stuck, backing off and side-stepping. False on timeout.
    */
-  async walkTo(target: (s: Snap) => Target | null, arrived: (s: Snap) => boolean, opts: { timeoutMs?: number; sprint?: boolean; avoidPortal?: boolean } = {}) {
+  async walkTo(target: (s: Snap) => Target | null | Promise<Target | null>, arrived: (s: Snap) => boolean, opts: { timeoutMs?: number; sprint?: boolean; avoidPortal?: boolean } = {}) {
     const until = Date.now() + (opts.timeoutMs ?? 30_000);
     const trail: number[][] = [];
     let stuck = 0;
@@ -528,7 +528,7 @@ export class Player {
     while (Date.now() < until) {
       const s = await this.snap();
       if (arrived(s)) return true;
-      const t = target(s);
+      const t = await target(s);
       if (!t) return false;
       // Inside a walled outpost or town with the target beyond its wall, the walk slides along the
       // palisade without getting closer (150 s on Arcadia's): no 2 m of progress in 8 s there, and it
