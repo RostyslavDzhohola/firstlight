@@ -75,10 +75,15 @@ function parse(req: Request): Record<string, unknown> | null {
 
 const str = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
 
+/** The request carries our tools' secret (D-home-6): one of our test runs, not a person. */
+function fromOurTools(req: Request): boolean {
+  const tool = req.headers["x-loadtest-secret"];
+  return typeof tool === "string" && !!tool && !!ingestConfig.loadtestSecret && safeEqual(tool, ingestConfig.loadtestSecret);
+}
+
 /** The kind a new visit gets, from this request alone (fixed for the visit's life). */
 function kindAtIssue(req: Request, body: Record<string, unknown> | null): VisitKind {
-  const tool = req.headers["x-loadtest-secret"];
-  if (typeof tool === "string" && tool && ingestConfig.loadtestSecret && safeEqual(tool, ingestConfig.loadtestSecret)) return "test";
+  if (fromOurTools(req)) return "test";
   const a = req.headers[AGENT_HEADER];
   if (a === "1" || a === "true") return "agent";
   return body?.auto === true ? "test" : "person";
@@ -121,6 +126,9 @@ export function mountFunnelIngest(app: Express, dbOf: () => Db | null = currentD
     const ip = directRequestIp(req);
     return ip ? banKey(ip) : "unknown";
   };
+  // Our test runs (the journeys, one address, dozens of fresh browsers in ten minutes) skip the
+  // per-address limits; the overall and per-visit ones still hold them.
+  const perAddress = (lim: WindowLimiter, req: Request) => fromOurTools(req) || lim.take(addr(req));
   const slow = (res: Response) => res.status(429).json({ error: "slow down" });
   // Switched off: 204, nothing read, nothing stored.
   const on = (_req: Request, res: Response, next: () => void) => (funnelConfig.enabled ? next() : void res.set("Cache-Control", "no-store").status(204).end());
@@ -130,7 +138,7 @@ export function mountFunnelIngest(app: Express, dbOf: () => Db | null = currentD
     res.set("Cache-Control", "no-store");
     const db = dbOf();
     if (!db) return void res.json({ off: true });
-    if (!visitAll.take("all") || !visitIp.take(addr(req))) return void slow(res);
+    if (!visitAll.take("all") || !perAddress(visitIp, req)) return void slow(res);
     const m = parse(req);
     const now = Date.now();
     // The same browser again: the same visit (id, kind and start) while it is renewable.
@@ -146,7 +154,7 @@ export function mountFunnelIngest(app: Express, dbOf: () => Db | null = currentD
     limits();
     const db = dbOf();
     if (!db) return void res.json({ done: [], off: true });
-    if (!funnelAll.take("all") || !funnelIp.take(addr(req))) return void slow(res);
+    if (!funnelAll.take("all") || !perAddress(funnelIp, req)) return void slow(res);
     const m = parse(req);
     if (!m || !Array.isArray(m.steps)) return void res.status(400).json({ error: "bad body" });
     const now = Date.now();
@@ -191,7 +199,7 @@ export function mountFunnelIngest(app: Express, dbOf: () => Db | null = currentD
     limits();
     const db = dbOf();
     if (!db) return void res.status(204).end();
-    if (!errorAll.take("all") || !errorIp.take(addr(req))) return void slow(res);
+    if (!errorAll.take("all") || !perAddress(errorIp, req)) return void slow(res);
     const m = parse(req);
     if (!m) return void res.status(400).json({ error: "bad body" });
     const now = Date.now();

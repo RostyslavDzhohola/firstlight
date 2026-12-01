@@ -200,6 +200,19 @@ describe("test and agent visits are counted apart (review #5)", () => {
 });
 
 describe("the ingest is bounded (review #1)", () => {
+  it("our test runs (the tools' secret) skip the per-address visit limit; the overall one still holds", async () => {
+    const s = await start();
+    ingestConfig.loadtestSecret = TOOL_SECRET;
+    INGEST.visitsGlobal = INGEST.visitsPerIp * 3;
+    const ip = { "x-real-ip": "203.0.113.51", "x-loadtest-secret": TOOL_SECRET };
+    let issued = 0;
+    for (let i = 0; i < INGEST.visitsPerIp * 4; i++) if ((await post(s, "/api/visit", {}, ip)).status === 200) issued++;
+    expect(issued).toBe(INGEST.visitsGlobal);
+    // A guessed secret is a person's address like any other.
+    const guess = { "x-real-ip": "203.0.113.52", "x-loadtest-secret": "whatever" };
+    expect((await post(s, "/api/visit", {}, guess)).status).toBe(429); // the overall limit is spent
+  });
+
   it("a flood from one address: a few visits, each at most MAX_VISIT_ROWS rows, then refusals", async () => {
     const s = await start();
     const ip = { "x-real-ip": "203.0.113.50" };
