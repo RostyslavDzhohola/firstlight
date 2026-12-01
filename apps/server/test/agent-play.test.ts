@@ -292,7 +292,11 @@ describe("agents: trials", () => {
     await a.skipTutorial();
     const first = a.observe();
     expect(first.hunt).toMatchObject({ name: "The Three Gleams", gleams: 0, of: 3, vaultOpened: false, curator: { id: "curator", name: "Sela Marchbank" }, vault: { id: "vault" } });
-    expect(first.offers.map((m) => [m.id, m.type, m.from])).toEqual([["T1", "race", "Sela Marchbank"], ["T2", "defend", "Sela Marchbank"], ["T3", "collect", "Sela Marchbank"]]);
+    expect(first.offers.map((m) => [m.id, m.type, m.from])).toEqual([
+      ["T1", "race", "Sela Marchbank"], ["T2", "defend", "Sela Marchbank"], ["T3", "collect", "Sela Marchbank"],
+      // The story's openers in Portus (later chain steps wait for the one before).
+      ["XW1", "find", "Bramwell Holt"], ["P1", "collect", "Maren Kettle"],
+    ]);
     expect(first.summary).toContain("curator Sela Marchbank");
     expect(await a.takeMissions()).toMatchObject({ ok: false, reason: "too far", hint: "moveTo('curator') first" });
     expect(await a.moveTo("curator")).toMatchObject({ ok: true, corrections: 0 });

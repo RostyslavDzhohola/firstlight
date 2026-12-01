@@ -181,6 +181,8 @@ const SPELL_HELP: Record<string, string> = {
   glasswing: "a shell that soaks up damage for 4 s.",
 };
 const TRIAL_IDS = MISSIONS.filter(isTrialType).map((m) => m.id as string);
+/** "A4 (collect, arcadia), …": every mission with a timed run (the Gleams trials, A4/H4 and the story's ring, defend and collect steps). */
+const TRIAL_HELP = MISSIONS.filter(isTrialType).map((m) => `${m.id} (${m.type}, ${m.body})`).join(", ");
 const TARGET_HELP = "an id from firstlight_observe (creature, player or loot pile), or: guide, curator, vault, shop, portal:<body>, pad:<n>, pad (nearest), gate, safe (nearest safe zone), mission:<id> (where that mission leads now)";
 
 function sessionFile(url: string, name: string): string | undefined {
@@ -481,7 +483,7 @@ export const TOOLS: readonly ToolDef[] = [
       additionalProperties: false,
       required: ["mission"],
       properties: {
-        mission: { type: "string", description: "A4 (collect, Arcadia), H4 (defend, Hollowmere), T1 (race, Arcadia), T2 (defend, Hollowmere), T3 (timed collect, Meridian).", enum: TRIAL_IDS },
+        mission: { type: "string", description: `${TRIAL_HELP}.`, enum: TRIAL_IDS },
         seconds: { type: "number", description: "Give up after this long (default: the objective's time plus the walk there).", minimum: 5, maximum: 600 },
         retreatBelow: { type: "number", description: "defend: stop fighting under this fraction of max HP (default 0.25).", minimum: 0.05, maximum: 0.95 },
       },

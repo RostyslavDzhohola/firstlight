@@ -17,6 +17,7 @@ import { BODY_IDS, type BodyId } from "@firstlight/shared";
 import { SHOP, itemName } from "@firstlight/shared/content/items";
 import { GLEAMS, gleamsWon } from "@firstlight/shared/content/gleams";
 import { isTrialType as isTrial, MISSION_BY_ID, missionGoal, missionsFrom, type MissionDef } from "@firstlight/shared/content/missions";
+import { canTake } from "@firstlight/shared/content/chains";
 import { AETHER, aetherAt, castBlock, FROSTBLOOM, SPELL_BY_ID, SPELL_INDEX, SPELLS, WISHFALL } from "@firstlight/shared/content/spells";
 import { buildStats, nodeLine, reloadMs, spellCooldownS, spendRefusal, TREE, weaponHeat } from "@firstlight/shared/content/tree";
 import { STARTER_STATS, starterMove } from "@firstlight/shared/content/starters";
@@ -885,9 +886,10 @@ export class FirstlightAgent {
         ...(timed ? { trial: this.observedTrial(m, def, now) } : {}),
       };
     });
-    const have = new Set((you?.missions ?? []).map((m) => m.id));
+    // Offers are what you could take now: a story chain's later steps wait for the one before (chains.ts).
+    const held = you?.missions ?? [];
     const offers = w.givers.flatMap((g) =>
-      missionsFrom(g.def.id).filter((m) => !have.has(m.id)).map((m) => ({ id: m.id as string, name: m.name, type: m.type as string, objective: m.objective, levels: `${m.recLevel[0]}-${m.recLevel[1]}`, from: g.def.name })),
+      missionsFrom(g.def.id).filter((m) => canTake(m, held)).map((m) => ({ id: m.id as string, name: m.name, type: m.type as string, objective: m.objective, levels: `${m.recLevel[0]}-${m.recLevel[1]}`, from: g.def.name })),
     );
     const hunt: Observation["hunt"] = {
       name: GLEAMS.name,
@@ -1860,8 +1862,10 @@ export class FirstlightAgent {
     if (!w.givers.length) return { ok: false, reason: "no guide here" };
     const near = w.givers.map((g) => ({ g, d: groundDistance(this.walker.p, g.pos) })).sort((a, b) => a.d - b.d)[0]!;
     if (near.d > 2.8) return { ok: false, reason: "too far", distance: round1(near.d), hint: near.g.def.look === "guide" ? "moveTo('guide') first" : "moveTo('curator') first" };
-    const have = new Set((this.you?.missions ?? []).map((m) => m.id));
-    const want = missionsFrom(near.g.def.id).filter((m) => !have.has(m.id) && (!ids || ids.includes(m.id)));
+    const held = this.you?.missions ?? [];
+    const have = new Set(held.map((m) => m.id));
+    // All on offer (a chain's locked steps left out), or the ids asked for (the server answers a locked one).
+    const want = missionsFrom(near.g.def.id).filter((m) => (ids ? !have.has(m.id) && ids.includes(m.id) : canTake(m, held)));
     if (!want.length) return { ok: true, taken: [], note: "nothing new to take", active: this.guideTalk().active };
     const t0 = Date.now();
     for (const m of want) {
