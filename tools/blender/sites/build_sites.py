@@ -44,6 +44,9 @@ PAL = {
     "rust": (0.52, 0.27, 0.14), "steel": (0.50, 0.52, 0.55), "steel_dk": (0.30, 0.31, 0.33), "hazard": (0.86, 0.68, 0.10),
     "amber": (1.0, 0.62, 0.12), "hull": (0.43, 0.46, 0.50), "hull_dk": (0.28, 0.30, 0.33), "cream": (0.82, 0.78, 0.68),
     "chest_wood": (0.40, 0.24, 0.12), "chest_band": (0.72, 0.56, 0.22),
+    # Lumen (lane worlds, 2026-11-23): pale regolith, pearl panels, dark glass; cold blue light.
+    "regolith": (0.62, 0.62, 0.64), "regolith_dk": (0.44, 0.44, 0.47), "pearl": (0.86, 0.87, 0.90), "glass": (0.12, 0.16, 0.22),
+    "moonblue": (0.55, 0.75, 1.0), "thatch": (0.66, 0.55, 0.30), "sail": (0.86, 0.82, 0.70),
 }
 
 def jitter_col(c, rng, amt=0.10):
@@ -824,7 +827,243 @@ def m_hull():
     k.lookout = [8.0, 0.0, 11.0]
     return k
 
-BUILDERS = [a_watchtower, a_ruin, a_arch, h_shrine, h_cave, h_tree, m_relay, m_depot, m_hull]
+
+# ------------------------------------------------------------------------------------------ lane worlds (2026-11-23)
+# Seven more sites: two per planet and one on Lumen. Three are halls you walk into (one shared builder,
+# each planet's materials), one a round observatory you walk into on Lumen.
+
+def hall(name, seed, wall, wall2, floor, roof, beam, glow, wear, W=10.0, D=14.0, h=4.2, chest_pal=("chest_wood", "chest_band"), broken=0.0):
+    """A hall you walk into: walls with a door in the front (south, -Y), buttresses, a pitched roof on
+    beams, two rows of pillars down the nave with lamps, and the chest against the back wall. `broken`
+    (0..1) leaves holes in the roof. Solids: every wall, buttress and pillar, the roof slab above."""
+    k = Kit(name, seed, wear=wear)
+    rng = k.rng
+    hw, hd, t, door = W / 2, D / 2, 0.6, 1.5
+    # Back and side walls (down to 1 m under the ground), with buttresses.
+    k.box((0, hd, (h - 1.0) / 2), (W + t, t, h + 1.0), wall)
+    k.sbox(0, hd, (W + t) / 2, t / 2, -2.0, h)
+    for sx in (-1, 1):
+        k.box((sx * hw, 0, (h - 1.0) / 2), (t, D, h + 1.0), wall)
+        k.sbox(sx * hw, 0, t / 2, D / 2, -2.0, h)
+        for yy in (-hd + 1.2, 0.0, hd - 1.2):
+            k.box((sx * (hw + 0.55), yy, (h - 1.6) / 2), (0.9, 1.0, h + 0.4), wall2, taper=0.75)
+            k.sbox(sx * (hw + 0.55), yy, 0.45, 0.5, -2.0, h - 0.6)
+    # Front wall either side of the door, a lintel over it (2.7 m clear), a timber frame.
+    seg = hw - door
+    for sx in (-1, 1):
+        cx = sx * (door + seg / 2)
+        k.box((cx, -hd, (h - 1.0) / 2), (seg + t, t, h + 1.0), wall)
+        k.sbox(cx, -hd, (seg + t) / 2, t / 2, -2.0, h)
+        k.box((sx * door, -hd - 0.4, 1.45), (0.32, 0.32, 2.9), beam)
+    k.box((0, -hd, 2.7 + (h - 2.7) / 2), (2 * door + 0.2, t, h - 2.7), wall)
+    k.sbox(0, -hd, door + 0.1, t / 2, 2.7, h)
+    k.box((0, -hd - 0.4, 2.95), (2 * door + 0.8, 0.36, 0.32), beam)
+    # Floor slabs inside.
+    for i in range(int(D / 2)):
+        y = -hd + 1.0 + i * 2.0
+        k.box((0, y, 0.03), (W - 0.4, 1.9, 0.1), floor, wear=False, amt=0.12)
+    # Roof: two slopes on tie beams; `broken` drops some panels.
+    pitch = 1.8
+    ang = math.degrees(math.atan2(pitch, hw))
+    span = math.hypot(hw, pitch) + 0.6
+    n = 5
+    for sx in (-1, 1):
+        for i in range(n):
+            if broken and rng.random() < broken:
+                continue
+            y = -hd - 0.3 + (D + 0.6) * (i + 0.5) / n
+            k.box((sx * hw / 2, y, h + pitch / 2 + 0.1), (span, (D + 0.6) / n - 0.05, 0.28), roof, ry=sx * ang, wear=False, amt=0.12)
+    for i in range(4):
+        y = -hd + D * (i + 0.5) / 4
+        k.box((0, y, h + 0.1), (W + 0.4, 0.3, 0.3), beam)
+        k.box((0, y, h + pitch / 2 + 0.1), (0.25, 0.25, pitch), beam)
+    k.box((0, 0, h + pitch + 0.15), (0.35, D + 0.8, 0.35), beam)
+    k.sbox(0, 0, hw + 0.6, hd + 0.6, h, h + pitch + 0.4)
+    # Pillars down the nave, a lamp on each.
+    for sx in (-1, 1):
+        for yy in (-hd / 2, 0.0, hd / 2):
+            x = sx * 3.0
+            k.cyl((x, yy, 0), 0.34, h, wall2, segs=8)
+            k.scyl(x, yy, 0.34, -2.0, h)
+            k.box((x - sx * 0.4, yy, 2.4), (0.22, 0.22, 0.3), glow, glow=True)
+    # Rubble and benches inside; the chest at the back.
+    for i in range(5):
+        x = (rng.random() - 0.5) * 4.0
+        y = -hd + 2.0 + rng.random() * (D - 5.0)
+        k.rock((x, y, 0.15), (0.6 + rng.random() * 0.6, 0.5 + rng.random() * 0.5, 0.4), wall2, seed=seed + i)
+    k.chest_at(0, hd - 1.4, rz=0, pal=chest_pal)
+    for (x, y) in ((0, 1.5), (-1.3, -2.5), (1.3, 3.5), (-3.0, -hd - 3.0), (3.0, -hd - 3.5)):
+        k.guard(x, y)
+    k.lookout = [0.0, 0.0, h + pitch]
+    return k
+
+def a_mill():
+    """Thistledown Mill: a limestone windmill on a rise, its thatch cap slipped and two sails left,
+    a millstone and a low yard wall."""
+    k = Kit("a_mill", 611, wear=("moss", 0.45, 0.5))
+    rng = k.rng
+    k.cyl((0, 0, -1.5), 3.0, 11.0, "lime", segs=12, r2=2.2)
+    k.scyl(0, 0, 3.0, -2.0, 9.5)
+    k.cyl((0, 0, 9.5), 2.6, 2.8, "thatch", segs=12, r2=0.2, rx=8, wear=False)
+    for i in range(3):
+        k.box((0, -2.75 + 0.05 * i, 1.2 + i * 3.0), (0.9, 0.2, 1.2), "oak_dk", rx=-4)
+    k.box((0, -2.9, 1.1), (1.4, 0.3, 2.2), "oak")
+    hub = Vector((0, -2.6, 8.2))
+    for a in (20, 110, 250):
+        if a == 250:
+            # A broken sail lies in the grass.
+            k.box((4.5, -4.0, 0.15), (0.25, 6.0, 0.25), "oak", rz=35, wear=False)
+            k.box((5.2, -3.2, 0.12), (1.6, 4.2, 0.08), "sail", rz=35, wear=False)
+            continue
+        r = math.radians(a)
+        tip = hub + Vector((math.cos(r) * 6.5, -0.2, math.sin(r) * 6.5))
+        k.limb(tuple(hub), tuple(tip), 0.14, 0.1, "oak", segs=6, wear=False)
+        mid = hub + (tip - hub) * 0.6
+        k.box(tuple(mid), (1.5, 0.08, 4.2), "sail", ry=-(a - 90), wear=False)
+    k.cyl(tuple(hub + Vector((0, -0.2, -0.35))), 0.45, 0.7, "iron", segs=8, rx=90, wear=False)
+    # Millstone and sacks, the yard wall (broken), the chest by the door.
+    k.cyl((-4.2, -2.0, 0), 1.2, 0.45, "rock_a", segs=12)
+    k.sbox(-4.2, -2.0, 1.1, 1.1, -1.0, 0.45)
+    for i in range(3):
+        k.rock((3.0 + i * 0.6, 1.8, 0.3), (0.7, 0.5, 0.6), "cream", seed=611 + i, flat_bottom=True)
+    k.stone_wall((-7.5, 5.0), (7.5, 5.0), 1.2, 0.6, "lime_dk", top=lambda u: 1.2 if (u < 0.35 or u > 0.6) else 0.3, block=1.0)
+    k.sbox(0, 5.0, 7.5, 0.3, -1.0, 1.2)
+    k.chest_at(2.4, -3.8, rz=0)
+    for (x, y) in ((-4.5, -5.5), (4.5, -6.0), (-6.0, 1.0), (6.0, 1.5)):
+        k.guard(x, y)
+    k.lookout = [0.0, -4.5, 0.0]
+    return k
+
+def a_tollhall():
+    """The Old Toll Hall: the limestone hall where the road toll was kept, its roof half gone."""
+    return hall("a_tollhall", 612, "lime", "lime_dk", "rock_a_dk", "terra", "oak_dk", "teal", ("moss", 0.45, 0.5), broken=0.35)
+
+def h_stones():
+    """The Nine Stones: a ring of slate monoliths on a knoll, one pair still capped by its lintel, a
+    split altar in the middle with fen-light pooling in its crack."""
+    k = Kit("h_stones", 721, wear=("lichen", 0.4, 0.6))
+    rng = k.rng
+    R = 7.0
+    for i in range(9):
+        a = 2 * math.pi * i / 9 + 0.2
+        x, y = math.cos(a) * R, math.sin(a) * R
+        hh = 3.4 + rng.random() * 1.6 if i not in (4,) else 1.2
+        k.box((x, y, hh / 2 - 0.6), (1.2, 0.7, hh + 1.2), "slate" if i % 2 else "slate_lt", rz=math.degrees(a) + 90, taper=0.82)
+        k.sbox(x, y, 0.62, 0.38, -2.0, hh - 0.6, math.degrees(a) + 90)
+    a0, a1 = 2 * math.pi * 0 / 9 + 0.2, 2 * math.pi * 1 / 9 + 0.2
+    k.box(((math.cos(a0) + math.cos(a1)) * R / 2, (math.sin(a0) + math.sin(a1)) * R / 2, 3.8), (5.0, 0.8, 0.6), "slate_lt", rz=math.degrees((a0 + a1) / 2) + 90)
+    # The fallen ninth: a long stone in the grass outside the ring.
+    k.box((-2.0, -R - 2.2, 0.25), (4.0, 1.1, 0.7), "slate", rz=12)
+    k.sbox(-2.0, -R - 2.2, 2.0, 0.55, -1.0, 0.6, 12)
+    # The altar, split, glowing.
+    for sx in (-1, 1):
+        k.box((sx * 0.75, 0.0, 0.45), (1.3, 1.8, 0.9), "slate_lt", rz=sx * 4)
+    k.sbox(0, 0, 1.45, 0.95, -1.0, 0.9)
+    k.box((0, 0, 0.82), (0.18, 1.6, 0.1), "fen", glow=True)
+    for i in range(6):
+        a = rng.random() * 2 * math.pi
+        r = 2.0 + rng.random() * 3.0
+        k.cyl((math.cos(a) * r, math.sin(a) * r, 0), 0.04, 0.25, "bone", segs=5, wear=False)
+        k.cyl((math.cos(a) * r, math.sin(a) * r, 0.24), 0.16, 0.1, "fen", segs=6, r2=0.04, glow=True)
+    k.chest_at(0, 2.4, rz=180, pal=("blackoak", "iron"))
+    for (x, y) in ((-3.0, -2.5), (3.0, -2.0), (-3.5, 2.5), (3.5, 3.0), (0.0, -4.5)):
+        k.guard(x, y)
+    k.lookout = [0.0, 0.0, 0.9]
+    return k
+
+def h_crypt():
+    """The Weeping Crypt: a black-slate burial hall you walk into, its roof whole, lit by fen-lanterns."""
+    return hall("h_crypt", 722, "slate", "slate_lt", "bark_dk", "slate", "blackoak", "fen", ("moss_dk", 0.35, 0.7), W=9.0, D=13.0, h=3.8, chest_pal=("blackoak", "iron"), broken=0.0)
+
+def m_pumpworks():
+    """Pumpworks Nine: an Oversight pump station gone dry, three rusted tanks on a concrete pad, a
+    nodding pump frozen mid-stroke, pipes, hazard rails and an amber beacon still turning."""
+    k = Kit("m_pumpworks", 831, wear=None)
+    rng = k.rng
+    k.box((0, 0, -0.4), (16.0, 12.0, 1.0), "concrete", wear=False, amt=0.05)  # walkable: no solid (its top is the ground)
+    for i, (x, y) in enumerate(((-5.0, 2.5), (-1.0, 3.2), (3.0, 2.5))):
+        r, hh = 1.9, 5.0 + i * 0.6
+        k.cyl((x, y, 0.1), r, hh, "rust" if i != 1 else "steel_dk", segs=14)
+        k.cyl((x, y, hh + 0.1), r + 0.1, 0.25, "steel_dk", segs=14, wear=False)
+        for zz in (1.2, 2.8, 4.4):
+            k.cyl((x, y, zz), r + 0.05, 0.12, "hazard", segs=14, wear=False)
+        k.scyl(x, y, r, -1.0, hh + 0.35)
+    for (a, b) in (((-3.1, 2.5, 1.2), (-2.9, 3.2, 1.2)), ((0.9, 3.2, 0.8), (1.1, 2.5, 0.8)), ((3.0, 0.6, 0.4), (3.0, -3.5, 0.4)), ((3.0, -3.5, 0.4), (6.5, -3.5, 0.4))):
+        k.limb(a, b, 0.25, 0.25, "steel", segs=8, wear=False)
+    # The pump: an A-frame, a walking beam tilted mid-stroke, the horse head.
+    for sx in (-1, 1):
+        k.limb((-4.0 + sx * 0.9, -3.0, 0.1), (-4.0, -3.0, 3.6), 0.18, 0.14, "steel_dk", segs=6, wear=False)
+    k.box((-4.0, -3.0, 3.8), (6.0, 0.5, 0.5), "hazard", ry=-12, wear=False)
+    k.box((-1.2, -3.0, 4.35), (0.8, 0.6, 1.6), "steel_dk", ry=-12, wear=False)
+    k.box((-6.5, -3.0, 1.0), (1.6, 1.2, 1.6), "rust")
+    k.sbox(-4.0, -3.0, 3.2, 0.9, -1.0, 2.0)
+    # Hazard rails along the front, the beacon.
+    for x in (-7.5, -5.0, 5.0, 7.5):
+        k.cyl((x, -5.8, 0.1), 0.06, 1.1, "steel", segs=5, wear=False)
+    k.box((-6.25, -5.8, 1.15), (2.5, 0.08, 0.12), "hazard", wear=False)
+    k.box((6.25, -5.8, 1.15), (2.5, 0.08, 0.12), "hazard", wear=False)
+    k.cyl((-1.0, 3.2, 5.95), 0.3, 0.45, "amber", segs=8, glow=True)
+    k.chest_at(5.5, -1.0, rz=90, pal=("steel_dk", "hazard"))
+    for (x, y) in ((0.5, -2.5), (-2.0, -5.0), (2.5, -5.0), (6.0, 4.0), (-7.0, 4.5)):
+        k.guard(x, y)
+    k.lookout = [0.0, -4.0, 0.1]
+    return k
+
+def m_shelter():
+    """Shelter Seventeen: a poured-concrete Oversight shelter you walk into, its blast door jammed open."""
+    k = hall("m_shelter", 832, "concrete", "concrete_dk", "steel_dk", "concrete_dk", "steel_dk", "amber", None, W=10.0, D=14.0, h=4.0, chest_pal=("steel_dk", "hazard"))
+    # The blast door, jammed half-open to one side of the doorway, and hazard paint on the jambs.
+    k.box((-2.6, -7.9, 1.4), (2.4, 0.35, 2.8), "steel", rz=-18, wear=False)
+    k.sbox(-2.6, -7.9, 1.2, 0.2, -1.0, 2.8, -18)
+    for sx in (-1, 1):
+        k.box((sx * 1.5, -7.45, 0.6), (0.34, 0.34, 1.2), "hazard", wear=False)
+    return k
+
+def l_observatory():
+    """Stillwater Observatory: a round pearl-white hall on the moon you walk into, its dome cracked
+    open to Arcadia overhead, a dark telescope on its pier and cold blue lamps round the wall."""
+    k = Kit("l_observatory", 941, wear=None)
+    rng = k.rng
+    Ri, Ro, H = 6.0, 6.7, 3.6
+    segs = 14
+    for i in range(segs):
+        a0 = 2 * math.pi * i / segs - math.pi / 2 + math.pi / segs
+        am = a0 + math.pi / segs
+        if abs(math.atan2(math.sin(am + math.pi / 2), math.cos(am + math.pi / 2))) < 0.3:
+            continue  # the door, south
+        rm = (Ri + Ro) / 2
+        x, y = math.cos(am) * rm, math.sin(am) * rm
+        chord = 2 * Ro * math.sin(math.pi / segs) + 0.1
+        k.box((x, y, (H - 1.0) / 2), (Ro - Ri, chord, H + 1.0), "pearl" if i % 2 else "regolith", rz=math.degrees(am), wear=False, amt=0.04)
+        k.sbox(x, y, (Ro - Ri) / 2, chord / 2, -2.0, H, math.degrees(am))
+        # Dome petals leaning in; a few missing (the crack).
+        if i in (3, 4, 9):
+            continue
+        k.box((math.cos(am) * (Ri - 1.5), math.sin(am) * (Ri - 1.5), H + 1.15), (3.8, chord * 0.92, 0.22), "pearl", rz=math.degrees(am), ry=36, wear=False, amt=0.04)
+        k.box((math.cos(am) * (Ri - 0.2), math.sin(am) * (Ri - 0.2), H * 0.7), (0.2, 0.3, 0.4), "moonblue", glow=True)
+    k.sbox(0, 0, Ro, Ro, H + 0.6, H + 3.4)
+    # Door frame.
+    for sx in (-1, 1):
+        k.box((sx * 1.6, -Ri - 0.4, 1.5), (0.35, 0.6, 3.0), "regolith_dk", wear=False)
+    k.box((0, -Ri - 0.4, 3.1), (3.6, 0.6, 0.35), "regolith_dk", wear=False)
+    # Floor ring, the telescope on its pier.
+    k.cyl((0, 0, -0.05), Ri - 0.1, 0.12, "regolith_dk", segs=segs, wear=False)
+    k.cyl((0, 1.0, 0), 0.7, 1.4, "regolith", segs=10)
+    k.scyl(0, 1.0, 0.7, -1.0, 1.4)
+    k.limb((0, 1.0, 1.4), (0, 3.4, 4.2), 0.5, 0.42, "glass", segs=10, wear=False)
+    k.cyl((0, 3.45, 4.25), 0.45, 0.06, "moonblue", segs=10, rx=-50, glow=True)
+    for i in range(6):
+        a = rng.random() * 2 * math.pi
+        r = 7.5 + rng.random() * 3.0
+        k.rock((math.cos(a) * r, math.sin(a) * r, 0.2), (1.2, 1.0, 0.7), "regolith", seed=941 + i)
+    k.chest_at(0, Ri - 1.3, rz=0, pal=("glass", "moonblue"))
+    for (x, y) in ((-2.0, -2.0), (2.0, -2.5), (-3.0, 2.0), (-3.0, -Ri - 3.5), (3.0, -Ri - 3.0)):
+        k.guard(x, y)
+    k.lookout = [0.0, 0.0, 0.1]
+    return k
+
+BUILDERS = [a_watchtower, a_ruin, a_arch, h_shrine, h_cave, h_tree, m_relay, m_depot, m_hull,
+            a_mill, a_tollhall, h_stones, h_crypt, m_pumpworks, m_shelter, l_observatory]
 
 # ------------------------------------------------------------------------------------------ scene
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -916,7 +1155,8 @@ json.dump(manifest, open(os.path.join(OUT, "sites.json"), "w"), indent=1)
 
 # Export: one GLB per planet (its prefabs at the origin, one node each: LOD0, LOD1, glow). No normals:
 # the client shades the faces flat from screen derivatives, which halves the bytes.
-for body, prefix in (("arcadia", "a_"), ("hollowmere", "h_"), ("meridian", "m_")):
+# Lumen: its own prefabs (l_) and the hauler hull its wreck reuses.
+for body, prefix in (("arcadia", ("a_",)), ("hollowmere", ("h_",)), ("meridian", ("m_",)), ("lumen", ("l_", "m_hull"))):
     bpy.ops.object.select_all(action="DESELECT")
     for n, objs in objects.items():
         if n.startswith(prefix):

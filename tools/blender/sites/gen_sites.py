@@ -3,7 +3,7 @@ import json, sys, hashlib
 src, glb_dir, out = sys.argv[1], sys.argv[2], sys.argv[3]
 data = json.load(open(src))
 h = hashlib.sha256()
-for body in ("arcadia", "hollowmere", "meridian"):
+for body in ("arcadia", "hollowmere", "meridian", "lumen"):
     h.update(open(f"{glb_dir}/sites_{body}.glb", "rb").read())
 h.update(json.dumps(data, sort_keys=True).encode())
 version = h.hexdigest()[:16]

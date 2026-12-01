@@ -124,11 +124,15 @@ export interface Npc extends NpcActor {
   unreachBy?: { id: string; since: number };
   /** Golden Hopbit / Ticket #000 bookkeeping. */
   egg?: { follower: string | null; since: number; walker?: string; walkFrom?: V3; walkDir?: V3 };
+  /** The food chain (#15): a Dusk Wolf hunting a Woolback (its id) until the hunt gives up. */
+  hunt?: { prey: string; until: number } | null;
   /**
    * Raised by a wrong egg-puzzle answer (reason "egg", key = egg id) or an admin staged scene (reason
-   * "stage"): capped per player and room, they expire, and share one repeat-kill decay key.
+   * "stage"): capped per player and room, they expire, and share one repeat-kill decay key. World
+   * events' guards, waves, herds and wolves (reason "event", key = event id, userId "") pay nothing
+   * per kill: the event pays its share when it ends (worldEvents.ts).
    */
-  spawned: { reason: "egg" | "stage" | "trial"; key: string; userId: string } | null;
+  spawned: { reason: "egg" | "stage" | "trial" | "event"; key: string; userId: string } | null;
   /** Dissolves (no rewards) at this time; 0 = never. Egg penalty and stage spawns expire. */
   expiresAt: number;
   dead: boolean;

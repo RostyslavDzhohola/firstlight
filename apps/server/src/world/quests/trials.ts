@@ -18,6 +18,7 @@ import { actorPos, type PlayerActor } from "../actors.ts";
 import { holdRegen } from "../combat.ts";
 import type { V3 } from "../geometry.ts";
 import { npcSystemOf } from "../npc/index.ts";
+import { ringCentre, ringPassedAt } from "../ringJudge.ts";
 import type { QuestSystem } from "./QuestSystem.ts";
 
 export const TRIAL_RULES = {
@@ -216,37 +217,13 @@ export class TrialLogic {
     else this.racers.delete(a.id);
   }
 
-  /** Index of the first segment of `pts` (from `from`) that passes through the ring at `c`, or -1. */
+  /** Index of the first segment of `pts` (from `from`) that passes through the ring at `c`, or -1 (ringJudge.ts). */
   private passedAt(c: V3, pts: readonly V3[], from: number, radius: number): number {
-    for (let i = Math.max(1, from); i < pts.length; i++) if (this.passes(c, pts[i - 1]!, pts[i]!, radius)) return i;
-    return -1;
+    return ringPassedAt(c, pts, from, radius, TRIAL_RULES.RING_LIFT);
   }
 
   private ringAt(id: string): V3 {
-    const g = this.q.pos(id);
-    const l = Math.hypot(g[0], g[1], g[2]);
-    const k = (l + TRIAL_RULES.RING_LIFT) / l;
-    return [g[0] * k, g[1] * k, g[2] * k];
-  }
-
-  /** Did the feet move through (or stand in) the ring at `c` between `a` and `b`? */
-  private passes(c: V3, a: V3, b: V3, radius: number): boolean {
-    // Feet are about RING_LIFT below the ring's centre when running through it: compare at chest height.
-    const lift = (v: V3): V3 => {
-      const l = Math.hypot(v[0], v[1], v[2]) || 1;
-      const k = (l + TRIAL_RULES.RING_LIFT) / l;
-      return [v[0] * k, v[1] * k, v[2] * k];
-    };
-    const A = lift(a);
-    const B = lift(b);
-    const d: V3 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
-    const dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-    let t = dd > 1e-9 ? ((c[0] - A[0]) * d[0] + (c[1] - A[1]) * d[1] + (c[2] - A[2]) * d[2]) / dd : 0;
-    t = Math.max(0, Math.min(1, t));
-    const x = A[0] + d[0] * t - c[0];
-    const y = A[1] + d[1] * t - c[1];
-    const z = A[2] + d[2] * t - c[2];
-    return Math.hypot(x, y, z) <= radius;
+    return ringCentre(this.q.pos(id), TRIAL_RULES.RING_LIFT);
   }
 
   private tickRace(a: PlayerActor, m: Mission, def: MissionDef, pts: readonly V3[], now: number) {

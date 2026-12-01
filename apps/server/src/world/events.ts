@@ -206,6 +206,37 @@ export interface TreeEvent {
   node: string | null;
 }
 
+/**
+ * A world event (worldEvents.ts) changed state: started ("falling" / "waiting" / "live"), or ended
+ * ("done": `playerIds` are the sessions it paid; "failed"; "gone": nobody came). Story missions can
+ * listen for a kind finishing on a body, or for a player among `playerIds`.
+ */
+export interface WorldEventEvent {
+  type: "worldEvent";
+  eventId: string;
+  kind: "skyfall" | "surge" | "herd";
+  state: "falling" | "waiting" | "live" | "done" | "failed" | "gone";
+  pos: V3;
+  playerIds: string[];
+}
+
+/** An open race (races.ts) finished: the runner's time, and whether it beat their best on this body. */
+export interface RaceFinishedEvent {
+  type: "raceFinished";
+  playerId: string;
+  course: string;
+  ms: number;
+  best: boolean;
+}
+
+/** A duel in Portus' ring (duels.ts) ended: winner and loser sessions (null winner: a draw or a walk-out). */
+export interface DuelEndedEvent {
+  type: "duelEnded";
+  winnerId: string | null;
+  loserId: string | null;
+  reason: "ko" | "time" | "left";
+}
+
 export type GameEvent =
   | SpellCastEvent
   | KillEvent
@@ -225,7 +256,10 @@ export type GameEvent =
   | SpawnRequestEvent
   | SiteDiscoveredEvent
   | MissionAcceptedEvent
-  | TreeEvent;
+  | TreeEvent
+  | WorldEventEvent
+  | RaceFinishedEvent
+  | DuelEndedEvent;
 
 export type GameEventHandler = (e: GameEvent) => void;
 

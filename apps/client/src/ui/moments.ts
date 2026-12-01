@@ -17,7 +17,7 @@ import { spellGains } from "../game/spellInfo.ts";
 import { playerMaxHp } from "@firstlight/shared/content/tree";
 import { HOTKEYS } from "../game/keys.ts";
 
-export type MomentKind = "level" | "spell" | "mission" | "trial" | "gleam" | "vault" | "medal" | "story";
+export type MomentKind = "level" | "spell" | "mission" | "trial" | "gleam" | "vault" | "medal" | "story" | "event";
 
 export interface Moment {
   kind: MomentKind;
@@ -186,6 +186,8 @@ export const MOMENT_SOUNDS: Readonly<Record<MomentKind, readonly SoundCue[]>> = 
   vault: [{ name: "portal", gain: 0.6, rate: 1.3 }, { name: "levelUp", gain: 0.8, rate: 0.8, at: 200 }, { name: "coins", at: 480 }],
   medal: [{ name: "levelUp", gain: 0.8, rate: 1.33 }, { name: "coins", gain: 0.7, rate: 0.8, at: 170 }],
   story: [{ name: "ward", gain: 0.45, rate: 0.9 }],
+  // World events (game/worldEvents.ts): a horn-like call when one starts, the coins when it pays.
+  event: [{ name: "portal", gain: 0.7, rate: 0.75 }, { name: "ward", gain: 0.45, rate: 0.9, at: 260 }],
 };
 
 // ------------------------------------------------------------------------------------------- queue

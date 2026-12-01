@@ -185,6 +185,8 @@ export type ClientMessages = {
    * "locked" (the node above isn't taken), "points", "dead", "nothing", "safe zone", "coins", "try again" (the save failed; nothing changed).
    */
   tree: { action: "spend"; node: string } | { action: "respec" };
+  /** The duel ring in Portus (content/duels.ts; at most 5 a second): accept or decline the offer you were made. */
+  duel: { action: "accept" | "decline" };
 };
 
 export interface SpeakMsg {
@@ -331,7 +333,88 @@ export type ServerMessages = {
   news: { kind: "gleam" | "vault"; name: string; mission?: string };
   /** A resident said a line (`speak`), rendered by the server, to everyone within 30 m. `to`: the session it answers. Older clients ignore it. */
   speech: { by: string; text: string; to?: string; line: string };
+  /** A world event (content/worldEvents.ts) started, moved, changed or ended; every event live on the body is sent again on join. Older clients ignore it. */
+  worldEvent: WorldEventMsg;
+  /** Your run on the body's open race course (content/races.ts), on every ring and at the end. Older clients ignore it. */
+  race: RaceMsg;
+  /** The open race course's board: the saved best times (people only) and this world copy's session bests. On join and on change. */
+  raceBoard: RaceBoardMsg;
+  /** The duel ring in Portus: its state for everyone on the body (offer, countdown, fight, over, idle). Older clients ignore it. */
+  duel: DuelMsg;
+  /** The duel ring's board: wins this session, most first. */
+  duelBoard: { rows: { name: string; wins: number }[] };
 };
+
+/**
+ * The duel ring's state. `a` and `b` are the two in it (session ids and names); `accepted` lists who
+ * has accepted an offer; `at` is the server time (ms epoch) the countdown ends (countdown) or the
+ * offer / fight runs out (offer, fight). `over`: `winner` (null: a draw), `reason`.
+ */
+export interface DuelMsg {
+  state: "idle" | "offer" | "countdown" | "fight" | "over";
+  a?: { id: string; name: string };
+  b?: { id: string; name: string };
+  accepted?: string[];
+  at?: number;
+  winner?: string | null;
+  reason?: "ko" | "time" | "left" | "declined";
+}
+
+/**
+ * A run on the open race course. `next` is the index of the ring to pass next (of `of` rings),
+ * `startedAt` the server time (ms epoch) the clock started, `ms` the finished time, `best` whether it
+ * beat your saved best, `ranked` whether it can be on the board (agents and test accounts can't).
+ */
+export interface RaceMsg {
+  course: string;
+  state: "running" | "done" | "failed";
+  next: number;
+  of: number;
+  startedAt: number;
+  limitMs: number;
+  ms?: number;
+  best?: boolean;
+  ranked?: boolean;
+  /** Failed: "time", "died", "left". */
+  reason?: string;
+}
+
+export interface RaceBoardMsg {
+  course: string;
+  name: string;
+  rows: { name: string; ms: number }[];
+  /** Fastest runs in this world copy since it opened (agents marked). */
+  session: { name: string; ms: number; agent?: boolean }[];
+}
+
+/**
+ * One world event as everyone on the body sees it. `pos` is where it is now (the landing spot, the
+ * ring's centre, the herd's middle); `from` is where a skyfall's trail starts, `to` a herd's goal.
+ * `endsAt` (server ms epoch): when a falling cache lands, or when the event ends if nobody comes.
+ * `progress`/`goal`: guards down, waves cleared, or herd left of how many. `xp`/`coins`: on `done`,
+ * sent to each paid player alone, their share.
+ */
+export interface WorldEventMsg {
+  id: string;
+  kind: "skyfall" | "surge" | "herd";
+  name: string;
+  blurb: string;
+  state: "falling" | "waiting" | "live" | "done" | "failed" | "gone";
+  pos: [number, number, number];
+  radius: number;
+  level: number;
+  /** The wild site it is near (its name), if any. */
+  near: string | null;
+  endsAt: number;
+  progress: number;
+  goal: number;
+  /** Surge: players inside the ring now. */
+  inside?: number;
+  from?: [number, number, number];
+  to?: [number, number, number];
+  xp?: number;
+  coins?: number;
+}
 
 /**
  * A timed-objective attempt (missions race / defend / collect). `leftMs` is the clock left when sent

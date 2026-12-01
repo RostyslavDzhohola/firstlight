@@ -60,6 +60,7 @@
 .fl-moment.is-gleam { --accent: #9ff3ff; }
 .fl-moment.is-gleam .fl-moment__t { letter-spacing: .14em; text-transform: uppercase; font-weight: 500; }
 .fl-moment.is-vault, .fl-moment.is-medal { --accent: var(--hero-gold); }
+.fl-moment.is-event { --accent: #ff9a5c; }
 .fl-moment.is-medal .fl-moment__icon, .fl-moment.is-vault .fl-moment__icon { background: linear-gradient(180deg, rgba(70, 44, 14, .8), rgba(24, 16, 8, .8)); }
 
 /* ---------------------------------------------------------------- arrival title card (upper middle; never takes input) */
@@ -89,6 +90,11 @@
 .fl-arrive__sub { display: flex; align-items: center; gap: calc(.8 * var(--u)); font: 500 var(--t-md)/1.2 var(--font-body); color: var(--paper); text-shadow: var(--hud-text-shadow); animation: fl-rise-in 600ms var(--ease-out) 520ms both; }
 .fl-arrive__sub i { width: 5px; height: 5px; transform: rotate(45deg); background: var(--c); box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
 .fl-arrive__sub b { padding: calc(.3 * var(--u)) calc(.6 * var(--u)) calc(.3 * var(--u)) calc(.78 * var(--u)); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); border-radius: var(--r-1); background: rgba(4, 7, 11, .6); font: 600 var(--t-xs)/1 var(--font-display); letter-spacing: .18em; text-transform: uppercase; color: #fff; text-shadow: none; }
+
+/* A region inside the world (#7, game/regionCard.ts): the same card, smaller and higher, briefer. */
+.fl-arrive.is-region { top: 11%; gap: calc(.4 * var(--u)); padding: calc(1.2 * var(--u)) calc(4 * var(--u)); }
+.fl-arrive.is-region .fl-arrive__name { --wm-size: clamp(calc(1.6 * var(--u)), 3vw, calc(2.8 * var(--u))); }
+.fl-arrive.is-region .fl-arrive__sub { font-size: var(--t-sm); font-style: italic; }
 
 /* ---------------------------------------------------------------- event feed (right column, under the minimap) */
 /* Lines may run wider than the column (there is only sky to their left); they never push the column itself. */

@@ -24,6 +24,8 @@ import { createControlsClient } from "./controls.ts";
 import { createMomentsClient } from "./MomentsClient.ts";
 import { createNextSteps } from "./NextStepsClient.ts";
 import { createTreeClient } from "./TreeClient.ts";
+import { createRegionCards } from "./regionCard.ts";
+import { createWildlife } from "./wildlifeClient.ts";
 
 export interface ClientSystem {
   update(dt: number, now: number): void;
@@ -74,3 +76,16 @@ CLIENT_SYSTEMS.push(createMissionObjects);
 CLIENT_SYSTEMS.push(createSiteCompass);
 // Progress lane (#81): the build tree panel (U, the pause menu), the level-up point toast and refusals.
 CLIENT_SYSTEMS.push(createTreeClient);
+// Wild lane (#7): the region card when you walk from one named region into another.
+CLIENT_SYSTEMS.push(createRegionCards);
+// Wild lane (#7): ambient wildlife (birds, grazers, fish rings, night insects) through the NPC part batcher.
+CLIENT_SYSTEMS.push(createWildlife);
+// Worlds lane (2026-11-23): world events (banner, feed, compass, map, the ring, beam and falling cache).
+import { createWorldEventClient } from "./WorldEventClient.ts";
+CLIENT_SYSTEMS.push(createWorldEventClient);
+// Worlds lane: the open race course (rings, start post, board panel, run strip, map star).
+import { createRaceClient } from "./RaceClient.ts";
+CLIENT_SYSTEMS.push(createRaceClient);
+// Worlds lane: the duel ring in Portus (the ring, the Y/N offer, the fight strip and the wins board).
+import { createDuelClient } from "./DuelClient.ts";
+CLIENT_SYSTEMS.push(createDuelClient);

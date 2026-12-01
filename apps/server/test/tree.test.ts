@@ -331,8 +331,8 @@ describe("build tree storage (migration 14)", () => {
       old.prepare("INSERT INTO funnel_step (subject, step, at) VALUES ('u:a', 'join', 5)").run();
       old.prepare("INSERT INTO funnel_day (day, metric, num, den) VALUES ('2026-11-12', 'kpi', 3, 4)").run();
       expect(old.prepare("SELECT name FROM sqlite_master WHERE name = 'character_tree'").get()).toBeUndefined();
-      expect(migrate(old)).toBe(14);
-      expect(old.pragma("user_version", { simple: true })).toBe(14);
+      expect(migrate(old)).toBe(MIGRATIONS.length); // later migrations (15: race times) run too
+      expect(old.pragma("user_version", { simple: true })).toBe(MIGRATIONS.length);
       ensureAccount(old, "u1");
       saveCharacter(old, "u1", row(["body_hardy"]));
       expect(loadCharacter(old, "u1")!.tree).toEqual(["body_hardy"]);

@@ -62,3 +62,12 @@ SYSTEM_FACTORIES.push(createResidentSpeech);
 SYSTEM_FACTORIES.push(createFunnelSystem);
 // Progress lane (#81): the build tree (spend, respec, `you.tree`); its effects are read where each number is used.
 SYSTEM_FACTORIES.push(createTreeSystem);
+// Worlds lane (2026-11-23): public world events (skyfall, surge, herd) on bodies in WORLD_EVENT_BODIES.
+import { createWorldEventSystem } from "./worldEvents.ts";
+SYSTEM_FACTORIES.push(createWorldEventSystem);
+// Worlds lane: the open race course on each body in RACE_COURSES, with its saved board (race_time).
+import { createRaceSystem } from "./races.ts";
+SYSTEM_FACTORIES.push(createRaceSystem);
+// Worlds lane: the duel ring in Portus (opt-in fights inside the safe town; nobody drops or dies).
+import { createDuelSystem } from "./duels.ts";
+SYSTEM_FACTORIES.push(createDuelSystem);

@@ -118,3 +118,20 @@ export function missionTargets(body: BodyId, missions: readonly { id: string; do
   }
   return out;
 }
+
+/**
+ * Stars other systems put on the map and the minimap (world events, open races, the duel ring):
+ * each source returns its targets when the map draws; `colour` tints the star.
+ */
+export interface MapGuide {
+  id: string;
+  dir: V3;
+  label: string;
+  colour: string;
+}
+export const mapGuides = new Set<() => MapGuide[]>();
+export function currentMapGuides(): MapGuide[] {
+  const out: MapGuide[] = [];
+  for (const g of mapGuides) out.push(...g());
+  return out;
+}

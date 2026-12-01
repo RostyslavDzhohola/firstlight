@@ -181,6 +181,8 @@ export class BodyRoom extends Room<{ state: BodyState; metadata: BodyRoomMetadat
   bodyDef!: BodyDef;
   terrain!: Terrain;
   readonly actors = new Map<string, PlayerActor>();
+  /** Systems that lift the safe zone for someone (duels.ts: the two fighters in Portus' ring), asked by safeNow. */
+  readonly unsafeFor = new Set<(a: PlayerActor, now: number) => boolean>();
   readonly npcActors = new Map<string, NpcActor>();
   readonly lingering = new Map<string, { actor: PlayerActor; until: number }>();
   private readonly piles = new Map<string, PileData>();
@@ -1545,6 +1547,7 @@ export class BodyRoom extends Room<{ state: BodyState; metadata: BodyRoomMetadat
    * into the town counts before the next tick (Codex round 2).
    */
   safeNow(a: PlayerActor, now: number): boolean {
+    for (const lifted of this.unsafeFor) if (lifted(a, now)) return false;
     const p = a.state;
     return isSafe(this.bodyDef, p.x, p.y, p.z) && (now >= a.combatUntil || inWalledZone(this.bodyDef, p.x, p.y, p.z));
   }

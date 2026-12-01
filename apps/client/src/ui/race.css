@@ -1,0 +1,9 @@
+/* Open races (game/RaceClient.ts): the board beside you at the start line, right of centre, under the
+   compass. Never takes input. Duels (game/DuelClient.ts) use the same panel for their ring's board. */
+.fl-raceboard { position: absolute; right: calc(3 * var(--u)); top: 26%; z-index: 1; min-width: calc(26 * var(--u)); max-width: calc(34 * var(--u)); padding: calc(1.2 * var(--u)) calc(1.6 * var(--u)); color: #fff4e0; text-shadow: var(--hud-text-shadow); pointer-events: none; }
+.fl-raceboard[hidden] { display: none; }
+.fl-raceboard__title { font: 600 var(--t-sm)/1.1 var(--font-display); letter-spacing: .22em; text-transform: uppercase; color: var(--hero-gold); }
+.fl-raceboard__sub { margin-top: calc(.6 * var(--u)); font: 500 var(--t-xs)/1.2 var(--font-body); color: var(--fog-4); }
+.fl-raceboard__rows { margin: calc(.4 * var(--u)) 0 0; padding: 0 0 0 calc(.2 * var(--u)); list-style: none; display: grid; gap: calc(.25 * var(--u)); font: 500 var(--t-sm)/1.2 var(--font-mono); }
+.fl-raceboard__rows.is-session { color: #cfe3ff; }
+@media (max-width: 720px) { .fl-raceboard { top: 34%; right: calc(1 * var(--u)); min-width: 0; } }

@@ -327,6 +327,7 @@ you, your weapon, what is attacking and a trial with a clock running stay.
 | `offers[]` | what the giver on this body still has: `id`, `name`, `type`, `objective`, `levels`, `from` (the guide, or Sela Marchbank) |
 | `hunt` | the Three Gleams: `name`, `gleams` won this life, `of` 3, `vaultOpened`, and in Portus `curator` and `vault` as places |
 | `events[]` | since your previous observation: `{ago, type, text}`; types `hit`, `hurt`, `kill`, `death`, `toast`, `denied`, `mission`, `shop`, `info`, `phrase`, `level`, `spell`, `trial` |
+| `worldEvents[]` | public world events on this body, nearest first: `id` (`event:<n>`), `name`, `kind` (`skyfall`, `surge`, `herd`), `state`, `level`, `progress`/`goal`, `radius`, `left` (s), `dist`, `bearing`, `what` (what to do). `moveTo("event")` walks to the nearest (a herd's target moves with it). Winning pays everyone who helped or stood there. |
 
 ## The library
 
