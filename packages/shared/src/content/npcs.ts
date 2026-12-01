@@ -95,6 +95,8 @@ export interface AttackDef {
   /** Double sweep (Hollow King P3): a second wedge this many seconds after the first. */
   repeatAfter?: number;
   repeatPhases?: number[];
+  /** The repeat strikes the same way again (the Kilnwright's second slam) rather than behind (the Hollow King's sweep). */
+  repeatSame?: boolean;
 }
 
 export type DropEntry =
@@ -617,7 +619,7 @@ export const NPC_DEFS: readonly NpcDef[] = [
     levels: [16, 16], hp: 24_000, hpFixed: true, armour: 0.25, speed: 1.7, runSpeed: 2.6, locomotion: "ground", radius: 3.8, height: 10.5,
     sight: 50, fov: 360, hearing: 50, pack: [1, 1], steadfast: true, respawn: "boss", model: "kilnwright",
     attacks: [
-      atk({ id: "ladle_slam", name: "Ladle Slam", shape: "line", weight: "heavy", damage: 85, fixed: true, telegraph: 1.1, length: 14, width: 5, knockback: 4, range: 14, cooldown: 6, recovery: 1.0 }),
+      atk({ id: "ladle_slam", name: "Ladle Slam", shape: "line", weight: "heavy", damage: 85, fixed: true, telegraph: 1.1, length: 14, width: 5, knockback: 4, range: 14, cooldown: 6, recovery: 1.0, repeatAfter: 0.7, repeatPhases: [3], repeatSame: true }),
       atk({ id: "cinder_spray", name: "Cinder Spray", shape: "bolt", weight: "light", damage: 26, fixed: true, telegraph: 0.8, count: 5, angle: 40, speed: 22, radius: 0.6, range: 30, minRange: 4, cooldown: 5 }),
       atk({ id: "slag_pool", name: "Slag Pool", shape: "circle", weight: "heavy", damage: 50, fixed: true, telegraph: 1.2, radius: 3, count: 3, range: 40, cooldown: 8, effect: { kind: "slow", seconds: 2, amount: 0.3 } }),
       atk({ id: "bellows_exhale", name: "Bellows Exhale", shape: "arc", weight: "heavy", damage: 25, fixed: true, telegraph: 1.1, radius: 20, angle: 90, ticks: 4, interval: 0.5, range: 20, cooldown: 10, phases: [2, 3], recovery: 0.9 }),

@@ -212,7 +212,7 @@ export function startAttack(sys: NpcSystem, n: Npc, index: number, target: Playe
   };
   if (a.repeatAfter && n.boss && sys.boss && (a.repeatPhases ?? []).includes(sys.boss.phase)) {
     at.repeatAt = at.resolveAt + a.repeatAfter * 1000;
-    at.repeatDir = [-dir[0], -dir[1], -dir[2]];
+    at.repeatDir = a.repeatSame ? [dir[0], dir[1], dir[2]] : [-dir[0], -dir[1], -dir[2]];
   }
   n.attack = at;
   sys.setMode(n, MODE.WINDUP, now, at.resolveAt);
