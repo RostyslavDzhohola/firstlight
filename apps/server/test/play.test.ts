@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Client } from "@colyseus/sdk";
+import { matchMaker } from "@colyseus/core";
 import type { Room } from "@colyseus/sdk";
 import type { Game } from "../src/app.ts";
 import { grantTravel, joinAs, playRequest, safeLeave, startServer, waitFor } from "./helpers.ts";
@@ -20,6 +21,13 @@ describe("entering the world", () => {
   it("rejects requests without a valid token", async () => {
     const res = await fetch(`http://127.0.0.1:${game.port}/api/play`, { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } });
     expect(res.status).toBe(401);
+  });
+
+  it("a copy locks at the seat cap matchmaking fills it to (MAX_CLIENTS), not a constant of its own", async () => {
+    const room = await joinAs(game, "u1", "arcadia");
+    rooms.push(room);
+    const live = matchMaker.getLocalRoomById(room.roomId) as unknown as { maxClients: number };
+    expect(live.maxClients).toBe(6);
   });
 
   it("rejects an unknown body", async () => {

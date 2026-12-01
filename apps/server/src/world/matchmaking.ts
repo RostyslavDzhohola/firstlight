@@ -159,7 +159,7 @@ export async function play(identity: Identity, input: PlayInput, limits: Matchma
       const used = new Set(mine.map((r) => (r.metadata as BodyRoomMetadata).copy));
       let copy = 0;
       while (used.has(copy)) copy++;
-      target = await matchMaker.createRoom("body", { body: input.body, copy, loadtest });
+      target = await matchMaker.createRoom("body", { body: input.body, copy, loadtest, maxClients: limits.maxClients });
     }
     queue.delete(identity.userId);
     if (agent) agentSeated(identity.agentClaim, target.roomId);

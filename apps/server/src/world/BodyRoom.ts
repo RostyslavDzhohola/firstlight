@@ -51,6 +51,8 @@ export interface BodyRoomOptions {
   sandbox?: string;
   /** …and still this generation (sandbox.ts Sandbox.id). */
   sandboxGen?: number;
+  /** The seat cap matchmaking fills copies to (MAX_CLIENTS); absent: NET.MAX_CLIENTS. */
+  maxClients?: number;
 }
 
 export interface BodyRoomMetadata {
@@ -262,6 +264,9 @@ export class BodyRoom extends Room<{ state: BodyState; metadata: BodyRoomMetadat
   }
 
   onCreate(options: BodyRoomOptions) {
+    // One cap: the room locks at the size matchmaking fills it to (a MAX_CLIENTS above 40 used to be
+    // refused by the room's own 40 and opened a second copy instead).
+    if (Number.isInteger(options.maxClients) && options.maxClients! > 0) this.maxClients = options.maxClients!;
     if (options.sandbox) {
       // /api/play opened the sandbox; from here on everything this room does runs inside it.
       const sb = sandboxOf(options.sandbox);
