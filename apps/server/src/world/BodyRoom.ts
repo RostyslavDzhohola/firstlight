@@ -1458,6 +1458,17 @@ export class BodyRoom extends Room<{ state: BodyState; metadata: BodyRoomMetadat
     void force;
   }
 
+  /**
+   * A changed 'you' goes out ahead of the state patch that carries the same change to everyone
+   * (worn cosmetics, level, a title). Patches run on Colyseus' own timer, started when the room is
+   * constructed, and the tick on another started at the end of `create`, so their order within a
+   * 50 ms period depends on how long the room took to build: a patch could show the change to
+   * others up to a tick before its owner's 'you' did.
+   */
+  onBeforePatch() {
+    for (const a of this.actors.values()) if (a.youDirty) this.sendYou(a);
+  }
+
   sendYou(a: PlayerActor) {
     a.youDirty = false;
     a.youLazy = false;
