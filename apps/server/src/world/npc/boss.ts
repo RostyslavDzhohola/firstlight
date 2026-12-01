@@ -91,6 +91,7 @@ const WEAK_VOLUMES: Record<string, { c: V3; r: number }> = {
   tidewrath: { c: [0, 2.1, 3.3], r: 1.4 }, // chest vent, open while Moored
   the_receiver: { c: [0, 9.6, -1.5], r: 1.9 }, // rear reactor hatch, open while kneeling (Asset Freeze / crane arm)
   hollow_king: { c: [0, 2.75, 0.3], r: 0.9 }, // rib cage, open 3 s after a pillar lands on him
+  kilnwright: { c: [0, 5.2, 1.6], r: 1.7 }, // the Crucible Core behind its chest ribs, open while Quenched (D-planet-5)
 };
 
 export class BossController {

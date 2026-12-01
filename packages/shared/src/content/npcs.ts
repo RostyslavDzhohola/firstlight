@@ -574,14 +574,14 @@ export const NPC_DEFS: readonly NpcDef[] = [
   // Bellows Priest lobs cinders from range and backs off when you close.
   {
     id: "slagling", name: "Slagling", planet: "scoria", family: "kilnborn", tier: "regular", temper: "hostile",
-    levels: [8, 14], hp: 20, speed: 2.6, runSpeed: 4.8, locomotion: "ground", radius: 0.4, height: 0.7, ...PERCEPTION,
+    levels: [8, 14], hp: 20, speed: 2.6, runSpeed: 4.8, locomotion: "ground", radius: 0.5, height: 0.95, ...PERCEPTION,
     pack: [4, 7], coinMult: 0.5, swarm: 24, respawn: "pack", model: "slagling",
     attacks: [atk({ id: "spatter", name: "Slag Spatter", shape: "leap", weight: "light", damage: 6, telegraph: 0.5, radius: 1.4, range: 3.5, cooldown: 1.4, recovery: 0.5 })],
     drops: [tonic(1 / 14)],
   },
   {
     id: "kiln_hound", name: "Kiln Hound", planet: "scoria", family: "kilnborn", tier: "regular", temper: "hostile",
-    levels: [9, 15], hp: 44, speed: 3.2, runSpeed: 6.8, locomotion: "ground", radius: 0.55, height: 1.1, ...PERCEPTION,
+    levels: [9, 15], hp: 44, speed: 3.2, runSpeed: 6.8, locomotion: "ground", radius: 0.7, height: 1.55, ...PERCEPTION,
     pack: [2, 3], howl: 0.8, respawn: "pack", model: "kiln_hound",
     attacks: [
       atk({ id: "furnace_dash", name: "Furnace Dash", shape: "charge", weight: "light", damage: 11, telegraph: 0.6, speed: 15, length: 14, width: 1.3, range: 12, minRange: 4, cooldown: 4.5, recovery: 0.6 }),
@@ -591,7 +591,7 @@ export const NPC_DEFS: readonly NpcDef[] = [
   },
   {
     id: "glassback", name: "Glassback", planet: "scoria", family: "kilnborn", tier: "heavy", temper: "hostile",
-    levels: [10, 16], hp: 90, shield: 70, speed: 1.4, runSpeed: 2.2, locomotion: "ground", radius: 0.9, height: 1.4, ...PERCEPTION,
+    levels: [10, 16], hp: 90, shield: 70, speed: 1.4, runSpeed: 2.2, locomotion: "ground", radius: 1.05, height: 1.7, ...PERCEPTION,
     pack: [1, 2], steadfast: true, respawn: "pack", model: "glassback",
     attacks: [
       atk({ id: "glass_ram", name: "Glass Ram", shape: "arc", weight: "heavy", damage: 20, telegraph: 1.0, radius: 2.6, angle: 70, knockback: 3, range: 2.4, cooldown: 4, recovery: 0.9 }),
@@ -601,7 +601,7 @@ export const NPC_DEFS: readonly NpcDef[] = [
   },
   {
     id: "bellows_priest", name: "Bellows Priest", planet: "scoria", family: "kilnborn", tier: "regular", temper: "hostile",
-    levels: [11, 16], hp: 38, speed: 2.2, runSpeed: 3.6, locomotion: "ground", radius: 0.5, height: 2.2, sight: 32, fov: 100, hearing: 14,
+    levels: [11, 16], hp: 38, speed: 2.2, runSpeed: 3.6, locomotion: "ground", radius: 0.55, height: 2.5, sight: 32, fov: 100, hearing: 14,
     preferRange: [14, 20], relocateWithin: 8, pack: [1, 2], respawn: "pack", model: "bellows_priest",
     attacks: [
       atk({ id: "cinder_lob", name: "Cinder Lob", shape: "circle", weight: "light", damage: 13, telegraph: 1.2, radius: 3, count: 2, track: true, lockLead: 0.5, range: 26, minRange: 5, cooldown: 3.4 }),
@@ -614,7 +614,7 @@ export const NPC_DEFS: readonly NpcDef[] = [
   // except while Quenched (both Sluice Valves held 3 s: 8 s kneeling, its Crucible Core open, ×1.5).
   {
     id: "kilnwright", name: "The Kilnwright", planet: "scoria", family: "boss", tier: "boss", temper: "hostile",
-    levels: [16, 16], hp: 24_000, hpFixed: true, armour: 0.25, speed: 1.7, runSpeed: 2.6, locomotion: "ground", radius: 2.4, height: 6.5,
+    levels: [16, 16], hp: 24_000, hpFixed: true, armour: 0.25, speed: 1.7, runSpeed: 2.6, locomotion: "ground", radius: 3.1, height: 8.5,
     sight: 50, fov: 360, hearing: 50, pack: [1, 1], steadfast: true, respawn: "boss", model: "kilnwright",
     attacks: [
       atk({ id: "ladle_slam", name: "Ladle Slam", shape: "line", weight: "heavy", damage: 85, fixed: true, telegraph: 1.1, length: 14, width: 5, knockback: 4, range: 14, cooldown: 6, recovery: 1.0 }),
