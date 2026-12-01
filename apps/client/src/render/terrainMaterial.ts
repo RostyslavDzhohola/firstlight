@@ -180,7 +180,7 @@ function build(layers: number, normals: boolean, fx: boolean): THREE.MeshStandar
       // Strong only on the lava's shore (the last metre above it); elsewhere faint, sparse veins (the
       // ridged channel's very top), so safe ground never reads as lava (lead review, 2026-12-01).
       const shore = smoothstep(1.2, 0.2, h);
-      lavaCracks = smoothstep(0.97, 0.995, coarse.b).mul(shore).add(smoothstep(0.992, 0.999, coarse.b).mul(0.12))
+      lavaCracks = smoothstep(0.97, 0.995, coarse.b).mul(shore).add(smoothstep(0.996, 1.0, fine.b).mul(nearFade).mul(0.04))
         .mul(float(1).sub(rockPx.mul(0.7))).mul(g.lava);
       // Moss where rock faces the sky.
       const mossPx = smoothstep(0.5, 0.78, slope.add(d2.mul(0.25))).mul(rockPx).mul(g.moss);

@@ -682,7 +682,7 @@ function kilnHound(): ModelDef {
       gcyl(EMBER, [0, 0.9, -0.96], [0.08, 0.6, 0.08], { r: [-1.1, 0, 0], a: "tail", pv: [0, 0.88, -0.68], i: 3.4 }),
       gsph(WHITEHOT, [0, 1.16, -1.2], [0.16, 0.16, 0.16], { a: "tail", pv: [0, 0.88, -0.68], i: 4 }),
     ],
-  }, 1.4);
+  }, 1.7);
 }
 
 /** An armoured crawler: a sloped shield of black glass outlined in white-hot seams across its front (tagged: it cracks and falls away), six legs, a molten belly. */
@@ -744,7 +744,7 @@ function bellowsPriest(): ModelDef {
  * weak point, open while Quenched). No horns, no fire whips, no crown.
  */
 function kilnwright(): ModelDef {
-  return scaled(kilnwrightBase(), 1.3);
+  return scaled(kilnwrightBase(), 1.6);
 }
 function kilnwrightBase(): ModelDef {
   const BRONZE = 0xb07a3a, BASALT = 0x4a403a, IRON = 0x5a524c, SLATS = 0x2a2420;

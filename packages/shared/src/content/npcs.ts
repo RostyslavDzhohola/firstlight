@@ -581,7 +581,7 @@ export const NPC_DEFS: readonly NpcDef[] = [
   },
   {
     id: "kiln_hound", name: "Kiln Hound", planet: "scoria", family: "kilnborn", tier: "regular", temper: "hostile",
-    levels: [9, 15], hp: 44, speed: 3.2, runSpeed: 6.8, locomotion: "ground", radius: 0.7, height: 1.55, ...PERCEPTION,
+    levels: [9, 15], hp: 44, speed: 3.2, runSpeed: 6.8, locomotion: "ground", radius: 0.85, height: 1.9, ...PERCEPTION,
     pack: [2, 3], howl: 0.8, respawn: "pack", model: "kiln_hound",
     attacks: [
       atk({ id: "furnace_dash", name: "Furnace Dash", shape: "charge", weight: "light", damage: 11, telegraph: 0.6, speed: 15, length: 14, width: 1.3, range: 12, minRange: 4, cooldown: 4.5, recovery: 0.6 }),
@@ -614,7 +614,7 @@ export const NPC_DEFS: readonly NpcDef[] = [
   // except while Quenched (both Sluice Valves held 3 s: 8 s kneeling, its Crucible Core open, ×1.5).
   {
     id: "kilnwright", name: "The Kilnwright", planet: "scoria", family: "boss", tier: "boss", temper: "hostile",
-    levels: [16, 16], hp: 24_000, hpFixed: true, armour: 0.25, speed: 1.7, runSpeed: 2.6, locomotion: "ground", radius: 3.1, height: 8.5,
+    levels: [16, 16], hp: 24_000, hpFixed: true, armour: 0.25, speed: 1.7, runSpeed: 2.6, locomotion: "ground", radius: 3.8, height: 10.5,
     sight: 50, fov: 360, hearing: 50, pack: [1, 1], steadfast: true, respawn: "boss", model: "kilnwright",
     attacks: [
       atk({ id: "ladle_slam", name: "Ladle Slam", shape: "line", weight: "heavy", damage: 85, fixed: true, telegraph: 1.1, length: 14, width: 5, knockback: 4, range: 14, cooldown: 6, recovery: 1.0 }),

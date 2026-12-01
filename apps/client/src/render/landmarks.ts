@@ -436,7 +436,7 @@ function scoria(radius: number): SilhouetteBuilder {
       const w = width * (0.45 + t * 1.1) * (0.85 + r() * 0.3);
       const x = lean * t * t * height + (r() - 0.5) * w * 0.4, z = (r() - 0.5) * w * 0.4;
       // Lit from beneath by the crater: hot at the foot, an ember glow fading up the lower half.
-      const hot = Math.max(0, 1 - t * (big ? 2.2 : 4));
+      const hot = Math.max(0, 1 - t * (big ? 1.5 : 4));
       const low = rgb(0x6a2a18, 1), mid = rgb(0x3a3230), high = rgb(0x5a5450);
       const top = t < 0.3 ? mid : high, bottom = hot > 0.25 ? rgb(0xc8501e) : t < 0.15 ? low : mid;
       puff(b, f, x, y, z, w, 0.7, top, bottom, hot > 0 ? [3.2 * hot, 0, STEADY] : [0, 0, 0], r);
@@ -459,19 +459,19 @@ function scoria(radius: number): SilhouetteBuilder {
 const anchorDirOf = (at: Parameters<typeof anchorDir>[1]) => anchorDir(BODIES.scoria, at);
 
 /** Past this distance (m) from Mount Bellows its skyline silhouette shows; nearer, the real terrain peak does. */
-export const BELLOWS_FAR = 620;
+export const BELLOWS_FAR = 540;
 
 /**
  * Mount Bellows' far silhouette (lead review, 2026-12-01): on an 850 m sphere a 250 m peak drops below
  * the horizon ~550 m out, and the terrain is drawn to 520 m. From farther away this stands in for it:
- * a dark cone ~1 km tall with lava runs flowing down its flanks and its summit lit by a glowing crater
+ * a dark cone ~800 m tall with lava runs flowing down its flanks and its summit lit by a glowing crater
  * under the plume, so the volcano owns the skyline from the far pads (only drawn beyond BELLOWS_FAR).
  */
 export function buildBellowsFar(radius: number): SilhouetteBuilder {
   const b = new SilhouetteBuilder();
   const dir = norm([...anchorDirOf(BODIES.scoria.peaks[0]!.at)] as V3);
   const f = new Frame(dir, radius, -30, 0);
-  const N = 48, H = 1000, RB = 700, RT = 80, CR = 60;
+  const N = 48, H = 820, RB = 400, RT = 70, CR = 52;
   const rock = rgb(0x221c1a), rockHi = rgb(0x3e3430), ash = rgb(0x5a504a), ember = rgb(0xff6a1a), white = rgb(0xffc060);
   const r = rng(0xbe110);
   const jag = Array.from({ length: N }, () => 0.92 + r() * 0.16);
@@ -488,13 +488,21 @@ export function buildBellowsFar(radius: number): SilhouetteBuilder {
   // from the crater: what a far viewer sees, since the crater itself is above their eye line only up close).
   const runGlow = (k: number): V3 => [2.6, k * 1.3, FLOW];
   const lip = (i: number): V3 => { const a = ((i % N) / N) * Math.PI * 2; return f.at(Math.cos(a) * CR, H - 50, Math.sin(a) * CR); };
+  // A point on the cone surface at a fractional segment `u` (0..N) and ring k, lifted `lift` off it.
+  const on = (k: number, u: number, lift = 1): V3 => {
+    const i = Math.floor(u), t = u - i, p0 = at(k, i), p1 = at(k, i + 1);
+    const q: V3 = [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, p0[2] + (p1[2] - p0[2]) * t];
+    const o = f.o;
+    return [o[0] + (q[0] - o[0]) * lift, o[1] + (q[1] - o[1]) * lift, o[2] + (q[2] - o[2]) * lift];
+  };
   for (let i = 0; i < N; i++) {
-    const run = i % 8 === 3;
     for (let k = 0; k + 1 < prof.length; k++) {
       const summit = k === prof.length - 2;
-      const c0 = run ? ember : shade[k]!, c1 = run || summit ? ember : shade[k + 1]!;
-      const g0 = run ? runGlow(k) : NONE, g1 = run ? runGlow(k + 1) : summit ? ([2.2, 0, STEADY] as V3) : NONE;
-      b.quad(at(k, i), at(k, i + 1), at(k + 1, i + 1), at(k + 1, i), c0, c0, c1, c1, g0, g0, g1, g1);
+      const c0 = shade[k]!, c1 = summit ? ember : shade[k + 1]!;
+      const g1 = summit ? ([2.2, 0, STEADY] as V3) : NONE;
+      b.quad(at(k, i), at(k, i + 1), at(k + 1, i + 1), at(k + 1, i), c0, c0, c1, c1, NONE, NONE, g1, g1);
+      // Lava runs: a narrow glowing ribbon down the middle of every eighth segment, just proud of it.
+      if (i % 8 === 3) b.quad(on(k, i + 0.44, 1.003), on(k, i + 0.56, 1.003), on(k + 1, i + 0.53, 1.003), on(k + 1, i + 0.47, 1.003), ember, ember, ember, ember, runGlow(k), runGlow(k), runGlow(k + 1), runGlow(k + 1));
     }
     // The crater: its inner wall glowing down to a white-hot floor under the plume.
     b.quad(at(prof.length - 1, i), at(prof.length - 1, i + 1), lip(i + 1), lip(i), ember, ember, ember, ember, [3, 0, STEADY], [3, 0, STEADY], [3.4, 0, STEADY], [3.4, 0, STEADY]);
