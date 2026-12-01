@@ -89,6 +89,7 @@ const glow = (c: number): WildPart[] => [{ g: "sph", m: "glow", p: [0, 0, 0], s:
 export const WILDLIFE: Record<BodyId, WildSpecies[]> = {
   portus: [],
   lumen: [],
+  scoria: [], // no ambient wildlife on the forge-world (D-planet-1); the Kilnborn are its life
   arcadia: [
     { id: "hedge_finch", name: "Hedge Finch", behaviour: "bird", parts: bird(0x7a5536, 0xe0a060, 0xf0c040), count: [4, 7], regions: ["meadow", "heath", "marsh", "wood"], size: 2.4 },
     { id: "clover_kit", name: "Clover Kit", behaviour: "grazer", parts: kit(0xb08a64, 0xeadcc4), count: [2, 4], regions: ["meadow", "heath", "marsh"], size: 1.6 },

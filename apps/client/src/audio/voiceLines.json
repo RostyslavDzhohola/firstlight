@@ -2,6 +2,22 @@
  "model": "Kokoro-82M v1.0 (kokoro-onnx 0.6.1, kokoro-v1.0.onnx fp32)",
  "kbps": 24,
  "lines": {
+  "amos_tallow.farewell.1": {
+   "k": "1ofrcl",
+   "ms": 4797
+  },
+  "amos_tallow.greet.1": {
+   "k": "17cul6h",
+   "ms": 4499
+  },
+  "amos_tallow.idle.1": {
+   "k": "vm9scj",
+   "ms": 4133
+  },
+  "amos_tallow.idle.2": {
+   "k": "1d0243p",
+   "ms": 4629
+  },
   "boss.hollow_king.defeat": {
    "k": "y2cfrq",
    "ms": 2851
@@ -13,6 +29,18 @@
   "boss.hollow_king.phase2": {
    "k": "abpk9s",
    "ms": 3447
+  },
+  "boss.kilnwright.defeat": {
+   "k": "1n0bn6a",
+   "ms": 3551
+  },
+  "boss.kilnwright.engage": {
+   "k": "1qeqls6",
+   "ms": 3823
+  },
+  "boss.kilnwright.phase2": {
+   "k": "1cruhbq",
+   "ms": 3407
   },
   "boss.the_receiver.defeat": {
    "k": "1ixmts",
@@ -1022,6 +1050,18 @@
    "k": "1xh855r",
    "ms": 3840
   },
+  "mission.S1": {
+   "k": "4atvag",
+   "ms": 5141
+  },
+  "mission.S2": {
+   "k": "txmwwu",
+   "ms": 5354
+  },
+  "mission.S3": {
+   "k": "q1jpy0",
+   "ms": 4736
+  },
   "mission.T1": {
    "k": "1otx8l5",
    "ms": 6208
@@ -1261,6 +1301,30 @@
   "odile.idle.3": {
    "k": "y2irjn",
    "ms": 3092
+  },
+  "orla_clinker.farewell.1": {
+   "k": "l0pfku",
+   "ms": 4180
+  },
+  "orla_clinker.greet.0": {
+   "k": "inn0pt",
+   "ms": 3988
+  },
+  "orla_clinker.greet.1": {
+   "k": "inn0pt",
+   "ms": 3988
+  },
+  "orla_clinker.greet.2": {
+   "k": "vubscp",
+   "ms": 4636
+  },
+  "orla_clinker.idle.1": {
+   "k": "t4p437",
+   "ms": 4222
+  },
+  "orla_clinker.idle.2": {
+   "k": "1xpzlbv",
+   "ms": 4573
   },
   "ostrow.farewell.1": {
    "k": "1w910vp",

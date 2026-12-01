@@ -17,9 +17,9 @@ import { safeLeave, startServer } from "./helpers.ts";
 import { bot, ground, harness, serverRoom, sleep, tpAndWait, until, type Bot } from "./quest-helpers.ts";
 
 describe("race courses", () => {
-  it("one per planet and the moon, ids unique, on dry gentle ground clear of walls, sites and the arena", () => {
+  it("one per planet (Scoria too) and the moon, ids unique, on dry gentle ground clear of walls, sites and the arena", () => {
     expect(new Set(RACE_COURSES.map((c) => c.id)).size).toBe(RACE_COURSES.length);
-    for (const id of ["arcadia", "hollowmere", "meridian", "lumen"] as const) expect(raceCourseOn(id)).toBeTruthy();
+    for (const id of ["arcadia", "hollowmere", "meridian", "lumen", "scoria"] as const) expect(raceCourseOn(id)).toBeTruthy();
     expect(raceCourseOn("portus")).toBeNull();
     for (const c of RACE_COURSES) {
       const t = createTerrain(c.body);

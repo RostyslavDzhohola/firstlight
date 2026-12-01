@@ -37,6 +37,7 @@ describe("breakable placement", () => {
       hollowmere: "e77ff916465dc60c96c4f077ecdac9bc43aa445340e7731e0b9065422420a431",
       meridian: "2ca88864f0932b20f98af59c971d04c94fa67144c737466d81b3710b859f43d5",
       lumen: "ba083c65da3d3535af94c1d3343751bf3249a6dad7f299097de4fa5f025b82a2", // new with Lumen (#6)
+      scoria: "0c37e3a14423b9108a3711b6b0628348f6f340a5ee58879ca89445b7ed51a321", // new with Scoria (D-planet-1)
     };
     for (const body of BODY_IDS) {
       const bytes = JSON.stringify(bodyBreakables(createTerrain(body)));

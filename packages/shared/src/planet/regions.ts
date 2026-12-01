@@ -69,6 +69,9 @@ export const REGION_KINDS: Record<BodyId, readonly RegionKind[]> = {
     K("mare", "Dark Mare", "Old lava, cold for an age.", 0.0, 0.9, 0x5a5854, 0.55, 0),
     K("uplands", "Pale Uplands", "Bright dust, deep silence.", 1.0, 0.0, 0xc4c0b8, 0.45, 0),
   ],
+  // Scoria (D-planet-1): none yet. Its ground colours are its own terrain's (basalt, ash, lava glow);
+  // region looks for it are a later, visual change.
+  scoria: [],
 };
 
 export interface RegionCell {

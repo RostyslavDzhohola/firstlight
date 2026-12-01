@@ -75,6 +75,8 @@ export interface GroundLook {
   /** Lichen (or dust, on Meridian) in patches on the scattered rocks: colour and amount 0..1. */
   lichen: number;
   lichenAmt: number;
+  /** Lava (Scoria): how strongly it lights its edges and glows through the ground's cracks. Absent = none. */
+  lava?: number;
 }
 
 export interface WaterLook {
@@ -192,5 +194,20 @@ export const WORLD_LOOKS: Record<BodyId, WorldLook> = {
     air: { shafts: 0, mist: 0, mistDawn: 0, mistColor: 0xffffff, mistTop: 6, fireflies: 0, fireflyA: 0xffffff, fireflyB: 0xffffff, fireflySize: 0.05, fireflyRise: 0, fireflyBlink: 1 },
     aerial: 0x20263a, aerialAmount: 0.15,
     stars: { warm: 0xffe8d0, cool: 0xd0e4ff, density: 1, gain: 1.5 },
+  },
+  // Scoria (D-planet-1): no grass. Black basalt and grey ash, glowing cracks in the flats, smoke-red
+  // cloud, lava for water, embers drifting up at night, distance going rust-red in the haze.
+  scoria: {
+    meadow: {
+      flowerShare: 0, flowerBase: 0, heads: [0x3a3634, 0x3a3634, 0x3a3634, 0x3a3634], eye: 0xff8a3a,
+      glow: [0, 0, 0, 0], stem: [1, 1, 1, 1], size: [0.5, 0.5, 0.5, 0.5],
+      lushRoot: 0x34302e, lushTip: 0x5e5854, dryRoot: 0x34302e, dryTip: 0x6a6460, pull: 0.5, dryBias: 1, height: 0.3, blade: 0.4, sheen: 0, under: 0, shore: 0,
+    },
+    clouds: { cover: 0.55, height: 380, scale: 1200, stretch: [1, 0.4, 0.9], lit: 0xd88a6a, shade: 0x2a1614, opacity: 0.7, speed: 1.4 },
+    ground: { rock: 0x2c2826, dirt: 0x4a4440, sand: 0x6a5a50, snow: 0x8a8480, snowLine: 999, moss: 0, mossColor: 0x000000, cracks: 1, lichen: 0x9a908a, lichenAmt: 0.3, lava: 1 },
+    water: { shore: 0xffe070, absorb: 0.9, mist: 0.35, mistColor: 0xff7a3a, glitter: 0, foam: 1 },
+    air: { shafts: 0.7, mist: 0.12, mistDawn: 0.2, mistColor: 0xc06a4a, mistTop: 7, fireflies: 0.9, fireflyA: 0xff8a2a, fireflyB: 0xffc050, fireflySize: 0.05, fireflyRise: 0.35, fireflyBlink: 0.6 },
+    aerial: 0x8a3a24, aerialAmount: 0.6,
+    stars: { warm: 0xffc8a0, cool: 0xffe0d0, density: 0.45, gain: 1 },
   },
 };

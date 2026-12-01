@@ -38,8 +38,10 @@ const outpostAt: [number, number] = [0, 0];
  * v6: round 2: the outposts' walls, gates, gate paths and new buildings kept clear too (D-b2-1).
  * v7: the wild sites (planet/wildSites.ts) keep a clearing round their footprints (D-world-2); Lumen's
  * props and breakables, and the clearing round Arcadia's second portal (D-sky-3).
+ * v8: the 2026-11-23 run: region undergrowth (regions.ts, #7, cosmetic kinds appended after each body's
+ * older rules), clearings round the seven new wild sites, and Scoria's props (D-planet-1).
  */
-export const PROPS_VERSION = 7;
+export const PROPS_VERSION = 8;
 
 /** Jitter range inside a candidate cell (fraction of the cell), and the face-edge margin. */
 export const PROP_JITTER_MIN = 0.15;
@@ -183,6 +185,14 @@ export const PROP_STYLES: Record<BodyId, PropRule[]> = {
   lumen: [
     { kind: "rock", every: 3, chance: 0.1, minFlat: 0.76, minH: 50, maxH: 999, scale: [0.6, 1.5] },
     { kind: "boulder", every: 6, chance: 0.1, minFlat: 0.78, minH: 50, maxH: 999, scale: [0.7, 1.6] },
+  ],
+  // Scoria (D-planet-1): petrified trees in ash-grey stands, obsidian spires, basalt boulders and rocks,
+  // all kept a metre clear of its lava (heights are above the lava level).
+  scoria: [
+    { kind: "deadtree", every: 4, chance: 0.3, maskScale: 140, maskMin: 0.05, minFlat: 0.82, minH: 1, maxH: 120, scale: [0.8, 1.4] },
+    { kind: "spire", every: 9, chance: 0.28, maskScale: 200, maskMin: 0.1, minFlat: 0.8, minH: 1.5, maxH: 999, scale: [0.6, 1.4] },
+    { kind: "rock", every: 3, chance: 0.1, minFlat: 0.76, minH: 1, maxH: 999, scale: [0.6, 1.5] },
+    { kind: "boulder", every: 5, chance: 0.1, minFlat: 0.78, minH: 1, maxH: 999, scale: [0.7, 1.6] },
   ],
 };
 

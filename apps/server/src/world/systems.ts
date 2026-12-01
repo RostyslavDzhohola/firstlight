@@ -17,6 +17,7 @@ import { createSpellSystem } from "./spells/SpellSystem.ts";
 import { createResidentSpeech } from "./residentSpeech.ts";
 import { createFunnelSystem } from "./funnel.ts";
 import { createTreeSystem } from "./tree.ts";
+import { createLavaSystem } from "./lava.ts";
 
 export interface RoomSystem {
   /** Called every simulation tick (50 ms). */
@@ -71,3 +72,5 @@ SYSTEM_FACTORIES.push(createRaceSystem);
 // Worlds lane: the duel ring in Portus (opt-in fights inside the safe town; nobody drops or dies).
 import { createDuelSystem } from "./duels.ts";
 SYSTEM_FACTORIES.push(createDuelSystem);
+// Planet lane (D-planet-1): lava burns on Scoria.
+SYSTEM_FACTORIES.push(createLavaSystem);

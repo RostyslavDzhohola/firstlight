@@ -259,6 +259,13 @@ export function aggro(sys: NpcSystem, n: Npc, p: PlayerActor, now: number, share
     if (m.target || m.def.temper === "critter" || m.def.temper === "passive") continue;
     if (dist(m.pos, n.pos) <= NPC_RULES.shareTargetRadius) aggro(sys, m, p, now, false);
   }
+  // A swarm (Slaglings, D-planet-1): every one of its kind within reach joins in, pack or not.
+  if (n.def.swarm) {
+    for (const m of sys.npcs.values()) {
+      if (m === n || m.target || m.dead || m.def.id !== n.def.id) continue;
+      if (dist(m.pos, n.pos) <= n.def.swarm) aggro(sys, m, p, now, false);
+    }
+  }
 }
 
 // ------------------------------------------------------------------------------------ combat

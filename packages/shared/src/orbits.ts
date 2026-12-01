@@ -35,6 +35,8 @@ export const ORBITS: Record<OrbitId, Orbit> = {
   meridian: { around: null, radius: 10.6, days: 16.5, phase: 5.6, incl: 0.1 },
   // A new Lumen to a full one in about two and a half game days (synodic, against Arcadia's year).
   lumen: { around: "arcadia", radius: 0.55, days: 1.8, phase: 1.1, incl: 0.03 },
+  // The forge-world on the outermost ring (D-planet-1).
+  scoria: { around: null, radius: 13.4, days: 23.5, phase: 3.4, incl: -0.05 },
 };
 
 export const ORBIT_IDS = Object.keys(ORBITS) as readonly OrbitId[];

@@ -12,6 +12,7 @@ const PHASES: Record<string, { names: [string, string, string]; weak: string; ov
   tidewrath: { names: ["Rising", "Undertow", "Riptide"], weak: "Moored" },
   hollow_king: { names: ["Audience", "Procession", "Requiem"], weak: "Ribs open" },
   the_receiver: { names: ["Audit", "Restructuring", "Hostile Takeover"], weak: "Asset Freeze", oversight: true },
+  kilnwright: { names: ["Stoking", "The Pour", "White Heat"], weak: "Quenched" },
 };
 
 /** Map the store's state to the bar; null hides it. */

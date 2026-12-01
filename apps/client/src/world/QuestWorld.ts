@@ -187,7 +187,7 @@ interface Prop {
 const DEFAULT_FACING = new THREE.Vector3();
 
 /** Keeper avatars: AvatarView's [palette, starter] (Juno Vale's is the one she always had). */
-const KEEPER_LOOK: Record<string, [number, number]> = { juno_vale: [1, 2], shop_arcadia: [3, 1], shop_hollowmere: [5, 0], shop_meridian: [4, 3] };
+const KEEPER_LOOK: Record<string, [number, number]> = { juno_vale: [1, 2], shop_arcadia: [3, 1], shop_hollowmere: [5, 0], shop_meridian: [4, 3], shop_scoria: [2, 1] };
 
 export class QuestWorld {
   readonly group = new THREE.Group();
@@ -604,7 +604,7 @@ export class QuestWorld {
       g.fillStyle = got ? "#f5e6c8" : "#b8a588";
       g.fillText(got ? p.label : p.hiddenLabel, L.side, y);
       g.textAlign = "right";
-      g.font = got ? `800 ${L.rowFont}px ui-sans-serif, system-ui, sans-serif` : `italic ${L.rowFont - 2}px ui-sans-serif, system-ui, sans-serif`;
+      g.font = got ? `800 ${L.rowFont}px ui-sans-serif, system-ui, sans-serif` : `italic ${L.rowFont - 1}px ui-sans-serif, system-ui, sans-serif`;
       g.fillStyle = got ? "#ffd27a" : "#8c7a62";
       g.fillText(got ? got.name.slice(0, 40) : "unclaimed", c.width - L.side, y);
     });

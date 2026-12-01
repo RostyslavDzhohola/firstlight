@@ -15,8 +15,8 @@ export const SKY_SYNC_MS = 120_000;
 /** Weather fades in/out over this long at slot boundaries. */
 export const WEATHER_RAMP_MS = 45_000;
 
-export type Weather = "clear" | "rain" | "storm" | "drizzle" | "fog" | "dust";
-export const WEATHERS: readonly Weather[] = ["clear", "rain", "storm", "drizzle", "fog", "dust"];
+export type Weather = "clear" | "rain" | "storm" | "drizzle" | "fog" | "dust" | "embers" | "ash";
+export const WEATHERS: readonly Weather[] = ["clear", "rain", "storm", "drizzle", "fog", "dust", "embers", "ash"];
 
 export function isWeather(v: unknown): v is Weather {
   return typeof v === "string" && (WEATHERS as readonly string[]).includes(v);
@@ -55,9 +55,11 @@ export const SKY_PROFILES: Record<BodyId, SkyProfile> = {
   meridian: { phase: 0.83, minElev: nightMinElev(1.35), maxElev: 1.35, noonAz: 1.4, slotMs: 8 * 60_000, weather: [["clear", 0.62], ["dust", 0.38]] },
   // Lumen has no air: always clear, a hard sun and a black sky.
   lumen: { phase: 0.47, minElev: nightMinElev(0.95), maxElev: 0.95, noonAz: 2.6, slotMs: 10 * 60_000, weather: [["clear", 1]] },
+  // Scoria: a low red sun; ember-fall instead of rain, and ash haze off Mount Bellows.
+  scoria: { phase: 0.14, minElev: nightMinElev(0.5), maxElev: 0.5, noonAz: 1.9, slotMs: 7 * 60_000, weather: [["embers", 0.45], ["ash", 0.3], ["clear", 0.25]] },
 };
 
-const BODY_SEED: Record<BodyId, number> = { portus: 0x51a7, arcadia: 0xa2c4, hollowmere: 0x40e3, meridian: 0x3e21, lumen: 0x1c3e };
+const BODY_SEED: Record<BodyId, number> = { portus: 0x51a7, arcadia: 0xa2c4, hollowmere: 0x40e3, meridian: 0x3e21, lumen: 0x1c3e, scoria: 0x5c0a };
 
 const frac = (x: number) => x - Math.floor(x);
 

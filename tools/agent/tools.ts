@@ -398,7 +398,7 @@ export const TOOLS: readonly ToolDef[] = [
   {
     name: "firstlight_travel",
     description:
-      "Travel far. portal: step through the portal to another world; stand at it first (firstlight_move target=portal:<body>). Portus has portals to arcadia (enemy levels 1-7), hollowmere (6-13) and meridian (12-20); each planet has one back to portus. pad: fast travel to a pad you have discovered on this planet; stand on any pad first. Not while in combat.",
+      "Travel far. portal: step through the portal to another world; stand at it first (firstlight_move target=portal:<body>). Portus has portals to arcadia (enemy levels 1-7), hollowmere (6-13), meridian (12-20) and scoria (8-16); each planet has one back to portus (arcadia also one up to its moon lumen, 6-9). pad: fast travel to a pad you have discovered on this planet; stand on any pad first. Not while in combat.",
     needsAgent: true,
     inputSchema: {
       type: "object",

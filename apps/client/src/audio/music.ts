@@ -64,6 +64,12 @@ export const MOODS: Record<BodyId, Mood> = {
     leadWave: "sine", arpWave: "sine", arpDensity: 0.22, kick: false, space: 0.6,
     theme: [[0, 4, 12], [16, 6, 8], [24, 5, 8], [32, 8, 16], [48, 7, 8], [56, 4, 8]],
   },
+  // The forge: a low phrygian drone, a slow hammer-beat kick and heavy, dark notes.
+  scoria: {
+    bpm: 72, root: 45, scale: [0, 1, 3, 5, 7, 8, 10, 12, 13], chords: [[0, 2, 4], [1, 3, 5], [5, 7, 8], [0, 1, 4]], padCutoff: 800,
+    leadWave: "sawtooth", arpWave: "triangle", arpDensity: 0.3, kick: true, space: 0.4,
+    theme: [[0, 0, 4], [4, 1, 4], [8, 0, 8], [16, 3, 4], [20, 2, 4], [24, 1, 8], [32, 4, 4], [36, 5, 4], [40, 4, 4], [44, 3, 4], [48, 1, 8], [56, 0, 8]],
+  },
 };
 
 export const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);

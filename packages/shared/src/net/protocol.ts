@@ -46,7 +46,13 @@ export const NET = {
 // Lumen (D-sky-1..3: a fifth body id in travel, its own gravity the server validates jumps and falls
 // against, three creature kinds, mission L1), three weapon families appended to the catalogue, and the
 // build tree (#81: `tree` messages, movement bonuses the server derives from the saved nodes).
-export const PROTOCOL_VERSION = 7;
+// 8: the 2026-11-23 expansion run, shared by all of its lanes: the writer's story (21 story missions,
+// mission chains, eleven new characters and their world objects), the worlds lane (regions, wildlife,
+// Granny Gust appended to the NPC catalogue, public world events, open races, the Portus duel ring, seven
+// more wild sites the server collides with) and the sixth body Scoria (D-planet-1: a new body id in
+// travel, lava burns the server applies, five Kilnborn kinds incl. the Kilnwright boss, missions S1–S3,
+// three wild sites). An older client has none of these ids, kinds or messages.
+export const PROTOCOL_VERSION = 8;
 
 // ---- HTTP: entering the world -------------------------------------------------------------
 

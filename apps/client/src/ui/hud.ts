@@ -451,6 +451,28 @@ export class Hud {
     }
   }
 
+  /**
+   * Standing in lava (Scoria, D-planet-1; the server's PF.BURNING): a flickering ember-orange edge on
+   * the screen and a banner that says what is happening and what to do, as long as it lasts.
+   */
+  setBurning(on: boolean) {
+    if (on === !!this.burn) return;
+    if (on) {
+      const b = el("div", "fl-burn", this.root);
+      b.setAttribute("aria-hidden", "true");
+      const t = el("div", "fl-banner fl-holo is-pvp fl-burn__banner", this.top);
+      t.setAttribute("role", "alert");
+      t.append("You're in the lava");
+      el("small", "", t, "It burns every second: get onto the black rock");
+      this.burn = { edge: b, banner: t };
+    } else {
+      this.burn!.edge.remove();
+      this.burn!.banner.remove();
+      this.burn = null;
+    }
+  }
+  private burn: { edge: HTMLElement; banner: HTMLElement } | null = null;
+
   /** Zone label and, when it flips, the border banner ("Leaving the safe zone" / "Safe zone"). */
   setZone(z: ZoneInfo) {
     const key = `${z.zone}|${z.label}|${z.place}`;

@@ -42,6 +42,10 @@ export const CAST: Record<SpeakerId, CastVoice> = {
   vera: { voice: "af_nova", speed: 0.92, note: "calm, measured sky-counter (Lumen)" },
   nadia: { voice: "af_alloy", speed: 1.05, note: "crisp, sardonic ex-auditor (Meridian)" },
   harlan: { voice: [["am_fenrir", 0.6], ["am_echo", 0.4]], speed: 0.88, note: "laconic salt-hauler (Meridian)" },
+  // Scoria (D-planet-1, docs/story BIBLE §2, §4).
+  orla_clinker: { voice: [["bf_alice", 0.5], ["af_heart", 0.5]], speed: 1.0, note: "warm, blunt, darkly cheerful forge-scout" },
+  amos_tallow: { voice: [["am_fenrir", 0.5], ["am_liam", 0.5]], speed: 1.06, note: "cheerful, loud over the forge" },
+  kilnwright: { voice: "am_onyx", speed: 0.86, fx: "asetrate=20400,aresample=24000,lowpass=f=2600,aecho=0.7:0.5:90:0.3,apad=pad_dur=0.4", note: "hollow metallic furnace-echo" },
   // Residents (residentLines.ts VOICES).
   brindle: { voice: "am_fenrir", speed: 0.95, note: "gruff hunter" },
   tamsin: { voice: "af_heart", speed: 0.95, note: "dreamy cartographer" },

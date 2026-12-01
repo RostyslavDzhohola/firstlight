@@ -754,6 +754,48 @@ Tonic on Lumen: Small Tonic 1/9. Planet cosmetic: Messenger's Winged Cap 1/150 (
 Mission **L1 The Thing in the Wreck** (hunt, given by Lark on Arcadia, played on Lumen, rec. 6–9):
 the Cratermaw and 4 Glimmerhops; 650 XP, 110 coins, 1 Large Tonic.
 
+### 3.9 Scoria, the forge-world (new, 2026-11-23, lane planet, D-planet-1): the Kilnborn
+
+R 850 m, 12 pads (icosa), levels 8–16, base gravity. Reached through the ember portal on Portus'
+plaza (a plain ring on the paving, south-west of the pad); Scoria's portal home goes back to Portus.
+Black basalt plains over a lava level (lava is the body's water: about 15% of the surface), Mount
+Bellows (a 250 m volcano, its crater floor the Crucible Hearth, ~56 m across, ringed by a lava
+channel) 366 m from Anvil Rest, Crucible Lake (lava), Slagmere (a cooled glass lake, solid, 0.4 m
+over the lava), the Glasshorn Spires, two lava rivers (the Firerun, crossed dry by the Slag
+Causeway; the Cinder Vein). Every pad's ground stays above the lava out to 70 m (blending back by
+100 m), and Anvil Rest stands on a plateau level with its pad out to 44 m. Weather: ember-fall 45%,
+ash haze 30%, clear 25%; a low red sun; the sky glows red from below at night.
+
+**Lava** (server, `planet/lava.ts`, `world/lava.ts`): every 0.5 s, whoever has their feet in lava (on
+the ground there, or swimming in it) burns **12% of max HP a second wading, 22% swimming**;
+creatures burn 10% a second; **the Kilnborn (and Scoria's boss) are immune**. Safe zones protect as
+ever. The HUD edges the screen in ember light and says "You're in the lava"; a death in it is
+"Killed by the lava".
+
+| Area | Type | Enemy Lv | Spawns |
+|---|---|---|---|
+| Anvil Rest (main pad, guide Orla Clinker, shop The Cooling Rack, keeper Amos Tallow) | walled outpost, safe | – | none; 4 Slagling L8 at 58 m, 2 Kiln Hound L8 at 80 m |
+| Sootbough | petrified forest toward Crucible Lake | 8–12 | Slagling broods of 4–6; Kiln Hound pairs |
+| the Slag Causeway | the dry road over the Firerun | 10–14 | Kiln Hounds 2–3; a Glassback with 2–3 Slaglings |
+| Bellows' flank | the volcano's upper slopes over Anvil Rest | 14–16 | Glassbacks with Slaglings; Bellows Priests with hounds |
+| the Slagmere shore | round the glass lake | 11–13 | a Glassback with Slaglings; Kiln Hounds |
+| the Glasshorn Spires | obsidian spires (pads 1, 6, 7) | 12–15 | Bellows Priests with Slaglings; Kiln Hounds |
+| wilds (density 0.3) | plains | 8–16 by distance | Slaglings 4–6, hounds 2–3, mixed broods |
+
+| Enemy | Tier | Lv | HP (HP1) | Attacks: damage at L1 (telegraph) | Behaviour | Pack | Drops |
+|---|---|---|---|---|---|---|---|
+| Slagling | Regular | 8–14 | 37–51 (20) | Slag Spatter 6 (0.5 s), a 3.5 m leap into a 1.4 m circle | **swarm**: a struck or alerted one rouses every Slagling within 24 m; coins ×0.5 | 4–7 | coins; Small Tonic 1/14 |
+| Kiln Hound | Regular | 9–15 | 86–118 (44) | Furnace Dash 11 (0.6 s), 14 m charge at 15 m/s; Sear Bite 8 (0.5 s) | **dash**: fast (6.8 m/s), howls before it engages | 2–3 | coins; Small Tonic 1/12 |
+| Glassback | Heavy | 10–16 | 187–252 (90), glass shell 146–196 (70) | Glass Ram 20 + 3 m knockback (1.0 s); Shard Spray 9, 3 m ring (0.6 s) | **armoured front**: frontal hits break its shell first; steadfast | 1–2 | coins; weapon 1/12 |
+| Bellows Priest | Regular | 11–16 | 84–106 (38) | Cinder Lob 13 ×2, 3 m circles that track until 0.5 s before (1.2 s); Ember Bolt 8 (0.6 s) | **ranged lob**: keeps 14–20 m, backs off inside 8 m | 1–2 | coins; Small Tonic 1/8, grenade 1/25 |
+
+Tonic on Scoria: Large Tonic 1/11. Planet cosmetic: Hard Hat 1/90 (Meridian's).
+
+Missions from Orla Clinker at Anvil Rest (docs/story BIBLE §5.1): **S1 Slag Clear** (hunt 8 Slaglings
+in Sootbough, rec. 8–11; 950 XP, 155 coins, 1 Large Tonic), **S2 The Cooling Hammer** (find the
+Forge-Scout's Hammer on the Slag Causeway, rec. 10–13; 1,350 XP, 210 coins), **S3 Over the Hearth**
+(reach the Vent Terrace on Bellows' crater rim, 8 m, rec. 12–15; 1,750 XP, 265 coins, 2 Large Tonics).
+
 ---
 
 ### 3.9 Regions, ambient wildlife, the food chain and Granny Gust (new, 2026-11-14, lane wild, issues #7, #15, #2)
@@ -808,16 +850,16 @@ her quarry (REGEN.PAUSED_IN `miniboss`). Respawn: the beast timer (900 s).
 ### 3.10 World events, open races and the duel ring (new, 2026-11-23, lane worlds)
 
 **World events** (`content/worldEvents.ts`, server `world/worldEvents.ts`). One scheduler per room on
-each body in `WORLD_EVENT_BODIES` (Arcadia, Hollowmere, Meridian: skyfall, surge, herd; Lumen: skyfall,
-surge; Portus and any body without a row: none). The first event 90 s after a room opens, then one
+each body in `WORLD_EVENT_BODIES` (Arcadia, Hollowmere, Meridian: skyfall, surge, herd; Lumen and Scoria:
+skyfall, surge; Portus and any body without a row: none). The first event 90 s after a room opens, then one
 every 240–480 s after the last ends; one at a time. Each starts 45–85 m off a random wild site of the
-body, at that site's upper level, on dry ground, never within 60 m of a safe zone or within the arena
+body, at that site's upper level, on dry ground (never in Scoria's lava), never within 60 m of a safe zone or within the arena
 radius + 40 m of the boss arena, never on a site's footprint.
 
 | Kind | Flow | Clocks | Paid to |
 |---|---|---|---|
-| Skyfall (Starcrate Fall, Lantern Coffer, Freight Pod Drop, Moonfall Shard) | falls 20 s with a trail from 600 m up, lands with the body's 3–4 guards (captain at the event level, the rest one under) | gone after 300 s with nobody within 60 m (kept open while anyone is near), hard stop 900 s | everyone who hurt a guard (within 60 m) or stands within 30 m when the last guard falls |
-| Surge (Glitch Surge, Restless Night, Audit Sweep, Dust Surge) | a 16 m ring waits; the first player in starts 4 waves, each `2 + 1 × players inside` (cap 8) of the body's wave creatures, the next 4 s after the last is cleared | gone after 300 s unstarted; failed when the ring is empty 15 s or past 300 s | all inside the ring at the end, and helpers within 24 m |
+| Skyfall (Starcrate Fall, Lantern Coffer, Freight Pod Drop, Moonfall Shard, Cinder Coffer) | falls 20 s with a trail from 600 m up, lands with the body's 3–4 guards (captain at the event level, the rest one under) | gone after 300 s with nobody within 60 m (kept open while anyone is near), hard stop 900 s | everyone who hurt a guard (within 60 m) or stands within 30 m when the last guard falls |
+| Surge (Glitch Surge, Restless Night, Audit Sweep, Dust Surge, Slag Stir) | a 16 m ring waits; the first player in starts 4 waves, each `2 + 1 × players inside` (cap 8) of the body's wave creatures, the next 4 s after the last is cleared | gone after 300 s unstarted; failed when the ring is empty 15 s or past 300 s | all inside the ring at the end, and helpers within 24 m |
 | Herd (Woolback Migration) | 6 Woolbacks walk 170 m at 1.5 m/s with 3 Dusk Wolves 14 m behind; while any wolf lives one woolback falls every 13 s | failed below 3 woolbacks, done on arrival with 3+ (hard stop 360 s) | wolf hunters within 60 m and everyone within 30 m of the herd on arrival |
 
 Event creatures pay nothing per kill (no XP, coins, drops: `spawned.reason "event"`). Each paid player
@@ -830,14 +872,15 @@ gets one share: XP = share × XP from the level to the next (rounded to 5), coin
 | Herd | 0.65 | 6 | 4 | 170 / 600 / 880 / 1,525 / 2,280 XP |
 
 `pnpm balance` (`event.<kind>.rate`) holds a share per usual minute at 0.5–2× the best farming XP per
-minute at every level an event runs at (lowest 0.51, highest 1.63). An event comes once every 4–8
+minute at every level an event runs at (lowest 0.52, highest 1.74 after the 2026-11-23 integration). An event comes once every 4–8
 minutes per world copy, so the route's XP per hour stays in band.
 
 **Open races** (`content/races.ts`, server `world/races.ts`). One standing ring course per body:
 Brightfield Loop (Arcadia, beside pad 3), Fenrunner's Round (Hollowmere, pad 2), Salt Mile (Meridian,
-pad 6), Low-G Lap (Lumen, pad 1). Each: a start ring 26 m from the pad, 9 rings round a 55–65 m loop,
-a finish ring 9 m beside the start (10 rings), radius 4.5 m (Lumen 5 m), called off after 150 s
-(Salt Mile 160 s). Judged like the race missions (`ringJudge.ts`). No reward but the clock: a
+pad 6), Low-G Lap (Lumen, pad 1), Cinder Lap (Scoria, pad 2; 2026-11-23 integration). Each: a start
+ring 26 m from the pad, 9 rings round a 45–65 m loop (Cinder Lap 45 m, on a basalt shelf at least 3.8 m
+above the lava and dry 6 m either side), a finish ring 9 m beside the start (10 rings), radius 4.5 m
+(Lumen 5 m), called off after 150 s (Salt Mile 160 s, Cinder Lap 140 s). Judged like the race missions (`ringJudge.ts`). No reward but the clock: a
 person's best per course is saved (`race_time`, migration 15) and the top 10 shown at the start line;
 agents, test accounts and load bots run but never rank. The session board shows this copy's 5 fastest.
 
@@ -981,6 +1024,24 @@ All 9 lines total **289 characters**. ElevenLabs Voice Design (one original voic
 ~100-character previews comes to about 590 credits, inside the 794 available until 16 Oct 2026 (D).
 
 ---
+
+### 4.5 The Kilnwright, Scoria (foundry engine, level 16; D-planet-5, docs/story BIBLE §4)
+
+The Crucible Hearth: Mount Bellows' flat crater floor (~56 m across, engagement radius 26 m) ringed by
+the lava channel (it burns, §3.9). Shared rules as §4.1: HP₂ **24,000** (+35% per player past 2, up to
+8), 30 s empty reset, armour **25%** except while **Quenched**. **Cold Quench** (plates): two Sluice
+Valves 30 m apart on the floor, both held 3 s → Quenched 8 s (kneels, Crucible Core open ×1.5), valves
+lock 14 s; anti-solo regen 0.25%/s after 45 s without a Quench.
+
+| Phase | HP | Attacks (fixed damage, telegraph) |
+|---|---|---|
+| P1 Stoking | 100–60% | Ladle Slam 85, 14 × 5 m line + 4 m knockback (1.1 s); Cinder Spray 5 × 26 bolts (0.8 s); Slag Pool 3 × 50, 3 m circles + 30% slow 2 s (1.2 s) |
+| P2 The Pour | 60–25% | + Slag Pour (split) 300 true damage, 4.5 m, every 22 s (2.0 s); Bellows Exhale 90° 20 m, 25 per 0.5 s × 4 (1.1 s); Kiln Shift: 3 Slaglings L14 every 28 s |
+| P3 White Heat | < 25% | Slag Pour every 18 s; Tongs Sweep 80, 7 m ring + 5 m knockback (1.1 s); no Kiln Shift |
+
+Loot (each eligible player): 400 coins, 3,600 XP, a random T3 weapon, 2 Large Tonics; 1/3 an extra T2
+weapon. Not yet in: the Ingot Stack and Slag Pylon cover, Ladle Slam's P3 follow-up slam, and the
+cosmetic rolls (Slagplate Apron, Damper Visor, Crucible Pack: no models yet).
 
 ## 5. Missions (3 per planet, from the guide NPC at the main pad) (new)
 
@@ -1475,7 +1536,7 @@ not a trademark search.
 | Lumen (lane sky, 2026-11-13) | Lumen, the Dustborn, Glimmerhop, Dustmoth, Cratermaw, Surveyor Odile, Moonfall Pad, the Hush, the Quietfall Wreck, The Thing in the Wreck | Original or ordinary words; "Lumen" is a common Latin word for light (also a unit of light), no franchise moon or character of that name known to us. Reasoned check only |
 | Weapons (2026-11-13, lane weapons) | Winged Boarspear, Windlass Crossbow, Shepherd's Lantern | OK: ordinary words for real tools (a boar spear has wings; a windlass spans a crossbow; a shepherd carries a lantern on a crook). Rejected "Mothlight" (an experimental film title) and "Thornreach" (too close to Thornwood). The looks avoid the red-tasselled opera spear, repeating and wrist crossbows, a crozier spiral and any soul-in-a-lantern or green ring-lantern (recipe headers in `tools/blender/props3d/items`). |
 | The writer's story (2026-11-23, `docs/story/BIBLE.md` §7) | Bramwell Holt, Maren Kettle, Davy Calkin, Rowan Bale, Pippa Fallow, Maud Corbel, Gideon Rush, Tomas Kerr, Vera Halstead, Nadia Pelham, Harlan Croft; Orla Clinker, Amos Tallow, Marta Braze, Kester Shale, Ruth Sinter, The Cooling Rack; Sootbough, The Slag Causeway, The Vent Terrace, The Crucible Hearth, the ruined choir-arch; The Kilnwright; The Light-Draft, Pour-Tender, Slag-Skimmer; chains The Draft of First Light, The Cracked Arch, The Singing Bricks, The Unrung Note, Dead Weight, The Maker's Stamp, Off the Ledger; missions Dew-Cut Quartz, Fen-Silt Putty, Cold Black Glass, A Borrowed Spark, Stone-Eaters, The Plumb-Cube, Hold the Wall, Cracked Clappers, Dampening the Choir, The Low Pitch, Scattered Ballast, Low-G Relay, Clear the Hold, The First Rubbing, Stoked to Burst, The Ember Run, Read the Mould, Line Inspection, Unfiled Requisitions, The Siphon Blueprint, Void the Invoice, The Scorched Margin, What Ticks in the Hush, The Borrowed Bell, Follow the Heat, The Siphon Trunk, The Original Invoice, Steady the Draft | OK, the writer's reasoned check (BIBLE.md §7: ordinary given names with trade, craft and nature surnames; original compounds; no keys, gates, egg-hunt or scoreboard-book wording). Rejected in drafting: Toby Pike, Pippa Wren, Hester Vane, Nadia Kestrel, Vera Lune, Torin Slag, Finnick/Soren Tallow, Selma Braze, Cinderwood/Ashwood/Emberwood, Vulcan/Surtr/Ragnaros/Embermaw (reasons in BIBLE.md). Built so far: everything but the Scoria names, which come with the planet lane |
-| World events, races, duel ring, sites (2026-11-23, lane worlds, §3.7, §3.10) | Thistledown Mill, the Old Toll Hall, the Nine Stones, the Weeping Crypt, Pumpworks Nine, Shelter Seventeen, Stillwater Observatory, Starcrate Fall, Lantern Coffer, Freight Pod Drop, Moonfall Shard, Glitch Surge, Restless Night, Audit Sweep, Dust Surge, Woolback Migration, Brightfield Loop, Fenrunner's Round, Salt Mile, Low-G Lap, the Duel ring | OK: plain English, descriptive; no franchise names or near-misses |
+| World events, races, duel ring, sites (2026-11-23, lane worlds, §3.7, §3.10) | Thistledown Mill, the Old Toll Hall, the Nine Stones, the Weeping Crypt, Pumpworks Nine, Shelter Seventeen, Stillwater Observatory, Starcrate Fall, Lantern Coffer, Freight Pod Drop, Moonfall Shard, Cinder Coffer, Glitch Surge, Restless Night, Audit Sweep, Dust Surge, Slag Stir, Woolback Migration, Brightfield Loop, Fenrunner's Round, Salt Mile, Low-G Lap, Cinder Lap, the Duel ring | OK: plain English, descriptive; no franchise names or near-misses |
 
 ---
 

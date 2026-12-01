@@ -98,6 +98,8 @@ export const SKY_PLANET_PALETTES: Record<OrbitId, SkyPlanetPalette> = {
   arcadia: { land: 0x4caf50, sea: 0x26c6da, atmosphere: 0x8fe8ff },
   hollowmere: { land: 0x5b4a7a, sea: 0x1f2a48, atmosphere: 0xc78dff },
   meridian: { land: 0xc0583a, sea: 0x3fa8b0, atmosphere: 0xffc7a0 },
+  // The forge-world: black basalt veined with lava, a smoky red air.
+  scoria: { land: 0x2a2220, sea: 0xff5a14, atmosphere: 0xff7a40 },
 };
 
 export const LOOKS: Record<BodyId, BodyLook> = {
@@ -117,6 +119,7 @@ export const LOOKS: Record<BodyId, BodyLook> = {
       { body: "arcadia", sizeDeg: 7 },
       { body: "hollowmere", sizeDeg: 5.5 },
       { body: "meridian", sizeDeg: 8 },
+      { body: "scoria", sizeDeg: 2.6 },
       { body: "lumen", sizeDeg: 2.2 },
     ],
   },
@@ -136,6 +139,7 @@ export const LOOKS: Record<BodyId, BodyLook> = {
       { body: "portus", sizeDeg: 3 },
       { body: "hollowmere", sizeDeg: 6 },
       { body: "meridian", sizeDeg: 9 },
+      { body: "scoria", sizeDeg: 3.2 },
       { body: "lumen", sizeDeg: 4.5 },
     ],
   },
@@ -155,6 +159,7 @@ export const LOOKS: Record<BodyId, BodyLook> = {
       { body: "portus", sizeDeg: 3 },
       { body: "arcadia", sizeDeg: 10 },
       { body: "meridian", sizeDeg: 7 },
+      { body: "scoria", sizeDeg: 4 },
       { body: "lumen", sizeDeg: 2.6 },
     ],
   },
@@ -174,6 +179,7 @@ export const LOOKS: Record<BodyId, BodyLook> = {
       { body: "portus", sizeDeg: 2.5 },
       { body: "arcadia", sizeDeg: 8 },
       { body: "hollowmere", sizeDeg: 6.5 },
+      { body: "scoria", sizeDeg: 6 },
       { body: "lumen", sizeDeg: 2.0 },
     ],
   },
@@ -196,6 +202,29 @@ export const LOOKS: Record<BodyId, BodyLook> = {
       { body: "portus", sizeDeg: 2.2 },
       { body: "hollowmere", sizeDeg: 4 },
       { body: "meridian", sizeDeg: 4.5 },
+      { body: "scoria", sizeDeg: 2.2 },
+    ],
+  },
+  // Scoria (D-planet-1): the forge-world. A low, swollen red sun in a smoky rust sky; the lava lights
+  // the land from below (the fill's ground colour), and at night the sky glows red from beneath.
+  scoria: {
+    zenith: 0x3a1a1a, mid: 0x7a3424, horizon: 0xe8703a, ground: 0x4a2418, glow: 0xff6a2a, glowStrength: 0.95, mie: 0.95,
+    sun: 0xffa868, sunIntensity: 2.7, sunDisc: 16, sunSizeDeg: 2.4, sunElev: 0.3, sunAz: 1.9,
+    hemiSky: 0xb87060, hemiGround: 0x7a2a10, hemiIntensity: 1.3,
+    fogDensity: 0.0042, fogFalloff: 0.05, fogStart: 40, haze: 0.0011, inscatter: 0.8,
+    waterShallow: 0xffb030, waterDeep: 0xe0300a, foam: 0xfff0a0,
+    grassRoot: 0x34302e, grassTip: 0x5e5854, grassHeight: 0.12,
+    exposure: 1.0, bloomThreshold: 1.05, bloomStrength: 0.45,
+    grade: { slope: [1.08, 0.98, 0.9], offset: [0.01, 0, 0], power: [1, 1.02, 1.04], saturation: 1.06, hue: 0 },
+    mote: 0xff8a3a,
+    night: { zenith: 0x0c0505, mid: 0x1e0a08, horizon: 0x6a200c, ground: 0x4a160a, moon: 0xffa070, moonIntensity: 0.55, hemiSky: 0x4a2420, hemiGround: 0x9a3410, hemiIntensity: 1.25, exposure: 1.4 },
+    scatter: { rayleigh: [1.6, 0.85, 0.6], mie: 2.2, mix: 0.6 },
+    skyPlanets: [
+      { body: "meridian", sizeDeg: 4 },
+      { body: "hollowmere", sizeDeg: 2.6 },
+      { body: "arcadia", sizeDeg: 2.2 },
+      { body: "portus", sizeDeg: 1.6 },
+      { body: "lumen", sizeDeg: 0.9 },
     ],
   },
 };

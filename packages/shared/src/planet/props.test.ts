@@ -204,7 +204,7 @@ describe("props", { timeout: 30_000 }, () => {
         }
       }
     }
-    expect(PROPS_VERSION).toBe(7);
+    expect(PROPS_VERSION).toBe(8);
   });
 
 

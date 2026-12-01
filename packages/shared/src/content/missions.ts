@@ -11,7 +11,9 @@ export type MissionType = "hunt" | "find" | "reach" | "race" | "defend" | "colle
 export type MissionId = "A1" | "A2" | "A3" | "H1" | "H2" | "H3" | "M1" | "M2" | "M3" | "A4" | "H4" | "T1" | "T2" | "T3" | "L1"
   // 2026-11-23, the writer's story (storyMissions.ts, chains.ts)
   | "P1" | "P2" | "P4" | "AC1" | "AC2" | "AC3" | "HM1" | "HM2" | "HM3" | "LM1" | "LM2" | "LM3"
-  | "MR1" | "MR2" | "MR3" | "MR4" | "XW1" | "XW2" | "XW3" | "XW5" | "XW6";
+  | "MR1" | "MR2" | "MR3" | "MR4" | "XW1" | "XW2" | "XW3" | "XW5" | "XW6"
+  // Scoria (D-planet-1)
+  | "S1" | "S2" | "S3";
 
 export interface HuntTarget {
   /** NPC def id as emitted in kill events by the NPC lane (e.g. "hopbit"). */
@@ -101,6 +103,8 @@ export const GUIDES: Record<Exclude<BodyId, "portus">, GuideDef> = {
   hollowmere: { id: "guide_hollowmere", body: "hollowmere", name: "Sexton Mabry", role: "the chapel grave-keeper", greeting: "Every bell out here rings for somebody. I keep the list. Try not to be on it." },
   meridian: { id: "guide_meridian", body: "meridian", name: "Rook Calder", role: "an ex-Oversight courier", greeting: "Oversight runs this rock. I just run errands they'd rather I didn't." },
   lumen: { id: "guide_lumen", body: "lumen", name: "Surveyor Odile", role: "a stranded moon surveyor", greeting: "Jump gently. Up here you come down slower than your mistakes." },
+  // Scoria (D-planet-1; docs/story BIBLE §2): the forge-scout at Anvil Rest.
+  scoria: { id: "guide_scoria", body: "scoria", name: "Orla Clinker", role: "a forge-scout", greeting: "Welcome to Anvil Rest. Boots off the lava, eyes on the ridges." },
 };
 
 const items = (...l: [string, number][]): InvItem[] => l.map(([id, qty]) => ({ id, tier: 1, qty }));
@@ -252,6 +256,32 @@ export const MISSIONS: readonly MissionDef[] = [
   },
   // ---------------------------------------------------------------- 2026-11-23: the writer's story (storyMissions.ts)
   ...STORY_MISSIONS,
+  // ---------------------------------------------------------------- Scoria (D-planet-1; docs/story BIBLE §5.1)
+  // Orla Clinker's three at Anvil Rest: Sootbough, then across the Slag Causeway, then up Mount Bellows.
+  {
+    id: "S1", body: "scoria", guide: "Orla Clinker", type: "hunt", name: "Slag Clear",
+    objective: "Kill 8 Slaglings inside Sootbough", recLevel: [8, 11],
+    reward: { xp: 950, coins: 155, items: items(["tonic_large", 1]) },
+    hunt: { targets: [{ npcKind: "slagling", count: 8, label: "Slaglings" }], place: "sootbough" },
+    pitch: "Slaglings are swarming Sootbough like hot ants. Clear eight before they melt my signposts.",
+    routes: "Sootbough's far slope opens onto Crucible Lake with Mount Bellows glowing across the lava.",
+  },
+  {
+    id: "S2", body: "scoria", guide: "Orla Clinker", type: "find", name: "The Cooling Hammer",
+    objective: "Pick up the Forge-Scout's Hammer at the broken kiln on the Slag Causeway", recLevel: [10, 13],
+    reward: { xp: 1350, coins: 210, items: [] },
+    find: { object: "s2_hammer", itemName: "the Forge-Scout's Hammer" },
+    pitch: "Left a scout's hammer by a busted kiln on the Slag Causeway. Fetch it before the hounds bury it.",
+    routes: "The Slag Causeway crosses the Firerun near Crucible Lake, straight toward Mount Bellows.",
+  },
+  {
+    id: "S3", body: "scoria", guide: "Orla Clinker", type: "reach", name: "Over the Hearth",
+    objective: "Enter the 8 m trigger at the Vent Terrace overlooking Mount Bellows's caldera", recLevel: [12, 15],
+    reward: { xp: 1750, coins: 265, items: items(["tonic_large", 2]) },
+    reach: { place: "vent_terrace", radius: 8 },
+    pitch: "Climb to the Vent Terrace and peer into Mount Bellows. See what's hammering under our feet.",
+    routes: "The Vent Terrace looks straight down into the Crucible Hearth, its two Sluice Valves, and the Kilnwright.",
+  },
 ];
 
 export const MISSION_BY_ID: ReadonlyMap<string, MissionDef> = new Map(MISSIONS.map((m) => [m.id, m]));

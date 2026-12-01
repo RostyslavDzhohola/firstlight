@@ -31,7 +31,7 @@ export interface PlaceDef {
   radius: number;
 }
 
-export type BossId = "tidewrath" | "hollow_king" | "receiver";
+export type BossId = "tidewrath" | "hollow_king" | "receiver" | "kilnwright";
 
 export const PLACES: readonly PlaceDef[] = [
   // ---------------------------------------------------------------- Portus (hub)
@@ -85,6 +85,18 @@ export const PLACES: readonly PlaceDef[] = [
   // ---------------------------------------------------------------- 2026-11-23, the writer's story (storyMissions.ts)
   // HM3 The Low Pitch: a dry rise on Mourning Mere's shore, toward Lanternfall, clear of Ferryman's Isle.
   { id: "choir_arch", body: "hollowmere", name: "the ruined choir-arch", kind: "landmark", at: { place: "mourning_mere" }, east: -91, north: 53, radius: 8 },
+  // ---------------------------------------------------------------- Scoria (the forge-world, levels 8–16; D-planet-1)
+  { id: "anvil_rest", body: "scoria", name: "Anvil Rest", kind: "pad", at: { pad: 0 }, radius: 12 },
+  { id: "mount_bellows", body: "scoria", name: "Mount Bellows", kind: "landmark", at: { between: [0, 5, 0.4] }, radius: 300 },
+  { id: "crucible_lake", body: "scoria", name: "Crucible Lake", kind: "landmark", at: { tri: [0, 3, 5] }, radius: 115 },
+  { id: "slagmere", body: "scoria", name: "Slagmere", kind: "landmark", at: { mid: [2, 4] }, radius: 80 },
+  { id: "glasshorn_spires", body: "scoria", name: "the Glasshorn Spires", kind: "landmark", at: { tri: [1, 6, 7] }, radius: 110 },
+  // The story's four (docs/story BIBLE §3): Sootbough and the Slag Causeway are spawn areas (npcs.ts);
+  // the Vent Terrace stands on Bellows' crater rim toward Anvil Rest, over the Crucible Hearth (the crater floor).
+  { id: "sootbough", body: "scoria", name: "Sootbough", kind: "area", at: { area: "sootbough" }, radius: 110 },
+  { id: "slag_causeway", body: "scoria", name: "the Slag Causeway", kind: "area", at: { area: "slag_causeway" }, radius: 40 },
+  { id: "crucible_hearth", body: "scoria", name: "the Crucible Hearth", kind: "lair", at: { lair: "kilnwright" }, radius: 26 },
+  { id: "vent_terrace", body: "scoria", name: "the Vent Terrace", kind: "landmark", at: { place: "crucible_hearth" }, toward: { pad: 0 }, dist: 60, radius: 8 },
 ];
 
 export const PLACE_BY_ID: ReadonlyMap<string, PlaceDef> = new Map(PLACES.map((p) => [p.id, p]));
@@ -96,13 +108,14 @@ export function place(id: string): PlaceDef {
 }
 
 /** Main pad names (pad 0 of each planet). */
-export const MAIN_PAD: Record<Exclude<BodyId, "portus">, string> = { arcadia: "dawnpad", hollowmere: "lanternfall", meridian: "waystation_nine", lumen: "moonfall_pad" };
+export const MAIN_PAD: Record<Exclude<BodyId, "portus">, string> = { arcadia: "dawnpad", hollowmere: "lanternfall", meridian: "waystation_nine", lumen: "moonfall_pad", scoria: "anvil_rest" };
 
 /** Boss lairs (the NPC lane should spawn each boss at its lair's position). */
 export const BOSS_LAIRS: Record<BossId, { body: BodyId; place: string; name: string }> = {
   tidewrath: { body: "arcadia", place: "gull_point", name: "Tidewrath" },
   hollow_king: { body: "hollowmere", place: "hollow_nave", name: "the Hollow King" },
   receiver: { body: "meridian", place: "foreclosure_yard", name: "The Receiver" },
+  kilnwright: { body: "scoria", place: "crucible_hearth", name: "The Kilnwright" },
 };
 
 // ---------------------------------------------------------------- geometry (pure functions)
@@ -160,7 +173,7 @@ export function arcMetres(a: Dir, b: Dir, radius: number): number {
 
 const dirCache = new Map<string, Dir>();
 
-const LAIR_NPC: Record<BossId, string> = { tidewrath: "tidewrath", hollow_king: "hollow_king", receiver: "the_receiver" };
+const LAIR_NPC: Record<BossId, string> = { tidewrath: "tidewrath", hollow_king: "hollow_king", receiver: "the_receiver", kilnwright: "kilnwright" };
 const terrains = new Map<BodyId, Terrain>();
 
 /** The boss arena centre direction (terrain-derived, deterministic; shared with the NPC lane). */

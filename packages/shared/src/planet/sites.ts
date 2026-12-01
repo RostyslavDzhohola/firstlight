@@ -404,7 +404,15 @@ export class StructureCollider {
 
   /** Is any solid within `r` metres of point (x, y, z) (its bounding sphere)? NPC steering follows obstacles there. */
   near(x: number, y: number, z: number, r: number): boolean {
-    return this.solids.length > 0 && this.collider.grid.collect(x, y, z, 0, 0, 0, 0, r, this.candidates) > 0;
+    const n = this.solids.length > 0 ? this.collider.grid.collect(x, y, z, 0, 0, 0, 0, r, this.candidates) : 0;
+    // The grid hands back every solid in the cells the query box touches (padded by the largest
+    // solid's bound, so one big wild-site solid widens every query): check each bounding sphere.
+    for (let i = 0; i < n; i++) {
+      const s = this.solids[this.candidates[i]!]!;
+      const reach = r + s.bound;
+      if ((s.cx - x) ** 2 + (s.cy - y) ** 2 + (s.cz - z) ** 2 <= reach * reach) return true;
+    }
+    return false;
   }
 
   /** Nothing pushes feet at `p` and they aren't inside a solid (for `body`, default the player). */

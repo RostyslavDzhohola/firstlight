@@ -56,6 +56,9 @@ export const RACE_COURSES: readonly RaceCourse[] = [
   { id: "hollowmere_loop", body: "hollowmere", name: "Fenrunner's Round", pad: 2, rings: loopRings(0, 26, 55, 9), radius: 4.5, limitS: 150 },
   { id: "meridian_loop", body: "meridian", name: "Salt Mile", pad: 6, rings: loopRings(180, 26, 65, 9), radius: 4.5, limitS: 160 },
   { id: "lumen_loop", body: "lumen", name: "Low-G Lap", pad: 1, rings: loopRings(135, 26, 55, 9), radius: 5, limitS: 150 },
+  // Scoria (D-planet-1): a tighter loop on a basalt shelf north-north-west of pad 2, at least 3.8 m above
+  // the lava and dry for 6 m either side of the line, so nobody runs into a burn.
+  { id: "scoria_loop", body: "scoria", name: "Cinder Lap", pad: 2, rings: loopRings(340, 26, 45, 9), radius: 4.5, limitS: 140 },
 ];
 
 export const RACE_BY_ID: ReadonlyMap<string, RaceCourse> = new Map(RACE_COURSES.map((c) => [c.id, c]));

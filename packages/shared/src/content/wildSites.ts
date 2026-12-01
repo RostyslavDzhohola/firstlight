@@ -201,6 +201,33 @@ export const WILD_SITES: readonly WildSiteDef[] = [
     chest: { coins: 80, weapons: 1, tonics: 1 },
     blurb: "A round hall with its dome cracked open to Arcadia. Walk in; the telescope still points up.",
   },
+  // ---------------------------------------------------------------- Scoria (8–16; D-planet-1)
+  // Prefabs from the same build (tools/blender/sites, s_*): a dead foundry, an old kiln road with its
+  // lamps and a broken kiln, and a shrine of leaning black-glass spires where the Priests keep a fire.
+  {
+    id: "dead_foundry", name: "The Dead Foundry", body: "scoria", kind: "ruin", prefab: "s_foundry",
+    at: { lerp: [{ pad: 0 }, { tri: [0, 1, 2] }, 0.6] }, yaw: 160, levels: [10, 12],
+    guardian: { kind: "glassback", level: 12 },
+    pack: [{ kind: "slagling", count: 3, level: 10 }, { kind: "kiln_hound", count: 1, level: 11 }],
+    chest: { coins: 180, weapons: 1, tonics: 2 },
+    blurb: "A roofless hall of black basalt round a cold crucible. Something still keeps its chimney warm.",
+  },
+  {
+    id: "kiln_road", name: "The Kiln Road", body: "scoria", kind: "landmark", prefab: "s_slagbridge",
+    at: { lerp: [{ pad: 0 }, { tri: [0, 3, 5] }, 0.75] }, yaw: 70, levels: [11, 13],
+    guardian: { kind: "kiln_hound", level: 13 },
+    pack: [{ kind: "kiln_hound", count: 2, level: 12 }, { kind: "slagling", count: 2, level: 11 }],
+    chest: { coins: 200, weapons: 1, tonics: 1 },
+    blurb: "An old basalt road with ember lamps, and a broken kiln the hounds have made a den of.",
+  },
+  {
+    id: "spire_shrine", name: "The Spire Shrine", body: "scoria", kind: "shrine", prefab: "s_spireshrine",
+    at: { tri: [1, 6, 7] }, east: 140, yaw: 0, levels: [13, 15],
+    guardian: { kind: "bellows_priest", level: 15 },
+    pack: [{ kind: "bellows_priest", count: 1, level: 14 }, { kind: "slagling", count: 3, level: 13 }],
+    chest: { coins: 260, weapons: 2, tonics: 1 },
+    blurb: "Black-glass spires lean in over a basalt altar where the Bellows Priests keep a brazier burning.",
+  },
 ];
 
 export const WILD_SITE_BY_ID: ReadonlyMap<string, WildSiteDef> = new Map(WILD_SITES.map((s) => [s.id, s]));

@@ -271,3 +271,9 @@ button.fl-mission:focus-visible { outline: 1px solid var(--photon); outline-offs
 .fl-bubble__name .fl-pip { width: calc(1.2 * var(--u)); height: calc(1.2 * var(--u)); }
 .fl-bubble.is-party .fl-bubble__body { box-shadow: inset 0 -3px 0 var(--c); }
 @keyframes fl-bubble { 0% { opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------------------------------------------------------------- standing in lava (Scoria, D-planet-1) */
+.fl-burn { position: absolute; inset: 0; z-index: var(--z-vignette); pointer-events: none; background: radial-gradient(ellipse 78% 72% at 50% 50%, transparent 50%, rgba(255, 110, 20, .32) 78%, rgba(200, 40, 0, .62) 100%); animation: fl-burn-flicker .45s steps(3) infinite alternate; }
+.fl-burn__banner { border-color: #ff6a2a; }
+@keyframes fl-burn-flicker { from { opacity: .75; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fl-burn { animation: none; } }

@@ -73,6 +73,16 @@ export const PALETTES: Record<BodyId, TerrainPalette> = {
     bandHeight: 5,
     grassDensity: 0,
   },
+  // Scoria (D-planet-1): ash-grey flats over black basalt, scorched rust where it slopes, dark slag
+  // at the lava's edge and a bed of glowing rock under it; basalt strata in the cliffs.
+  scoria: {
+    grass: srgb(0x5a5654), grass2: srgb(0x6e6a66), grassDry: srgb(0x7a7470), grassDeep: srgb(0x3e3a38), dirt: srgb(0x4a3a32),
+    rock: srgb(0x262322), rock2: srgb(0x3a3532),
+    sand: srgb(0x1c1816), bed: srgb(0x8a2a08), snow: srgb(0x8a8480), snowLine: 999,
+    bands: [srgb(0x24201e), srgb(0x34302c), srgb(0x2a2422), srgb(0x4a2a1e)],
+    bandHeight: 4,
+    grassDensity: 0,
+  },
 };
 
 function mix(a: RGB, b: RGB, t: number): RGB {

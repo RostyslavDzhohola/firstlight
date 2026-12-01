@@ -28,8 +28,9 @@ function loop(count: number, radius: number, phase: number): [number, number][] 
 export const STORY_OBJECTS: readonly WorldObjectDef[] = [
   // ---------------------------------------------------------------- the cast (BIBLE.md §2.2)
   // Portus Plaza: Bramwell on the steps of the Hall of Firsts, Maren by the Hollowmere portal court,
-  // Davy between the Arcadia portal court and the East Gate road.
-  who("bramwell_holt", "Bramwell Holt", "portus", "portus_plaza", -16, -7),
+  // Davy between the Arcadia portal court and the East Gate road. (Bramwell stood at -16, -7 until the
+  // Scoria portal took the plaza's south-west side at integration: now beside the Hall's front, 8.6 m off it.)
+  who("bramwell_holt", "Bramwell Holt", "portus", "portus_plaza", -19, -16),
   who("maren_kettle", "Maren Kettle", "portus", "portus_plaza", -20.4, 12.3),
   who("davy_calkin", "Davy Calkin", "portus", "portus_plaza", 21.3, 10.8),
   // Dawnpad: Rowan by the wall toward Clover Fields, Pippa near the Trading Post.

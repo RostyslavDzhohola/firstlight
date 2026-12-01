@@ -28,6 +28,7 @@ import {
 } from "@firstlight/shared/content/worldEvents";
 import type { WorldEventMsg } from "@firstlight/shared/net/protocol";
 import { PF } from "@firstlight/shared/net/schema";
+import { lavaAt } from "@firstlight/shared/planet/lava";
 import { nearSafeZone } from "@firstlight/shared/planet/zones";
 import { wildSiteAt, wildSitePlacements } from "@firstlight/shared/planet/wildSites";
 import { actorPos, type PlayerActor } from "./actors.ts";
@@ -222,12 +223,13 @@ export class WorldEventSystem implements RoomSystem {
     return null;
   }
 
-  /** Dry, off safe zones and the arena, not on a wild site's footprint. */
+  /** Dry (no water, no lava), off safe zones and the arena, not on a wild site's footprint. */
   goodSpot(p: V3): boolean {
     const terrain = this.room.terrain;
     const body = this.room.bodyDef;
     const r = Math.hypot(p[0], p[1], p[2]);
     if (r - body.radius < body.waterLevel + 1) return false;
+    if (lavaAt(body, p[0], p[1], p[2], r - body.radius)) return false;
     if (nearSafeZone(body, p[0], p[1], p[2], WORLD_EVENT_RULES.safeMargin)) return false;
     const arena = bossArena(terrain);
     if (arena && dist(arena.centre, p) < arena.radius + WORLD_EVENT_RULES.arenaClear) return false;

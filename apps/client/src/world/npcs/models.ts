@@ -6,6 +6,7 @@
 //   hexagonal corporate glyph, plus hovering drones (content §3.4). Kept clearly apart from Unit 7
 //   (ivory plates, one round lens) and from white-armour clone-trooper looks (F12 review).
 // - Wildlife: fluffy Woolbacks (wool colour per planet), slate Dusk Wolves with amber eyes, three beasts.
+// - The Kilnborn (Scoria): living slag, black crust over molten orange seams, obsidian glass shells.
 // - Bosses: Tidewrath (crocodilian-turtle, stone-and-coral shell, cyan vents and chest weak point),
 //   the Hollow King (gaunt robed monarch, bone cage-crown with bells, chain veil, bell sceptre),
 //   The Receiver (12 m chrome-and-red walker with a dish head, amber floodlights and a rear reactor hatch).
@@ -351,7 +352,7 @@ function auditor(): ModelDef {
 
 // ------------------------------------------------------------------------------------ wildlife
 
-const WOOL: Record<BodyId, number> = { portus: 0xf3ead2, arcadia: 0xf3ead2, hollowmere: 0x6e5040, meridian: 0xfbfaf5, lumen: 0xe8eaf0 };
+const WOOL: Record<BodyId, number> = { portus: 0xf3ead2, arcadia: 0xf3ead2, hollowmere: 0x6e5040, meridian: 0xfbfaf5, lumen: 0xe8eaf0, scoria: 0x8a8480 };
 
 function woolback(body: BodyId): ModelDef {
   const W = WOOL[body];
@@ -623,6 +624,147 @@ function cratermaw(): ModelDef {
   };
 }
 
+// ------------------------------------------------------------------------------------ Scoria: the Kilnborn (D-planet-1)
+// Living slag a forgotten foundry left running: black basalt and cooled-slag crust with molten orange
+// showing through every seam, obsidian glass where it hardened smooth. Original designs: no horns,
+// no fire whips, no magma-cracked giant humanoids.
+
+const SLAG = 0x2a2422, SLAG2 = 0x3a302c, CRUST = 0x4a3a32, OBSIDIAN = 0x121016, EMBER = 0xff6a1a, WHITEHOT = 0xffc060;
+
+/** A swarming lump of living slag: a cracked crust over a molten core, two ember eyes, stub feet. */
+function slagling(): ModelDef {
+  return {
+    style: "hop", fx: EMBER, gait: 2.6,
+    parts: [
+      gsph(EMBER, [0, 0.34, 0], [0.5, 0.42, 0.52], { i: 2.4, a: "pulse" }),
+      sph(SLAG, [0, 0.38, -0.04], [0.58, 0.46, 0.6]),
+      sph(SLAG2, [0.1, 0.52, 0.08], [0.36, 0.26, 0.38], { d: true }),
+      ...pair((s) => [
+        box(CRUST, [0.2 * s, 0.46, 0.1], [0.22, 0.12, 0.3], { r: [0.3, 0.4 * s, 0.2 * s], d: true }),
+        gbox(WHITEHOT, [0.11 * s, 0.42, 0.29], [0.08, 0.06, 0.03], { i: 3.4 }),
+      ]),
+      gbox(EMBER, [0, 0.62, -0.05], [0.42, 0.03, 0.06], { i: 2.6, d: true }),
+      ...pair((s, k) => [box(SLAG, [0.18 * s, 0.07, 0.05], [0.16, 0.12, 0.24], { a: k("legL", "legR"), pv: [0.18 * s, 0.14, 0] })]),
+    ],
+  };
+}
+
+/** A fast, lean furnace-dog: basalt plates on a molten frame, a glowing grate for a mouth, vents down the spine. */
+function kilnHound(): ModelDef {
+  return {
+    style: "walk", fx: EMBER, gait: 1.1,
+    parts: [
+      gcyl(EMBER, [0, 0.72, 0], [0.3, 1.1, 0.3], { r: [HALF_PI, 0, 0], i: 1.6 }),
+      box(SLAG, [0, 0.78, 0.15], [0.5, 0.42, 0.7]),
+      box(SLAG2, [0, 0.74, -0.42], [0.42, 0.36, 0.5]),
+      ...[0.3, 0, -0.3, -0.6].map((z) => gbox(WHITEHOT, [0, 1.0, z], [0.08, 0.06, 0.12], { i: 2.8, d: true })),
+      box(SLAG, [0, 0.92, 0.66], [0.34, 0.3, 0.42], { a: "head", pv: [0, 0.88, 0.45] }),
+      box(CRUST, [0, 0.82, 0.92], [0.24, 0.18, 0.2], { a: "head", pv: [0, 0.88, 0.45] }),
+      gbox(EMBER, [0, 0.8, 1.03], [0.2, 0.08, 0.02], { a: "head", pv: [0, 0.88, 0.45], i: 3.6 }),
+      box(CRUST, [0, 0.7, 0.96], [0.2, 0.06, 0.18], { a: "jaw", pv: [0, 0.74, 0.86] }),
+      ...pair((s, k) => [
+        gbox(WHITEHOT, [0.1 * s, 0.98, 0.88], [0.05, 0.04, 0.02], { a: "head", pv: [0, 0.88, 0.45], i: 3.4 }),
+        box(OBSIDIAN, [0.14 * s, 1.12, 0.6], [0.06, 0.2, 0.12], { r: [-0.5, 0, 0.2 * s], a: "head", pv: [0, 0.88, 0.45], d: true }),
+        cyl(SLAG2, [0.16 * s, 0.32, 0.4], [0.09, 0.66, 0.09], { a: k("legL", "legR"), pv: [0.16 * s, 0.62, 0.4] }),
+        cyl(SLAG2, [0.16 * s, 0.32, -0.5], [0.09, 0.66, 0.09], { a: k("legL2", "legR2"), pv: [0.16 * s, 0.62, -0.5] }),
+      ]),
+      gcyl(EMBER, [0, 0.86, -0.92], [0.06, 0.5, 0.06], { r: [-1.1, 0, 0], a: "tail", pv: [0, 0.86, -0.68], i: 2.4 }),
+    ],
+  };
+}
+
+/** An armoured crawler: a sloped shield of black glass across its front (tagged: it cracks and falls away), six legs, a hot belly. */
+function glassback(): ModelDef {
+  return {
+    style: "heavy", fx: EMBER, gait: 1.4,
+    parts: [
+      sph(SLAG, [0, 0.6, -0.1], [1.4, 0.8, 1.7]),
+      gsph(EMBER, [0, 0.35, -0.1], [1.1, 0.25, 1.4], { i: 1.8 }),
+      box(SLAG2, [0, 0.95, -0.4], [1.2, 0.3, 1.0], { r: [0.1, 0, 0] }),
+      mbox(OBSIDIAN, [0, 0.9, 0.62], [1.7, 1.1, 0.14], { r: [-0.45, 0, 0], tag: "shield" }),
+      mbox(OBSIDIAN, [0.62, 0.85, 0.48], [0.55, 0.9, 0.12], { r: [-0.4, -0.5, 0], tag: "shield", d: true }),
+      mbox(OBSIDIAN, [-0.62, 0.85, 0.48], [0.55, 0.9, 0.12], { r: [-0.4, 0.5, 0], tag: "shield", d: true }),
+      gbox(WHITEHOT, [0, 1.1, 0.56], [1.2, 0.03, 0.04], { r: [-0.45, 0, 0], tag: "shield", i: 2.2 }),
+      box(CRUST, [0, 0.55, 0.85], [0.5, 0.3, 0.3], { a: "head", pv: [0, 0.55, 0.6] }),
+      ...pair((s) => [gbox(WHITEHOT, [0.14 * s, 0.6, 1.0], [0.07, 0.05, 0.02], { a: "head", pv: [0, 0.55, 0.6], i: 3.2 })]),
+      ...pair((s, k) => [0.5, -0.1, -0.7].map((z, i) =>
+        box(SLAG2, [0.8 * s, 0.25, z], [0.5, 0.14, 0.16], { r: [0, 0, -0.5 * s], a: i === 1 ? k("legL2", "legR2") : k("legL", "legR"), pv: [0.6 * s, 0.35, z] }),
+      )).flat(),
+      ...[-0.5, 0, 0.5].map((x) => cone(OBSIDIAN, [x, 1.25, -0.6], [0.14, 0.4, 0.14], { r: [-0.4, 0, 0], d: true })),
+    ],
+  };
+}
+
+/** A ranged caster: a tall hooded figure in a robe of riveted slag plates, a bellows-ribbed chest that breathes light, a censer of coals on a staff. */
+function bellowsPriest(): ModelDef {
+  return {
+    style: "walk", fx: EMBER, gait: 1.2,
+    parts: [
+      cone(SLAG, [0, 0.85, 0], [0.95, 1.7, 0.9]),
+      ...[0.55, 0.85, 1.15].map((y) => cyl(CRUST, [0, y, 0], [0.5 - (y - 0.55) * 0.3, 0.05, 0.48 - (y - 0.55) * 0.3], { d: true })),
+      cyl(SLAG2, [0, 1.6, 0], [0.4, 0.5, 0.34]),
+      ...[1.45, 1.58, 1.71].map((y) => gbox(EMBER, [0, y, 0.33], [0.38, 0.04, 0.03], { i: 2.6, a: "pulse" })),
+      cone(SLAG, [0, 2.12, -0.04], [0.5, 0.62, 0.5]),
+      sph(OBSIDIAN, [0, 1.98, 0.1], [0.3, 0.32, 0.2]),
+      ...pair((s) => [gbox(WHITEHOT, [0.07 * s, 2.0, 0.21], [0.06, 0.04, 0.02], { i: 3.4 })]),
+      cyl(SLAG2, [0.38, 1.5, 0.15], [0.12, 0.5, 0.12], { a: "armR", pv: [0.34, 1.7, 0] }),
+      cyl(CRUST, [0.42, 1.25, 0.32], [0.05, 1.8, 0.05], { a: "armR", pv: [0.34, 1.7, 0] }),
+      mtor(0x5a4a40, [0.42, 2.18, 0.32], [0.24, 0.24, 0.24], { r: [HALF_PI, 0, 0], a: "armR", pv: [0.34, 1.7, 0] }),
+      gsph(WHITEHOT, [0.42, 2.12, 0.32], [0.16, 0.16, 0.16], { a: "armR", pv: [0.34, 1.7, 0], i: 3.6 }),
+      cyl(SLAG2, [-0.36, 1.45, 0.1], [0.11, 0.45, 0.11], { a: "armL", pv: [-0.32, 1.7, 0] }),
+    ],
+  };
+}
+
+/**
+ * The Kilnwright (Scoria's boss, docs/story BIBLE §4): a hunched 6.5 m foundry engine of bronze and
+ * basalt in an apron of riveted slag plates; a bellows-ribbed torso breathing orange light through its
+ * slats; a broad tongs-shield on the left, a long ladle-hammer on the right; an arched iron
+ * furnace-door for a face with a damper slit; the white-hot Crucible Core behind its chest ribs (the
+ * weak point, open while Quenched). No horns, no fire whips, no crown.
+ */
+function kilnwright(): ModelDef {
+  const BRONZE = 0x8a5a2a, BASALT = 0x242022, IRON = 0x34302e, SLATS = 0x1c1816;
+  return {
+    style: "heavy", fx: EMBER, gait: 0.7,
+    parts: [
+      // Legs: thick basalt pillars with bronze knee-caps.
+      ...pair((s, k) => [
+        box(BASALT, [0.95 * s, 0.9, 0], [0.9, 1.8, 1.0], { a: k("legL", "legR"), pv: [0.95 * s, 1.8, 0] }),
+        mbox(BRONZE, [0.95 * s, 1.75, 0.45], [0.7, 0.5, 0.25], { a: k("legL", "legR"), pv: [0.95 * s, 1.8, 0] }),
+      ]),
+      // The slag-plate apron and the bellows torso, hunched forward.
+      box(SLAG, [0, 2.3, 0.2], [2.6, 1.4, 1.8], { r: [0.15, 0, 0] }),
+      ...[1.9, 2.3, 2.7].map((y) => mbox(IRON, [0, y, 1.12], [2.4, 0.08, 0.06], { d: true })),
+      box(BASALT, [0, 4.0, 0.0], [2.9, 2.2, 2.2], { r: [0.25, 0, 0] }),
+      ...[3.4, 3.8, 4.2, 4.6].map((y) => box(SLATS, [0, y, 1.13 + (y - 3.4) * 0.25], [2.4, 0.12, 0.08], { r: [0.25, 0, 0] })),
+      ...[3.6, 4.0, 4.4].map((y) => gbox(EMBER, [0, y, 1.08 + (y - 3.4) * 0.25], [2.2, 0.16, 0.04], { r: [0.25, 0, 0], i: 2.4, a: "pulse" })),
+      gsph(WHITEHOT, [0, 4.0, 1.25], [0.9, 0.9, 0.5], { tag: "weak", i: 3.2 }),
+      mbox(BRONZE, [0, 5.2, -0.2], [3.2, 0.6, 2.0], { r: [0.25, 0, 0] }),
+      // The head: an arched iron furnace-door with a damper slit that glows.
+      mbox(IRON, [0, 5.75, 0.95], [1.1, 1.2, 0.9], { a: "head", pv: [0, 5.4, 0.6] }),
+      mcyl(IRON, [0, 6.3, 0.95], [1.1, 0.9, 0.55], { r: [HALF_PI, 0, 0], a: "head", pv: [0, 5.4, 0.6] }),
+      gbox(WHITEHOT, [0, 5.75, 1.42], [0.8, 0.08, 0.03], { a: "head", pv: [0, 5.4, 0.6], i: 3.6 }),
+      mbox(BRONZE, [0, 5.4, 1.42], [1.2, 0.12, 0.05], { a: "head", pv: [0, 5.4, 0.6], d: true }),
+      // Left arm: the broad tongs-shield.
+      mbox(BRONZE, [-1.8, 4.3, 0.3], [0.7, 0.7, 0.9], { a: "armL", pv: [-1.6, 4.6, 0] }),
+      box(BASALT, [-2.0, 3.2, 0.7], [0.6, 1.8, 0.6], { a: "armL", pv: [-1.6, 4.6, 0] }),
+      mbox(IRON, [-2.2, 2.4, 1.4], [1.6, 2.0, 0.22], { a: "armL", pv: [-1.6, 4.6, 0], tag: "shield" }),
+      ...[-0.5, 0.5].map((x) => mbox(IRON, [-2.2 + x * 0.6, 1.2, 1.55], [0.18, 0.7, 0.18], { a: "armL", pv: [-1.6, 4.6, 0], d: true })),
+      // Right arm: the long-handled ladle-hammer, dripping molten glass.
+      mbox(BRONZE, [1.8, 4.3, 0.3], [0.7, 0.7, 0.9], { a: "armR", pv: [1.6, 4.6, 0] }),
+      box(BASALT, [2.0, 3.2, 0.7], [0.55, 1.8, 0.55], { a: "armR", pv: [1.6, 4.6, 0] }),
+      mcyl(IRON, [2.1, 2.2, 1.9], [0.14, 3.2, 0.14], { r: [1.1, 0, 0], a: "armR", pv: [1.6, 4.6, 0] }),
+      mcyl(IRON, [2.1, 1.3, 3.3], [0.75, 0.55, 0.75], { a: "armR", pv: [1.6, 4.6, 0] }),
+      gcyl(WHITEHOT, [2.1, 1.58, 3.3], [0.62, 0.06, 0.62], { a: "armR", pv: [1.6, 4.6, 0], i: 3.4 }),
+      gcone(EMBER, [2.1, 0.8, 3.3], [0.12, 0.5, 0.12], { r: [Math.PI, 0, 0], a: "armR", pv: [1.6, 4.6, 0], i: 2.6, d: true }),
+      // A chimney stack on its back, smoking embers.
+      cyl(BASALT, [0, 6.0, -1.2], [0.5, 1.6, 0.5]),
+      gcyl(EMBER, [0, 6.85, -1.2], [0.42, 0.08, 0.42], { i: 2.6, a: "pulse" }),
+    ],
+  };
+}
+
 // ------------------------------------------------------------------------------------ registry
 
 // ------------------------------------------------------------------------------------ Granny Gust (#2)
@@ -694,6 +836,11 @@ export function buildModels(body: BodyId): ModelDef[] {
     dustmoth,
     cratermaw,
     granny_gust: grannyGust,
+    slagling,
+    kiln_hound: kilnHound,
+    glassback,
+    bellows_priest: bellowsPriest,
+    kilnwright,
   };
   return NPC_DEFS.map((d) => (byId[d.model] ?? (() => hopbit()))());
 }

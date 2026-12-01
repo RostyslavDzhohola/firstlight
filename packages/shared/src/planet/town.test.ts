@@ -5,7 +5,7 @@ import { objectDir, WORLD_OBJECT_BY_ID } from "../content/world.ts";
 import { BODIES } from "./bodies.ts";
 import { bodyBreakables } from "./breakables.ts";
 import { emptyContact, PLAYER_BODY, type XYZ } from "./collide.ts";
-import { portalSpots } from "./portals.ts";
+import { HUB_COURT_PORTALS, portalSpots } from "./portals.ts";
 import { createTerrain } from "./terrain.ts";
 import { hallBoardPlacement, HALL_STAND_SOLIDS, JUNO_COUNTER_ITEM, placeTownItem, structureCollider, townCoords, townDir, townPlacements, townSolids, TOWN_EAST, TOWN_NORTH, type StructureSolid } from "./town.ts";
 
@@ -108,7 +108,17 @@ describe("Portus town placement (D38)", () => {
 
   it("lines the portal courts and the market up with the game's portals, Juno, the Hall wall and the dummies", () => {
     const spots = portalSpots(BODIES.portus, terrain);
-    for (const spot of spots) {
+    // Later portals (Scoria's, D-planet-1) are plain rings with no court: clear of every town item.
+    for (const spot of spots.filter((s) => !HUB_COURT_PORTALS.includes(s.to))) {
+      const at: [number, number] = [0, 0];
+      townCoords(spot.dir[0] * R, spot.dir[1] * R, spot.dir[2] * R, R, at);
+      for (const it of TOWN_LAYOUT) {
+        const pf = TOWN_PREFABS[it[0]]!;
+        if (pf.name === "paving") continue;
+        expect(Math.hypot(it[1] - at[0], it[2] - at[1]) - pf.radius * it[4], `${spot.to} portal vs ${pf.name}`).toBeGreaterThan(1.5);
+      }
+    }
+    for (const spot of spots.filter((s) => HUB_COURT_PORTALS.includes(s.to))) {
       const at = TOWN_FIXED.portals[spot.to as keyof typeof TOWN_FIXED.portals];
       const d = townDir(at[0], at[1], R);
       // within 1 cm on the ground

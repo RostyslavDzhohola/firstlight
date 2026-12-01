@@ -19,6 +19,8 @@ export const CHARACTERS = {
   mabry: { name: "Sexton Mabry", object: "guide_hollowmere" },
   rook: { name: "Rook Calder", object: "guide_meridian" },
   odile: { name: "Surveyor Odile", object: "guide_lumen" },
+  orla_clinker: { name: "Orla Clinker", object: "guide_scoria" },
+  amos_tallow: { name: "Amos Tallow", object: "shop_scoria" },
   sela: { name: "Sela Marchbank", object: "curator_sela" },
   juno: { name: "Juno Vale", object: "juno_vale" },
   pell: { name: "Pell Hayward", object: "shop_arcadia" },
@@ -39,6 +41,7 @@ export const CHARACTERS = {
   vera: { name: "Vera Halstead", object: "vera_halstead" },
   nadia: { name: "Nadia Pelham", object: "nadia_pelham" },
   harlan: { name: "Harlan Croft", object: "harlan_croft" },
+  kilnwright: { name: "The Kilnwright", object: "kilnwright" },
 } as const;
 export type CharacterId = keyof typeof CHARACTERS;
 
@@ -103,6 +106,22 @@ export const DIALOGUE: readonly DialogueLine[] = [
     "Day sixty of the survey. The moon is still round. I'll note that.",
     "The Quietfall went down without a sound. That's how it got the name. I gave it the name.",
     "If you hear something ticking in the Hush, walk the other way.",
+  ]),
+
+  // Orla Clinker, the forge-scout who guides arrivals at Anvil Rest on Scoria (docs/story BIBLE §2).
+  ...D("orla_clinker", "greet", ["Welcome to Anvil Rest. Boots off the lava, eyes on the ridges.", "Rule one on Scoria: bright orange ground isn't decoration. Walk round it."]),
+  ...D("orla_clinker", "farewell", ["Ember-fall looks pretty till one lands down your collar. Keep your scarf tucked."]),
+  ...D("orla_clinker", "idle", [
+    "Mount Bellows has been clearing its throat all week. Never a calming sound.",
+    "The Kilnborn don't hate you. They just think you're unmelted ore. Subtle difference.",
+  ]),
+
+  // Amos Tallow, the Cooling Rack in Anvil Rest. Cheerful and loud over the forge rumble (BIBLE §2).
+  ...D("amos_tallow", "greet", ["The Cooling Rack! Coldest tonics on Scoria, which is a low bar I clear proudly."]),
+  ...D("amos_tallow", "farewell", ["Buy two Large Tonics before Mount Bellows. One for the Kilnborn, one for your pride."]),
+  ...D("amos_tallow", "idle", [
+    "Mind the hilt on that blade. It's warm from the air, not from yesterday's fight.",
+    "Slagmere glass keeps drinks chill for six hours. Best trade secret on the plains.",
   ]),
 
   // Sela Marchbank, lamp-keeper of Portus Plaza, keeper of the Gleam Vault. Calm, exact, hard to impress.
@@ -242,14 +261,14 @@ export interface SpokenLine {
   text: string;
 }
 
-const GUIDE_CHARACTER: Record<keyof typeof GUIDES, CharacterId> = { arcadia: "lark", hollowmere: "mabry", meridian: "rook", lumen: "odile" };
+const GUIDE_CHARACTER: Record<keyof typeof GUIDES, CharacterId> = { arcadia: "lark", hollowmere: "mabry", meridian: "rook", lumen: "odile", scoria: "orla_clinker" };
 /** The character who gives a mission (its pitch is spoken in their voice). */
 export function missionSpeaker(missionId: string): CharacterId | null {
   const m = MISSIONS.find((x) => x.id === missionId);
   if (!m) return null;
   return CHARACTER_BY_OBJECT.get(missionGiver(m)) ?? null;
 }
-const BOSS_CHARACTER: Record<string, CharacterId> = { tidewrath: "tidewrath", hollow_king: "hollowking", the_receiver: "receiver" };
+const BOSS_CHARACTER: Record<string, CharacterId> = { tidewrath: "tidewrath", hollow_king: "hollowking", the_receiver: "receiver", kilnwright: "kilnwright" };
 
 /** Spoken ids for the lines that live in other catalogues. */
 export const spokenId = {

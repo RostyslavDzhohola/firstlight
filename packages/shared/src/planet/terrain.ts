@@ -18,6 +18,28 @@ interface ResolvedFeature {
   dir: Dir;
   radius: number;
   amount: number; // lake depth or peak height
+  /** Peaks: a volcano's crater (radius, depth). Lakes: a solid (cooled) lake's floor above the water. */
+  crater?: { radius: number; depth: number };
+  solid?: number;
+}
+
+/** A river resolved: its endpoints, the unit normal of its great circle, and its arc length (radians). */
+interface ResolvedRiver {
+  a: Dir;
+  b: Dir;
+  n: Dir;
+  arc: number;
+  width: number;
+  depth: number;
+  start: number;
+  crossings: readonly number[];
+}
+
+/** A river crossing's half width (m along the river) where its causeway stands dry over the lava. */
+export const CROSSING_HALF = 5;
+
+function cross(a: Dir, b: Dir): [number, number, number] {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
 /**
@@ -25,6 +47,10 @@ interface ResolvedFeature {
  * walls stand at 43–46 m, the castle's far towers at 64 m (content/portusTown.ts, D38).
  */
 export const PORTUS_TOWN_FLAT = 72;
+
+/** On a lava body the ground stays above the lava out to this far (m) from every pad, blending back by the outer. */
+export const DRY_PAD_INNER = 70;
+export const DRY_PAD_OUTER = 100;
 
 export interface Terrain {
   body: BodyDef;
@@ -52,8 +78,15 @@ export function createTerrain(bodyOrId: BodyDef | BodyId): Terrain {
   const nRidge = createNoise3(body.seed + 31);
   const nDetail = createNoise3(body.seed + 47);
 
-  const lakes: ResolvedFeature[] = body.lakes.map((l) => ({ dir: anchorDir(body, l.at), radius: l.radius, amount: l.depth }));
-  const peaks: ResolvedFeature[] = body.peaks.map((k) => ({ dir: anchorDir(body, k.at), radius: k.radius, amount: k.height }));
+  const lakes: ResolvedFeature[] = body.lakes.map((l) => ({ dir: anchorDir(body, l.at), radius: l.radius, amount: l.depth, solid: l.solid }));
+  const peaks: ResolvedFeature[] = body.peaks.map((k) => ({ dir: anchorDir(body, k.at), radius: k.radius, amount: k.height, crater: k.crater }));
+  const rivers: ResolvedRiver[] = (body.rivers ?? []).map((r) => {
+    const a = anchorDir(body, r.from), b = anchorDir(body, r.to);
+    const c = cross(a, b);
+    const l = Math.hypot(c[0], c[1], c[2]);
+    const arc = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+    return { a, b, n: [c[0] / l, c[1] / l, c[2] / l], arc, width: r.width, depth: r.depth, start: r.start, crossings: r.crossings ?? [] };
+  });
   const pads = body.terrain.kind === "hub" ? [] : padDirs(body);
   // Craters (Lumen): hashed directions and sizes, depth a share of the radius; a raised rim round each.
   const craters: ResolvedFeature[] = [];
@@ -98,7 +131,40 @@ export function createTerrain(bodyOrId: BodyDef | BodyId): Terrain {
       if (d < k.radius) {
         const t = 1 - d / k.radius;
         const ridge = 0.75 + 0.25 * (1 - Math.abs(nRidge(px / 22, py / 22, pz / 22)));
-        h += k.amount * t * t * (3 - 2 * t) * ridge;
+        if (k.crater) {
+          // A volcano: a concave cone (steep near the top) with gullied flanks, cut off at the crater's
+          // rim by a bowl with a flat floor `depth` below it, and a lip round the rim.
+          const c = k.crater;
+          const q = d / c.radius;
+          const rim = k.amount * (1 - c.radius / k.radius) ** 1.7;
+          let v = q < 1 ? rim - c.depth * (1 - smoothstep(0.45, 1, q)) : k.amount * t ** 1.7 * (0.9 + 0.1 * ridge);
+          // The Hearth's lava channel (planet/lava.ts CHANNEL_INNER..OUTER): a shallow groove round the floor.
+          if (q > 0.42 && q < 0.52) v -= 0.9 * Math.max(0, 1 - ((q - 0.47) / 0.035) ** 2);
+          h += v + 7 * Math.exp(-((q - 1) * (q - 1)) / 0.04);
+        } else {
+          h += k.amount * t * t * (3 - 2 * t) * ridge;
+        }
+      }
+    }
+    for (const r of rivers) {
+      // Signed distance (m) from the river's great circle, bent by a slow meander; only between its ends.
+      const side = r.n[0] * x + r.n[1] * y + r.n[2] * z;
+      if (Math.abs(side) * R > r.width * 2.2 + 40) continue;
+      const ca = r.a[0] * x + r.a[1] * y + r.a[2] * z, cb = r.b[0] * x + r.b[1] * y + r.b[2] * z;
+      const along = Math.atan2(Math.sqrt(Math.max(0, 1 - ca * ca)), ca) / r.arc;
+      if (along < r.start - 0.05 || along > 1.02 || cb < Math.cos(r.arc) - 1e-6) continue;
+      const s = Math.asin(Math.max(-1, Math.min(1, side))) * R + nRidge(px / 160, py / 160, pz / 160) * 34;
+      const q = Math.abs(s) / r.width;
+      if (q < 2.2) {
+        let fadeIn = smoothstep(r.start - 0.05, r.start + 0.03, along);
+        // A causeway: the bed rises to dry ground across the river for CROSSING_HALF either side.
+        for (const t of r.crossings) {
+          const m = Math.abs(along - t) * r.arc * R;
+          fadeIn *= smoothstep(CROSSING_HALF, CROSSING_HALF + 4, m);
+        }
+        const bed = body.waterLevel - r.depth * (1 - Math.min(1, q * q)) + 0.2;
+        const w = (1 - smoothstep(0.9, 2.2, q)) * fadeIn;
+        h = h + (Math.min(h, bed) - h) * w;
       }
     }
     for (const c of craters) {
@@ -109,12 +175,29 @@ export function createTerrain(bodyOrId: BodyDef | BodyId): Terrain {
         h += (q < 1 ? -c.amount * (1 - q * q) : 0) + rim;
       }
     }
+    if (body.lava) {
+      // Lava never traps an arrival: the ground round every pad (Anvil Rest's walls and the roads out
+      // of it included) stays above the lava out to DRY_PAD_INNER, blending back by DRY_PAD_OUTER.
+      for (let i = 0; i < pads.length; i++) {
+        const d = distM(pads[i]!, x, y, z);
+        if (d < DRY_PAD_OUTER) {
+          const w = 1 - smoothstep(DRY_PAD_INNER, DRY_PAD_OUTER, d);
+          h = h + (Math.max(h, body.waterLevel + 1.2) - h) * w;
+        }
+      }
+    }
     for (const l of lakes) {
       const d = distM(l.dir, x, y, z);
       if (d < l.radius * 1.5) {
         const q = d / l.radius;
-        const bed = -l.amount * (1 - q * q) + 0.5;
         const w = 1 - smoothstep(0.8, 1.5, q);
+        if (l.solid !== undefined) {
+          // Cooled glass: the basin filled flat just above the water (lava) level, faintly rippled.
+          const floor = body.waterLevel + l.solid + nDetail(px / 9, py / 9, pz / 9) * 0.08;
+          h = h + (floor - h) * w;
+          continue;
+        }
+        const bed = -l.amount * (1 - q * q) + 0.5;
         const carved = Math.min(h, bed);
         h = h + (carved - h) * w;
       }
@@ -147,6 +230,16 @@ export function createTerrain(bodyOrId: BodyDef | BodyId): Terrain {
       if (d < PAD_FLAT_OUTER) {
         const w = 1 - smoothstep(PAD_FLAT_INNER, PAD_FLAT_OUTER, d);
         h = h + (padHeights[i]! - h) * w;
+      }
+    }
+    if (body.plateau && pads.length) {
+      // Anvil Rest's plateau (Scoria): the walled outpost stands level with its pad, a little relief in the stone.
+      const d = distM(pads[0]!, x, y, z);
+      const pl = body.plateau;
+      if (d < pl.outer) {
+        const w = 1 - smoothstep(pl.inner, pl.outer, d);
+        const top = padHeights[0]! + (d > PAD_FLAT_INNER ? nDetail((x * R) / 23, (y * R) / 23, (z * R) / 23) * 0.35 * smoothstep(PAD_FLAT_INNER, PAD_FLAT_OUTER, d) : 0);
+        h = h + (top - h) * w;
       }
     }
     return h;

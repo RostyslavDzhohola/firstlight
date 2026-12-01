@@ -77,6 +77,17 @@ export const WORLD_EVENT_BODIES: Partial<Record<BodyId, WorldEventBody>> = {
       surge: { name: "Dust Surge", blurb: "The regolith stirs: things are climbing out" },
     },
   },
+  // Scoria (D-planet-1): round its three wild sites, on dry basalt (never in the lava: goodSpot). No
+  // herd: no woolbacks or Dusk Wolves live there.
+  scoria: {
+    kinds: ["skyfall", "surge"],
+    guards: ["glassback", "slagling", "kiln_hound", "slagling"],
+    waves: ["slagling", "kiln_hound", "bellows_priest", "glassback"],
+    flavour: {
+      skyfall: { name: "Cinder Coffer", blurb: "A forge-coffer is coming down through the ash, trailing sparks" },
+      surge: { name: "Slag Stir", blurb: "The cooled slag is waking in rings: hold the ground" },
+    },
+  },
 };
 
 /** The kinds a body runs (none on a body without a row). */

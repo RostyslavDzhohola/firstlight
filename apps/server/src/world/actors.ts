@@ -85,6 +85,8 @@ export interface PlayerActor {
   airLiftV: number;
   /** The pull the envelope falls under (m/s²): the body's (Lumen's is low, #6). */
   airG: number;
+  /** The last hurt the world dealt (no attacker): its cause names a death that follows it (lava, D-planet-1). */
+  worldHurt?: { cause: string; at: number };
   /** Server-side charge tracking (bow draw, heavy melee, hand seals). */
   chargeStartedAt: number;
   /** The held item (by identity) the current charge was started with; equipping or moving items

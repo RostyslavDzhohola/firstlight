@@ -20,6 +20,7 @@ const online: HomeOnline = {
     hollowmere: { players: 0, names: [] },
     meridian: { players: 0, names: [] },
     lumen: { players: 0, names: [] },
+    scoria: { players: 0, names: [] },
   },
 };
 
@@ -199,7 +200,7 @@ describe("the sections under the hero", () => {
   it("world cards carry a still, the line and who is there; a poll rewrites only the live row", () => {
     renderWorlds(null);
     const cards = [...document.querySelectorAll<HTMLElement>(".fl-home__world")];
-    expect(cards.map((c) => c.dataset.world)).toEqual(["portus", "arcadia", "hollowmere", "meridian"]);
+    expect(cards.map((c) => c.dataset.world)).toEqual(["portus", "arcadia", "hollowmere", "meridian", "scoria"]);
     const img = cards[1]!.querySelector("img")!;
     expect(img.getAttribute("src")).toContain("arcadia-pond");
     expect(img.alt).toBe("");
@@ -207,7 +208,7 @@ describe("the sections under the hero", () => {
     expect(cards[1]!.querySelector(".fl-home__wline")!.textContent).toBe("Golden meadows round Glasswater Lake");
     expect(cards[1]!.querySelector(".fl-home__wnow")!.textContent).toBe("– here");
     renderWorlds(online);
-    expect(document.querySelectorAll(".fl-home__world").length).toBe(4);
+    expect(document.querySelectorAll(".fl-home__world").length).toBe(5);
     expect(cards[1]!.querySelector("img")).toBe(img); // the same element: no reload flicker
     expect(cards[1]!.querySelector(".fl-home__wnow")!.textContent).toBe("3 here: Mossback and 2 more");
     expect(cards[0]!.querySelector(".fl-home__wnow")!.textContent).toBe("2 here: Ashfall, Wren_07");

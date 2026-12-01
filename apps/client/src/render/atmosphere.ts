@@ -29,7 +29,7 @@ const col = (hex = 0xffffff) => uniform(new THREE.Color(hex));
 /** Object layer drawn only into the sun's shadow map (layer 0 is everything the view camera draws). */
 export const SHADOW_ONLY_LAYER = 5;
 /** Sky bodies a sky can hold, moons included (SkyPlanets' instances; SunRig.sky.bodies). */
-export const SKY_BODY_SLOTS = 4;
+export const SKY_BODY_SLOTS = 5;
 
 export const atmo = {
   up: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),

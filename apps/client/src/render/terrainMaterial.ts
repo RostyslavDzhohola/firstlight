@@ -43,6 +43,9 @@ export const groundUniforms = {
   /** Lichen or dust on the scattered rocks (vegetationAssets.ts): colour and amount. */
   lichen: groundColor(0xb8c070),
   lichenAmt: uniform(0).setGroup(renderGroup),
+  /** Scoria (D-planet-1): how strongly lava lights the ground at its edge and glows up through the cracks (0: no lava). */
+  lava: uniform(0).setGroup(renderGroup),
+  lavaColor: uniform(new THREE.Color(0xff5a12)).setGroup(renderGroup),
 };
 
 export function applyGroundLook(g: GroundLook) {
@@ -57,6 +60,7 @@ export function applyGroundLook(g: GroundLook) {
   u.cracks.value = g.cracks;
   u.lichen.value.setHex(g.lichen);
   u.lichenAmt.value = g.lichenAmt;
+  u.lava.value = g.lava ?? 0;
 }
 
 export const terrainUniforms = {
@@ -139,6 +143,7 @@ function build(layers: number, normals: boolean, fx: boolean): THREE.MeshStandar
   let snowPx: any = null;
   let beach: any = null;
   let puddle: any = null;
+  let lavaCracks: any = null;
 
   if (layers >= 2) {
     const tex = detailNoiseTexture();
@@ -170,6 +175,10 @@ function build(layers: number, normals: boolean, fx: boolean): THREE.MeshStandar
       col = col.mul(float(1).sub(crackFine.mul(rockPx).mul(0.26)));
       col = col.mul(float(1).sub(crackWide.mul(0.7).add(crackFine.mul(0.6)).min(1.0).mul(open).mul(g.cracks).mul(0.42)));
       col = col.mul(float(1).add(coarse.r.sub(0.5).mul(open).mul(g.cracks).mul(0.5)));
+      // Scoria: the cracks near the lava glow from beneath (fading out over ~25 m above it), and the
+      // wide ones a little everywhere on the flats, so the plains read as a crust over fire.
+      lavaCracks = smoothstep(0.975, 0.995, coarse.b).mul(float(1).sub(rockPx.mul(0.7)))
+        .mul(smoothstep(5.0, 0.6, h).mul(0.9).add(0.03)).mul(g.lava);
       // Moss where rock faces the sky.
       const mossPx = smoothstep(0.5, 0.78, slope.add(d2.mul(0.25))).mul(rockPx).mul(g.moss);
       col = mix(col, g.mossColor.mul(float(1).add(d2.mul(0.6))), mossPx.mul(0.85));
@@ -227,12 +236,16 @@ function build(layers: number, normals: boolean, fx: boolean): THREE.MeshStandar
   col = col.mul(mix(float(1), bake.x, terrainUniforms.aoStrength));
   col = col.mul(mix(float(1), mix(float(0.55), float(1), bake.y), terrainUniforms.bakedSun.mul(terrainUniforms.sunMatch)));
   m.colorNode = col;
+  // Lava light: the ground glows hot within a couple of metres of the lava (D-planet-1).
+  const lavaEdge = smoothstep(2.6, -0.3, h).mul(groundUniforms.lava);
+  const lavaLight: any = groundUniforms.lavaColor.mul(lavaEdge.mul(1.2).add(lavaCracks ? lavaCracks.mul(1.2) : float(0)));
+  m.emissiveNode = lavaLight;
   if (puddle) {
     // Wet sheen: while it rains, flat ground mirrors the sky at grazing angles, most in the puddles.
     const V = normalize(cameraPosition.sub(wp));
     const graze = pow(float(1).sub(max(dot(V, up), 0.0)), 4.0);
     const sheen = rainWet.mul(graze).mul(puddle.mul(0.75).add(0.25)).mul(smoothstep(0.8, 0.95, flat));
-    m.emissiveNode = (atmo.horizon as any).mul(sheen.mul(0.5));
+    m.emissiveNode = (atmo.horizon as any).mul(sheen.mul(0.5)).add(lavaLight);
   }
   const rough = mix(mix(float(0.93), float(0.5), wet), float(0.32), rainWet.mul(0.85));
   m.roughnessNode = snowPx ? mix(rough, float(0.55), snowPx) : rough;

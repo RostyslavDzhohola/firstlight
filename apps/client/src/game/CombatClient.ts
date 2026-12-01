@@ -356,6 +356,7 @@ export class CombatClient {
       const p = g.player.pos;
       g.hud.setZone(zoneInfo(g.bodyId, zoneAt(BODIES[g.bodyId], p.x, p.y, p.z), !!(meState.flags & PF.SAFE)));
       g.hud.setLogout(g.hud.you?.logoutEndsAt ?? null, Date.now() + g.net.serverOffset);
+      g.hud.setBurning(!!(meState.flags & PF.BURNING) && !(meState.flags & PF.DEAD));
     }
     this.updatePickupPrompt();
     // Photo mode owns the keys (G cycles its filters there), and the body takes no actions.

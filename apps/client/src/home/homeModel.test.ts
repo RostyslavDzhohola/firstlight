@@ -11,17 +11,19 @@ const online: HomeOnline = {
     hollowmere: { players: 0, names: [] },
     meridian: { players: 0, names: [] },
     lumen: { players: 0, names: [] },
+    scoria: { players: 0, names: [] },
   },
 };
 
 describe("home model", () => {
   it("lists the four worlds with level ranges, players, bosses and pads", () => {
     const w = worldCards(online);
-    expect(w.map((x) => x.name)).toEqual(["Portus", "Arcadia", "Hollowmere", "Meridian"]);
+    expect(w.map((x) => x.name)).toEqual(["Portus", "Arcadia", "Hollowmere", "Meridian", "Scoria"]);
     expect(w[0]).toMatchObject({ levels: "Safe · Lv 1–2", players: 2, boss: null, pads: 0 });
     expect(w[1]).toMatchObject({ levels: "Levels 1–7", players: 3, boss: { name: "Tidewrath", level: 8 }, pads: 12 });
     expect(w[2]).toMatchObject({ levels: "Levels 6–13", boss: { name: "The Hollow King", level: 14 } });
     expect(w[3]).toMatchObject({ levels: "Levels 12–20", boss: { name: "The Receiver", level: 20 }, pads: 20 });
+    expect(w[4]).toMatchObject({ levels: "Levels 8–16", pads: 12 });
     expect(worldCards(null)[1]!.players).toBe(0);
   });
 
@@ -36,7 +38,7 @@ describe("home model", () => {
       pads: [{ body: "arcadia", padId: "1" }, { body: "arcadia", padId: "1" }, { body: "arcadia", padId: "4" }],
       playMs: 2 * 3600_000 + 14 * 60_000,
     });
-    expect(v).toMatchObject({ name: "Wren_07", starter: 3, starterName: "Unit 7", level: 3, coins: 214, medals: 2, title: "Regicide", pads: 2, padsTotal: 56, body: "Hollowmere", playTime: "2 h 14 min", playing: true });
+    expect(v).toMatchObject({ name: "Wren_07", starter: 3, starterName: "Unit 7", level: 3, coins: 214, medals: 2, title: "Regicide", pads: 2, padsTotal: 68, body: "Hollowmere", playTime: "2 h 14 min", playing: true });
     // Every pad a player can discover, Lumen's 12 included (sky review 4: the count could pass the total).
     expect(v.padsTotal).toBe(BODY_IDS.reduce((n, b) => n + (BODIES[b].padLayout === "none" ? 0 : padDirs(BODIES[b]).length), 0));
     expect(v.xpText).toBe("60 / 260 XP");
@@ -57,7 +59,7 @@ describe("home model", () => {
 
   it("puts claimed Hall of Firsts plaques first, the rest as mysteries", () => {
     const rows = hallRows([{ id: "boss:tidewrath", name: "Mossback", foundAt: Date.UTC(2026, 9, 14) }]);
-    expect(rows).toHaveLength(16); // 12 eggs, 3 bosses, the Gleam Vault
+    expect(rows).toHaveLength(17); // 12 eggs, 4 bosses (the Kilnwright, D-planet-5), the Gleam Vault
     expect(rows[0]).toEqual({ label: "Tidewrath falls", name: "Mossback", date: "Oct 14" });
     expect(rows[1]).toEqual({ label: "Secret 1 · Arcadia", name: null, date: null });
   });

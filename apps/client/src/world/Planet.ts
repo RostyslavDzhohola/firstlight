@@ -21,6 +21,7 @@ import { skyPlanetsFor, type SkyPlanets } from "../render/skyPlanets.ts";
 import { localFrame, type V3 } from "../render/sunFrame.ts";
 import { applyGroundLook, applyTerrainSettings, terrainMaterialFor, terrainUniforms } from "../render/terrainMaterial.ts";
 import { applyWaterLook, createWaterMesh, waterMaterialFor } from "../render/water.ts";
+import { lavaChannelMesh, lavaMaterialFor } from "../render/lava.ts";
 import type { WorldBuild } from "../game/worldReady.ts";
 import { SiteTown } from "./SiteTown.ts";
 import { WildSites } from "./WildSites.ts";
@@ -92,6 +93,8 @@ export class Planet {
   private reqId = 0;
   private material: THREE.MeshStandardNodeMaterial;
   private waterMaterial: THREE.MeshBasicNodeMaterial;
+  /** The Crucible Hearth's lava channel (Scoria), or null. */
+  private readonly lavaChannel: THREE.Mesh | null;
   private readonly waterDummy: THREE.Mesh;
   private settings: ResolvedSettings;
   private lastStream = 0;
@@ -170,6 +173,8 @@ export class Planet {
     this.grass = new GrassSystem(this.body.radius, n, hub ? [] : padDirs(this.body), grassMask, !hub);
     this.group.add(this.grass.group);
     this.landmarks = new Landmarks(bodyId, this.body.radius);
+    this.lavaChannel = lavaChannelMesh(this.terrain);
+    if (this.lavaChannel) this.group.add(this.lavaChannel);
     this.group.add(this.landmarks.group);
     this.props = new PropSystem(bodyId);
     this.group.add(this.props.group);
@@ -178,7 +183,7 @@ export class Planet {
     this.wildSites = hub ? null : new WildSites(this.terrain, this.settings);
     if (this.wildSites) this.group.add(this.wildSites.group);
     this.material = terrainMaterialFor(this.settings);
-    this.waterMaterial = waterMaterialFor(this.settings.on.waterfx ? this.settings.water : 0);
+    this.waterMaterial = this.liquidFor(this.settings);
     // A hidden one-triangle water patch at the planet centre: the warm-up protocol shows hidden
     // objects, so the water shader compiles even when no lake is in range yet.
     this.waterDummy = createWaterMesh(
@@ -200,6 +205,12 @@ export class Planet {
   }
   get hemi(): THREE.HemisphereLight {
     return this.rig.hemi;
+  }
+
+  /** The body's water patches: water, or lava on a lava body (Scoria, D-planet-1; always drawn: it's the danger). */
+  private liquidFor(s: ResolvedSettings): THREE.MeshBasicNodeMaterial {
+    if (this.body.lava) return lavaMaterialFor(s.on.waterfx ? s.water : 0);
+    return waterMaterialFor(s.on.waterfx ? s.water : 0);
   }
 
   applySettings(s: ResolvedSettings) {
@@ -224,13 +235,13 @@ export class Planet {
       this.material = mat;
       for (const c of this.loaded.values()) if (c.mesh) c.mesh.material = mat;
     }
-    const wm = waterMaterialFor(s.on.waterfx ? s.water : 0);
+    const wm = this.liquidFor(s);
     if (wm !== this.waterMaterial) {
       this.waterMaterial = wm;
       for (const c of this.loaded.values()) if (c.water) c.water.material = wm;
       this.waterDummy.material = wm;
     }
-    this.waterGroup.visible = s.on.water;
+    this.waterGroup.visible = s.on.water || !!this.body.lava;
     this.rig.applySettings(s);
     this.skyPlanets.applySettings(s);
     this.grass.applySettings(s);
@@ -457,6 +468,7 @@ export class Planet {
     for (const c of [...this.loaded.values()]) this.unload(c);
     this.grass.dispose();
     this.landmarks.dispose();
+    this.lavaChannel?.geometry.dispose();
     this.props.dispose();
     this.town?.dispose();
     this.wildSites?.dispose();

@@ -26,6 +26,8 @@ describe("missions (content.md §5)", () => {
       ...ERRAND_MISSIONS, "A4", "H4", "T1", "T2", "T3", "L1",
       // 2026-11-23, the writer's story (storyMissions.ts)
       "P1", "P2", "P4", "AC1", "AC2", "AC3", "HM1", "HM2", "HM3", "LM1", "LM2", "LM3", "MR1", "MR2", "MR3", "MR4", "XW1", "XW2", "XW3", "XW5", "XW6",
+      // Scoria (D-planet-1)
+      "S1", "S2", "S3",
     ]);
     expect(unique(MISSIONS.map((m) => m.id))).toBe(true);
     for (const body of PLANET_IDS) {
@@ -35,7 +37,7 @@ describe("missions (content.md §5)", () => {
     }
   });
 
-  it("pays positive rewards: 10,280 XP and 1,630 coins for the nine, 14,940 XP and 2,395 coins with the 2026-11-12 five, 15,590 XP and 2,505 coins with Lumen's", () => {
+  it("pays positive rewards: 10,280 XP and 1,630 coins for the nine, 14,940 XP and 2,395 coins with the 2026-11-12 five, 15,590 XP and 2,505 coins with Lumen's, then the story's 21 and Scoria's three (44,610 XP and 7,130 coins in all)", () => {
     for (const m of MISSIONS) {
       expect(m.reward.xp, m.id).toBeGreaterThan(0);
       expect(m.reward.coins, m.id).toBeGreaterThan(0);
@@ -49,8 +51,13 @@ describe("missions (content.md §5)", () => {
     expect(MISSIONS.slice(0, 15).reduce((s, m) => s + m.reward.xp, 0)).toBe(15590);
     expect(MISSIONS.slice(0, 15).reduce((s, m) => s + m.reward.coins, 0)).toBe(2505);
     // The story's 21 steps on the existing bodies (docs/story/missions.json as written).
-    expect(MISSIONS.slice(15).reduce((s, m) => s + m.reward.xp, 0)).toBe(24970);
-    expect(MISSIONS.slice(15).reduce((s, m) => s + m.reward.coins, 0)).toBe(3995);
+    expect(MISSIONS.slice(15, 36).reduce((s, m) => s + m.reward.xp, 0)).toBe(24970);
+    expect(MISSIONS.slice(15, 36).reduce((s, m) => s + m.reward.coins, 0)).toBe(3995);
+    // Scoria's three (D-planet-1).
+    expect(MISSIONS.slice(36).reduce((s, m) => s + m.reward.xp, 0)).toBe(4050);
+    expect(MISSIONS.slice(36).reduce((s, m) => s + m.reward.coins, 0)).toBe(630);
+    expect(MISSIONS.reduce((s, m) => s + m.reward.xp, 0)).toBe(44610);
+    expect(MISSIONS.reduce((s, m) => s + m.reward.coins, 0)).toBe(7130);
   });
 
   it("gives the Three Gleams from Sela Marchbank in Portus: one trial per planet, each a different new type", () => {
@@ -166,7 +173,7 @@ describe("Easter eggs (content.md §6)", () => {
   });
 
   it("has one Hall of Firsts plaque per egg, per boss and for the Gleam Vault", () => {
-    expect(PLAQUES).toHaveLength(16);
+    expect(PLAQUES).toHaveLength(17); // + the Kilnwright (D-planet-5)
     expect(PLAQUES.at(-1)?.id).toBe(GLEAMS.firsts);
     expect(unique(PLAQUES.map((p) => p.id))).toBe(true);
   });
