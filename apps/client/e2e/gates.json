@@ -42,6 +42,11 @@
     { "id": "Jfail.7", "projects": ["webgl", "webgpu"], "since": "2026-11-14", "note": "A phone-sized window: the home page fits and says how to play (#85)" },
     { "id": "Jfail.8", "projects": ["webgl", "webgpu"], "since": "2026-11-14", "note": "The funnel: the page reports its first-time steps to our own server, once each (#85)" },
     { "id": "Jfail.9", "projects": ["webgl", "webgpu"], "since": "2026-11-14", "note": "The tab is frozen in the background, then comes back: the world runs on, the connection holds (#85)" },
+    { "id": "J9.1", "projects": ["webgl", "webgpu"], "since": "2026-12-01", "note": "Through Portus' ember portal to Scoria's Anvil Rest, out of the gate, hit by a Kilnborn (D-planet-1)" },
+    { "id": "J-story", "projects": ["webgl", "webgpu"], "since": "2026-12-01", "note": "The main quest's first step: taken from Bramwell Holt, done on Arcadia, step 2 opens in the journal (lane story-build)" },
+    { "id": "JW.1", "projects": ["webgl", "webgpu"], "since": "2026-12-01", "note": "A world event: banner, status strip, compass marker; stepping in starts the waves (lane worlds)" },
+    { "id": "JW.2", "projects": ["webgl", "webgpu"], "since": "2026-12-01", "note": "The race board at the start line; a run on foot is timed; a second person's run posts to the board for everyone (lane worlds, D-online-3)" },
+    { "id": "J10.1", "projects": ["webgl", "webgpu"], "since": "2026-12-01", "note": "Two guests in two browsers: see each other, a phrase, a party (Y never answers the duel), a duel to a knock-out with ], Scoria together (D-online-3)" },
     { "id": "smoke", "projects": ["webgl", "webgpu"], "since": "2026-10-15", "note": "Guest joins, sees the world, no blinking, no console errors. Frame-time journey: run the gate on a quiet machine" }
   ]
 }
