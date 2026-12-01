@@ -157,6 +157,20 @@ export interface SayOptions {
   key?: string;
 }
 
+/**
+ * Recordings this browser couldn't decode, for the rest of the session (the page), across bodies and
+ * players: a line that failed is never fetched again, and after VOICE_DECODE.giveUpAfter failures the
+ * format itself counts as unsupported (an engine without Opus in WebM) and no recording is fetched at
+ * all; the subtitles carry on. A failed download is not this: it is forgotten and tried again.
+ */
+export const VOICE_DECODE = { giveUpAfter: 2, failed: new Set<string>(), unsupported: false };
+
+/** Tests: forget the session's decode failures. */
+export function resetVoiceDecode() {
+  VOICE_DECODE.failed.clear();
+  VOICE_DECODE.unsupported = false;
+}
+
 /** Plays spoken lines for one GameAudio (or text only, with none). */
 export class SpeechPlayer {
   private readonly hooks: SpeechHooks;
@@ -173,15 +187,24 @@ export class SpeechPlayer {
   private load(id: string): Promise<AudioBuffer | null> {
     const hit = this.cache.get(id);
     if (hit) return Promise.resolve(hit);
+    if (VOICE_DECODE.unsupported || VOICE_DECODE.failed.has(id)) return Promise.resolve(null);
     let p = this.loading.get(id);
     if (!p) {
       const out = this.out!;
-      // A failed load is forgotten, so a dropped connection never mutes a character for good.
+      // A failed download is forgotten, so a dropped connection never mutes a character for good; a
+      // failed decode is remembered for the session (VOICE_DECODE).
       p = this.hooks
         .fetchBytes(id)
-        .then((b) => out.ctx.decodeAudioData(b))
         .then(
-          (buf) => (this.cache.put(id, buf), buf),
+          (b) =>
+            out.ctx.decodeAudioData(b).then(
+              (buf) => (this.cache.put(id, buf), buf),
+              () => {
+                VOICE_DECODE.failed.add(id);
+                if (VOICE_DECODE.failed.size >= VOICE_DECODE.giveUpAfter) VOICE_DECODE.unsupported = true;
+                return null;
+              },
+            ),
           () => null,
         )
         .finally(() => this.loading.delete(id));
@@ -192,7 +215,7 @@ export class SpeechPlayer {
 
   /** Fetch and decode lines ahead of time (a guide's greetings when you walk up), so they start at once. */
   preload(ids: readonly string[]) {
-    if (this.out) for (const id of ids) if (hasVoice(id)) void this.load(id);
+    if (this.out && !VOICE_DECODE.unsupported) for (const id of ids) if (hasVoice(id)) void this.load(id);
   }
 
   /** Say a spoken line: its subtitle (if subtitles are on) and its recording. Returns the subtitle's first ms. */

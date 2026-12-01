@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { existsSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { SPOKEN_LINES, textKey } from "@firstlight/shared/content/dialogue";
 import manifest from "./voiceLines.json";
-import { hasVoice, SPEECH_CACHE_BYTES, SpeechPlayer, subtitleMs, VOICE_EXT, voiceUrl } from "./speech.ts";
+import { hasVoice, resetVoiceDecode, SPEECH_CACHE_BYTES, SpeechPlayer, subtitleMs, VOICE_DECODE, VOICE_EXT, voiceUrl } from "./speech.ts";
 
 const lines = manifest.lines as Record<string, { k: string; ms: number }>;
 const file = (id: string) => fileURLToPath(new URL(`../../public/voice/${id}.${VOICE_EXT}`, import.meta.url));
@@ -57,7 +57,7 @@ function deferred<T>() {
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 /** A fake GameAudio: sources record start/stop; a "decoded" buffer's length is its byte length / 4. */
-function rig(o: { state?: string; maxBytes?: number } = {}) {
+function rig(o: { state?: string; maxBytes?: number; undecodable?: boolean } = {}) {
   let t = 0;
   const loads = new Map<string, ReturnType<typeof deferred<ArrayBuffer>>[]>();
   const sources: { id: string; started: boolean; stopped: boolean; end: () => void }[] = [];
@@ -82,6 +82,7 @@ function rig(o: { state?: string; maxBytes?: number } = {}) {
     },
     // The "bytes" carry the line id and its length in seconds; mono at 48 kHz.
     decodeAudioData: async (b: ArrayBuffer) => {
+      if (o.undecodable) throw new DOMException("Unable to decode audio data", "EncodingError");
       const { id, sec } = JSON.parse(new TextDecoder().decode(b));
       return { id, duration: sec, length: Math.round(sec * 48000), numberOfChannels: 1 };
     },
@@ -276,5 +277,37 @@ describe("speech player: decoded cache (finding 4)", () => {
 
   it("the default bound is the one DECISIONS names (32 MiB)", () => {
     expect(SPEECH_CACHE_BYTES).toBe(32 * 1024 * 1024);
+  });
+});
+
+describe("speech player: a browser that can't decode the format (Neon B)", () => {
+  afterEach(() => resetVoiceDecode());
+
+  it("a failed decode isn't fetched again this session; after two the format counts as unsupported and nothing is fetched", async () => {
+    const r = rig({ undecodable: true });
+    r.player.say(A, { name: "Lark", key: "a" });
+    await r.finish(A, 2);
+    expect(VOICE_DECODE.failed.has(A)).toBe(true);
+    r.player.say(A, { name: "Lark", key: "a" });
+    expect(r.pending(A)).toBe(0); // not fetched again
+    r.player.say(B, { name: "Lark", key: "b" });
+    await r.finish(B, 2);
+    expect(VOICE_DECODE.unsupported).toBe(true);
+    // A new player (the next body) fetches nothing more; the subtitle still shows.
+    const next = rig();
+    const ms = next.player.say(C, { name: "Lark", key: "c" });
+    next.player.preload([C]);
+    expect(next.pending(C)).toBe(0);
+    expect(next.subs.filter((x) => x.op === "show")).toHaveLength(1);
+    expect(ms).toBe(subtitleMs(C, textOf(C)));
+  });
+
+  it("a failed download is not a decode failure: it is tried again", async () => {
+    const r = rig();
+    r.player.say(A, { name: "Lark", key: "a" });
+    await r.fail(A);
+    r.player.say(A, { name: "Lark", key: "a" });
+    expect(r.pending(A)).toBe(1);
+    expect(VOICE_DECODE.failed.size).toBe(0);
   });
 });
