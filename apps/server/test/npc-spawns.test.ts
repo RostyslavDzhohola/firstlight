@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { OUTPOSTS } from "@firstlight/shared/content/padOutposts";
-import { BODIES, createTerrain, nearSafeZone, padDirs, tangentFrame, TOWN_GATES, type Dir } from "@firstlight/shared";
+import { BODIES, createTerrain, nearSafeZone, padDirs, safeGates, tangentFrame, TOWN_GATES, type Dir } from "@firstlight/shared";
 import { bossArena, walk } from "@firstlight/shared/content/arenas";
 import { ARRIVAL_GROUPS, NPC_DEFS, NPC_RULES, PORTUS_WILDS } from "@firstlight/shared/content/npcs";
 import { buildSpawnPoints } from "../src/world/npc/spawns.ts";
 
 const distance = (a: Dir, b: Dir, radius: number) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * radius;
 
-it.each(["portus", "arcadia", "hollowmere", "meridian"] as const)("%s keeps every hostile spawn and its roaming range at least 45 m from every landing pad", (body) => {
+it.each(["portus", "arcadia", "hollowmere", "meridian", "lumen", "scoria"] as const)("%s keeps every hostile spawn and its roaming range at least 45 m from every landing pad", (body) => {
   const terrain = createTerrain(body);
   const points = buildSpawnPoints(terrain, bossArena(terrain));
   let hostiles = 0;
@@ -113,5 +113,50 @@ describe("the walled arrival outposts (D-b2-1)", () => {
     }
     // ...and there are still creeps within a short walk of the gates.
     expect(near, body).toBeGreaterThan(0);
+  });
+});
+
+describe("stepping out of a safe zone meets a fight, not a swarm (D-balance-10)", () => {
+  // One hostile pack at most within 60 m of an outpost gate, and what one aggroed member rouses (its
+  // pack mates within the share radius, and its kind within a Slagling's swarm reach) stays a pack of
+  // the planet's size: the walled planets' gates, and on the planets past the first every landing pad.
+  const roused = (body: "arcadia" | "hollowmere" | "meridian" | "lumen" | "scoria") => {
+    const terrain = createTerrain(body);
+    const R = BODIES[body].radius;
+    const hostile = buildSpawnPoints(terrain, bossArena(terrain)).flatMap((p) =>
+      p.members.filter((m) => NPC_DEFS[m.def]!.temper === "hostile").map((m) => ({ p, def: NPC_DEFS[m.def]!, d: walk(p.dir, p.t1, m.a, p.t2, m.b, R) as Dir })));
+    const wake = (x: (typeof hostile)[number]) =>
+      hostile.filter((y) => (y.p === x.p && distance(y.d, x.d, R) <= NPC_RULES.shareTargetRadius) || (x.def.swarm !== undefined && y.def.id === x.def.id && distance(y.d, x.d, R) <= x.def.swarm)).length;
+    return { R, hostile, wake };
+  };
+
+  it.each(["arcadia", "hollowmere", "meridian", "scoria"] as const)("%s: within 60 m of each outpost gate, one hostile pack at most, rousing no more than 4", (body) => {
+    const { R, hostile, wake } = roused(body);
+    const gates = safeGates(BODIES[body]);
+    expect(gates.length).toBe(3);
+    for (const [i, g] of gates.entries()) {
+      const near = hostile.filter((x) => distance(x.d, g, R) <= 60);
+      expect(new Set(near.map((x) => x.p.id)).size, `gate ${i}`).toBeLessThanOrEqual(1);
+      for (const x of near) expect(wake(x), `gate ${i}`).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it.each(["hollowmere", "meridian", "lumen", "scoria"] as const)("%s: no hostile within 100 m of a landing pad rouses more than 4", (body) => {
+    const { R, hostile, wake } = roused(body);
+    for (const [i, pad] of padDirs(BODIES[body]).entries()) {
+      for (const x of hostile.filter((y) => distance(y.d, pad as Dir, R) <= 100)) expect(wake(x), `pad ${i} ${x.def.id}`).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it("Anvil Rest: the arrival brood of three Slaglings at the planet's lowest level is the only pack within 120 m of a gate, and the hounds stand on beyond it", () => {
+    const { R, hostile } = roused("scoria");
+    const gates = safeGates(BODIES.scoria);
+    const near = hostile.filter((x) => gates.some((g) => distance(x.d, g, R) <= 120));
+    expect(new Set(near.map((x) => x.p.id)).size).toBe(1);
+    expect(near.map((x) => x.def.id)).toEqual(["slagling", "slagling", "slagling"]);
+    expect(near.every((x) => x.p.members.every((m) => m.level === BODIES.scoria.levels[0]))).toBe(true);
+    const hounds = hostile.filter((x) => x.def.id === "kiln_hound" && x.p.members.length === ARRIVAL_GROUPS.scoria[1]!.members[0]!.count && x.p.members.every((m) => m.level === BODIES.scoria.levels[0]));
+    expect(hounds.length).toBe(2);
+    for (const h of hounds) expect(distance(h.p.dir, near[0]!.p.dir, R)).toBeGreaterThan(NPC_RULES.noiseRadius + 2 * 10);
   });
 });

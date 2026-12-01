@@ -777,13 +777,13 @@ ever. The HUD edges the screen in ember light and says "You're in the lava"; a d
 
 | Area | Type | Enemy Lv | Spawns |
 |---|---|---|---|
-| Anvil Rest (main pad, guide Orla Clinker, shop The Cooling Rack, keeper Amos Tallow) | walled outpost, safe | – | none; 4 Slagling L8 at 58 m, 2 Kiln Hound L8 at 80 m |
+| Anvil Rest (main pad, guide Orla Clinker, shop The Cooling Rack, keeper Amos Tallow) | walled outpost, safe | – | none; 3 Slagling L8 at 66 m (33 m out of the north gate), 2 Kiln Hound L8 at 120 m (D-balance-10) |
 | Sootbough | petrified forest toward Crucible Lake | 8–12 | Slagling broods of 4–6; Kiln Hound pairs |
 | the Slag Causeway | the dry road over the Firerun | 10–14 | Kiln Hounds 2–3; a Glassback with 2–3 Slaglings |
 | Bellows' flank | the volcano's upper slopes over Anvil Rest | 14–16 | Glassbacks with Slaglings; Bellows Priests with hounds |
 | the Slagmere shore | round the glass lake | 11–13 | a Glassback with Slaglings; Kiln Hounds |
 | the Glasshorn Spires | obsidian spires (pads 1, 6, 7) | 12–15 | Bellows Priests with Slaglings; Kiln Hounds |
-| wilds (density 0.3) | plains | 8–16 by distance | Slaglings 4–6, hounds 2–3, mixed broods |
+| wilds (density 0.25, D-balance-10) | plains | 8–16 by distance | Slaglings 3–5, hounds 2–3, mixed broods |
 
 | Enemy | Tier | Lv | HP (HP1) | Attacks: damage at L1 (telegraph) | Behaviour | Pack | Drops |
 |---|---|---|---|---|---|---|---|

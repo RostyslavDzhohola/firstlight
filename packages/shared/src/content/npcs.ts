@@ -1136,11 +1136,13 @@ export const PLANET_WILDS: Record<PlanetId, { density: number; groups: SpawnGrou
       { members: [{ kind: "glimmerhop", count: [2, 2] }, { kind: "dustmoth", count: [1, 1] }], weight: 2 },
     ],
   },
-  // The forge-world: Slaglings everywhere, the rest in mixed broods.
+  // The forge-world: Slaglings everywhere, the rest in mixed broods. Hollowmere's density and brood sizes
+  // (D-balance-10): at 0.3 with broods of 4–6, two broods within a Slagling's swarm reach woke 6 at once
+  // beside pad 7, and a level-16 play-test died near Anvil Rest's gate within seconds.
   scoria: {
-    density: 0.3,
+    density: 0.25,
     groups: [
-      { members: [{ kind: "slagling", count: [4, 6] }], weight: 3 },
+      { members: [{ kind: "slagling", count: [3, 5] }], weight: 3 },
       { members: [{ kind: "kiln_hound", count: [2, 3] }], weight: 2 },
       { members: [{ kind: "glassback", count: [1, 1] }, { kind: "slagling", count: [2, 3] }], weight: 2 },
       { members: [{ kind: "bellows_priest", count: [1, 1] }, { kind: "kiln_hound", count: [1, 2] }], weight: 1 },
@@ -1200,10 +1202,12 @@ export const ARRIVAL_GROUPS: Record<PlanetId, readonly { id: string; metres: num
   lumen: [
     { id: "lumen_hoppers", metres: 55, bearing: -15, members: [{ kind: "glimmerhop", count: 3, level: 6 }] },
   ],
-  // Out of Anvil Rest's gate: a brood of Slaglings, and a pair of hounds a little further on.
+  // Out of Anvil Rest's gate: a brood of three Slaglings 33 m past the north gate (the other planets'
+  // arrival packs of three), and a pair of hounds further on (122 m from the brood: out of earshot of
+  // that fight; D-balance-10: at 80 m they made a second pack within 60 m of the gate).
   scoria: [
-    { id: "anvil_slaglings", metres: 58, bearing: -10, members: [{ kind: "slagling", count: 4, level: 8 }] },
-    { id: "anvil_hounds", metres: 80, bearing: 25, members: [{ kind: "kiln_hound", count: 2, level: 8 }] },
+    { id: "anvil_slaglings", metres: 66, bearing: -10, members: [{ kind: "slagling", count: 3, level: 8 }] },
+    { id: "anvil_hounds", metres: 120, bearing: 25, members: [{ kind: "kiln_hound", count: 2, level: 8 }] },
   ],
 };
 
