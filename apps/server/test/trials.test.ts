@@ -191,6 +191,35 @@ describe("defend (T2, The Steadfast Gleam; H4, The Long Vigil)", () => {
     }
   });
 
+  it("a crowded room holds the clock until the rest of a wave can rise, then raises it (no enemies skipped)", async () => {
+    TRIAL_RULES.timeScale = 0.3; // 27 s hold; the first wave (2 Bonewalkers) at 0.6 s
+    const cap = TRIAL_RULES.MAX_WAVE_NPCS;
+    TRIAL_RULES.MAX_WAVE_NPCS = 1; // room for one of the two
+    try {
+      const a = await take("crowded_t2", ["T2"], "hollowmere");
+      a.send("npc", { cmd: "ambient", on: false });
+      await tpAndWait(a, objAt("t2_beacon"));
+      a.send("admin", { cmd: "unprotect" });
+      a.send("interact", { target: "t2_beacon" });
+      await until("crowded", () => lastTrial(a, "T2")?.state === "paused" && lastTrial(a, "T2").reason === "crowded", 4000);
+      expect(trialNpcs(a)).toBe(1);
+      const run = questsOf(serverRoom(a)).trials.run(actor(a))!;
+      const held = run.heldMs;
+      await sleep(800);
+      expect(run.heldMs).toBe(held); // the clock stands while a creature is owed
+      expect(run.waves).toBe(1); // and no later wave jumps the queue
+      const npcs = npcSystemOf(serverRoom(a))!;
+      const first = [...npcs.npcs.values()].find((n) => n.spawned?.reason === "trial")!;
+      await until("risen", () => (first.state.flags & NF.INVULN) === 0);
+      a.send("npc", { cmd: "hurt", id: first.id, as: a.id, amount: 5000 });
+      await until("the owed one rises", () => [...npcs.npcs.values()].some((n) => n.spawned?.reason === "trial" && !n.dead && n.id !== first.id));
+      await until("running again", () => lastTrial(a, "T2")?.state === "running");
+      await until("the clock moves", () => run.heldMs > held);
+    } finally {
+      TRIAL_RULES.MAX_WAVE_NPCS = cap;
+    }
+  });
+
   it("leaving the ring pauses the clock, and staying out past the grace fails it", async () => {
     TRIAL_RULES.timeScale = 0.1; // 6 s hold, 1 s grace
     const a = await take("wanderer_h4", ["H4"], "hollowmere");

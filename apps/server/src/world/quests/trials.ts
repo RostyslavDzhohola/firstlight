@@ -48,6 +48,13 @@ interface Run {
   heldMs: number;
   outsideSince: number;
   waves: number;
+  /**
+   * defend: creatures of a raised wave the room had no space for (TRIAL_RULES.MAX_WAVE_NPCS, all
+   * players together). While any are owed the hold clock stands still and each tick tries again.
+   */
+  owed: { npcKind: string; count: number } | null;
+  /** defend: the clock is held for a crowded room (told to the client as paused, reason "crowded"). */
+  crowded: boolean;
   npcIds: string[];
   lastAt: number;
   paused: boolean;
@@ -357,10 +364,24 @@ export class TrialLogic {
     if (run.outsideSince) {
       run.outsideSince = 0;
       run.paused = false;
+      if (!run.crowded) this.send(a, def, m, "running");
+    }
+    // A wave the room couldn't fit in full: raise the rest as space frees up, and hold the clock
+    // meanwhile, so a crowded room never lets the hold run out on enemies that never came.
+    if (run.owed) this.raiseWave(a, run, run.owed, d.level, now);
+    if (run.owed) {
+      if (!run.crowded) {
+        run.crowded = true;
+        this.send(a, def, m, "paused", "crowded");
+      }
+      return;
+    }
+    if (run.crowded) {
+      run.crowded = false;
       this.send(a, def, m, "running");
     }
     run.heldMs += dt;
-    while (run.waves < d.waves.length && run.heldMs >= this.scaled(d.waves[run.waves]!.atS)) this.raiseWave(a, run, d.waves[run.waves++]!, d.level, now);
+    while (!run.owed && run.waves < d.waves.length && run.heldMs >= this.scaled(d.waves[run.waves]!.atS)) this.raiseWave(a, run, d.waves[run.waves++]!, d.level, now);
     const held = Math.min(d.holdS, Math.floor(run.heldMs / Math.max(1, this.scaled(1))));
     if (held !== m.progress) {
       m.progress = held;
@@ -372,12 +393,17 @@ export class TrialLogic {
     }
   }
 
+  /** Raise `w` round the defender, as many as the room's trial cap allows; the rest are owed (run.owed). */
   private raiseWave(a: PlayerActor, run: Run, w: { npcKind: string; count: number }, level: number, now: number) {
     const npcs = npcSystemOf(this.q.room);
     const idx = NPC_INDEX.get(w.npcKind);
-    if (!npcs || idx === undefined || !NPC_DEFS[idx]) return;
+    if (!npcs || idx === undefined || !NPC_DEFS[idx]) {
+      run.owed = null;
+      return;
+    }
     const room = Math.max(0, TRIAL_RULES.MAX_WAVE_NPCS - npcs.spawnedCount("trial"));
     const count = Math.min(w.count, room);
+    run.owed = count < w.count ? { npcKind: w.npcKind, count: w.count - count } : null;
     const p = actorPos(a);
     const def = MISSION_BY_ID.get(run.id)!;
     const ttlMs = this.scaled(def.defend!.holdS) + this.scaled(def.defend!.graceS) + TRIAL_RULES.WAVE_TTL_EXTRA_MS;
@@ -407,7 +433,7 @@ export class TrialLogic {
   }
 
   private newRun(def: MissionDef, kind: Kind, now: number): Run {
-    return { id: def.id, kind, startedAt: now, deadline: 0, next: 0, heldMs: 0, outsideSince: 0, waves: 0, npcIds: [], lastAt: now, paused: false, complete: false };
+    return { id: def.id, kind, startedAt: now, deadline: 0, next: 0, heldMs: 0, outsideSince: 0, waves: 0, owed: null, crowded: false, npcIds: [], lastAt: now, paused: false, complete: false };
   }
 
   private dissolveWaves(run: Run) {

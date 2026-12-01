@@ -110,7 +110,9 @@ export function trialHud(t: TrialSeen | null, now: number, linger = 4000): Trial
   else if (msg.kind === "defend") {
     // Held seconds = the whole hold minus what's left (extrapolated while running).
     shown = msg.state === "done" ? msg.goal : Math.min(msg.goal, Math.floor((msg.limitMs - left) / Math.max(1, msg.limitMs / msg.goal)));
-    progress = msg.state === "paused" ? `Back to the beacon! Held ${shown} of ${msg.goal} s` : `Held ${shown} of ${msg.goal} s`;
+    progress = msg.state === "paused"
+      ? msg.reason === "crowded" ? `Held ${shown} of ${msg.goal} s · the clock waits for the rest of the wave` : `Back to the beacon! Held ${shown} of ${msg.goal} s`
+      : `Held ${shown} of ${msg.goal} s`;
   } else progress = `${msg.progress} of ${msg.goal} ${def.collect?.itemName ?? "pieces"}`;
   if (msg.state === "failed") progress = msg.reason === "time" ? "Out of time" : msg.reason === "died" ? "You fell" : msg.reason === "left" ? "You left the ring" : "Failed";
   if (msg.state === "done") progress = `${progress} · complete`;
