@@ -114,6 +114,11 @@ export function startHunts(sys: NpcSystem, now: number, sdt: number) {
 
 function hunt(sys: NpcSystem, n: Npc, now: number, dt: number) {
   const h = n.hunt!;
+  // Someone set a target on it (a hit from outside its sight cone): the fight, from the next think.
+  if (n.target) {
+    n.hunt = null;
+    return;
+  }
   // A player in sight comes first: the hunt is dropped for the fight.
   if (now >= n.nextThink) {
     n.nextThink = now + 250;
@@ -237,6 +242,8 @@ export function aggro(sys: NpcSystem, n: Npc, p: PlayerActor, now: number, share
     }
   }
   const calmBefore = n.mode === MODE.IDLE || n.mode === MODE.WANDER || n.mode === MODE.RETURN || n.mode === MODE.FLEE;
+  // A hunter hit (or called) by a player drops its prey for the fight: hunt() only looks ahead.
+  n.hunt = null;
   n.target = p;
   n.lastSeenAt = now;
   n.lastLosAt = now;

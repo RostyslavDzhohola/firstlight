@@ -182,6 +182,30 @@ describe("food chain in the world (#15)", () => {
     w.sys.dispose();
   });
 
+  it("a hunting wolf hit from behind (out of its sight cone) drops the hunt and fights", () => {
+    const w = fakeWorld("arcadia");
+    const eco = w.sys.eco!;
+    const { g: pack, p } = wake(w, "predator", 120);
+    const wolves = pack.members.filter((m) => m && !m.dead)!;
+    const herd = w.sys.groups.find((x) => eco.roleOf(x.point.id) === "grazer" && eco.want(x.point.id) >= 1)!;
+    w.addPlayer("q2", [herd.point.pos[0] + herd.point.t1[0] * 120, herd.point.pos[1] + herd.point.t1[1] * 120, herd.point.pos[2] + herd.point.t1[2] * 120], 20);
+    for (let i = 0; i < 120 && !herd.members.some((m) => m && !m.dead && m.mode !== MODE.SPAWN); i++) w.step(50);
+    const prey = herd.members.find((m) => m && !m.dead)!;
+    const wolf = wolves[0]!;
+    prey.pos = [wolf.pos[0] + 30 * pack.point.t2[0], wolf.pos[1] + 30 * pack.point.t2[1], wolf.pos[2] + 30 * pack.point.t2[2]];
+    prey.home = [...prey.pos];
+    for (const n of wolves) w.sys.setMode(n!, MODE.IDLE, w.clock.t, w.clock.t + 99_999);
+    startHunts(w.sys, w.clock.t, 10_000);
+    const hunter = wolves.find((n) => n!.hunt?.prey === prey.id)!;
+    expect(hunter).toBeTruthy();
+    // The player, far behind and out of its sight, hits it.
+    dealDamage(w.world.host, p, hunter, 1, false);
+    w.step(50);
+    expect(hunter.hunt).toBeNull();
+    expect(hunter.target).toBe(p);
+    w.sys.dispose();
+  });
+
   it("the cell counts are saved with the copy and run on while it was empty", () => {
     const w = fakeWorld("arcadia");
     const eco = w.sys.eco!;
