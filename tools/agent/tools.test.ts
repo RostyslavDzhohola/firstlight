@@ -76,7 +76,7 @@ describe("tool schemas", () => {
     expect(checkArgs(cast, { spell: "skipstep", ox: 1 })).toContain('unknown argument "ox"');
     const trial = TOOL_BY_NAME.get("firstlight_trial")!.inputSchema;
     expect(checkArgs(trial, { mission: "T1", seconds: 120 })).toBeNull();
-    expect(checkArgs(trial, { mission: "A1" })).toBe('"mission" must be one of A4, H4, T1, T2, T3, P1, P4, AC3, HM1, LM1, LM2, MR2, MR4, XW6');
+    expect(checkArgs(trial, { mission: "A1" })).toBe('"mission" must be one of A4, H4, T1, T2, T3, P1, P4, AC3, HM1, LM1, LM2, MR2, MR4, XW6, P3, XW4, XW7, SC3, SC4');
     expect(checkArgs(trial, { mission: "T2", seconds: 1 })).toBe('"seconds" must be at least 5');
   });
 
