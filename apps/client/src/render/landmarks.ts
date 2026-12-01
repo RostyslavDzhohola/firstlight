@@ -448,7 +448,7 @@ function scoria(radius: number): SilhouetteBuilder {
     }
   };
   const bellows = norm([...anchorDirOf(def.peaks[0]!.at)] as V3);
-  plume(bellows, 150, 900, 70, 0.35);
+  plume(bellows, 235, 900, 70, 0.35); // its foot clear above the crater rim (~190 m): the Hearth and the Vent Terrace stay out of it
   plume(norm([...anchorDirOf(def.peaks[1]!.at)] as V3), 90, 380, 34, -0.3);
   plume(norm([...anchorDirOf(def.lakes[0]!.at)] as V3), 0, 300, 30, 0.25);
   return b;

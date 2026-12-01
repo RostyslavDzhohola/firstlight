@@ -30,6 +30,10 @@ export const CAST: Record<SpeakerId, CastVoice> = {
   tidewrath: { voice: "am_onyx", speed: 0.9, fx: "asetrate=19200,aresample=24000,lowpass=f=2200,apad=pad_dur=0.3", note: "pitched down, under water" },
   hollowking: { voice: "bm_fable", speed: 0.88, fx: "asetrate=21600,aresample=24000,apad=pad_dur=0.8,aecho=0.8:0.6:180|360:0.32|0.18", note: "slowed, crypt echo" },
   receiver: { voice: "am_eric", speed: 0.95, fx: "highpass=f=380,lowpass=f=3000,acompressor=threshold=0.1:ratio=6,apad=pad_dur=0.2", note: "PA system" },
+  // Scoria (D-planet-1, docs/story BIBLE §2, §4).
+  orla_clinker: { voice: [["bf_alice", 0.5], ["af_heart", 0.5]], speed: 1.0, note: "warm, blunt, darkly cheerful forge-scout" },
+  amos_tallow: { voice: [["am_fenrir", 0.5], ["am_liam", 0.5]], speed: 1.06, note: "cheerful, loud over the forge" },
+  kilnwright: { voice: "am_onyx", speed: 0.86, fx: "asetrate=20400,aresample=24000,lowpass=f=2600,aecho=0.7:0.5:90:0.3,apad=pad_dur=0.4", note: "hollow metallic furnace-echo" },
   // Residents (residentLines.ts VOICES).
   brindle: { voice: "am_fenrir", speed: 0.95, note: "gruff hunter" },
   tamsin: { voice: "af_heart", speed: 0.95, note: "dreamy cartographer" },

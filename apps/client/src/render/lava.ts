@@ -2,12 +2,11 @@
 // patches (terrain.worker.ts: a cap at the water radius with the depth under it per vertex), a
 // self-lit material: dark cooling crust plates drifting slowly over a molten glow that shows through
 // the cracks between them, hotter (fewer plates) where it is deep and a crusted rim at the shore. Over
-// the bloom threshold, so it lights the haze; brighter at night like every lamp (atmo.glowBoost).
+// the bloom threshold, so it lights the haze; steady day and night (the night's exposure lift is enough).
 // Uses only the detail-noise texture the water uses: no new texture, one program per quality level.
 
 import * as THREE from "three/webgpu";
 import { attribute, clamp, float, max, mix, normalize, positionWorld, sin, smoothstep, time, vec3 } from "three/tsl";
-import { atmo } from "./atmosphere.ts";
 import { detailNoiseTexture } from "./noiseTexture.ts";
 import { biplanar } from "./terrainMaterial.ts";
 import { CHANNEL_INNER, CHANNEL_OUTER, lavaCrater, type Terrain } from "@firstlight/shared";
@@ -40,12 +39,13 @@ function build(level: number): THREE.MeshBasicNodeMaterial {
   const crack = smoothstep(float(0.8).sub(hotDepth.mul(0.25)), 0.97, plates.b);
   const crust = smoothstep(0.42, 0.62, plates.r.add(churn.g.sub(0.5).mul(0.35))).mul(float(1).sub(hotDepth.mul(0.55)));
   const pulse = sin(t.mul(1.3).add(plates.a.mul(12.0))).mul(0.15).add(0.85);
-  const molten = mix(vec3(1.0, 0.32, 0.04), vec3(1.0, 0.75, 0.2), churn.r.mul(crack.add(0.2)).min(1.0)).mul(pulse);
+  const molten = mix(vec3(1.0, 0.28, 0.03), vec3(1.0, 0.62, 0.15), churn.r.mul(crack.add(0.2)).min(1.0)).mul(pulse);
   const crustCol = mix(vec3(0.05, 0.025, 0.02), vec3(0.16, 0.07, 0.04), plates.g);
   // Glowing under the plates where they're thin, hot through the cracks; a dark crusted rim at the shore.
   const rim = smoothstep(0.6, 0.0, depth);
   const glowAmt = clamp(float(1).sub(crust).add(crack.mul(1.4)), 0.0, 1.0).mul(float(1).sub(rim.mul(0.6)));
-  const col = mix(crustCol.mul(float(1).add(glowAmt.mul(2.0))), molten.mul(3.2), glowAmt).mul(atmo.glowBoost);
+  // Self-lit and steady day and night (no glowBoost: the night's exposure lift already brightens it).
+  const col = mix(crustCol.mul(float(1).add(glowAmt.mul(1.5))), molten.mul(2.0), glowAmt.mul(0.85));
   m.colorNode = col;
   // Soft shoreline, like the water's.
   m.opacityNode = smoothstep(-0.05, 0.12, depth);
