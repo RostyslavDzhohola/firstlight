@@ -427,6 +427,10 @@ export class BodyRoom extends Room<{ state: BodyState; metadata: BodyRoomMetadat
     this.onMessage("admin", adminSchema, (c, m) => this.admin(c, m.cmd, m.args ?? {}));
 
     this.systems = SYSTEM_FACTORIES.map((f) => f(this)).filter((x): x is RoomSystem => !!x);
+    // A type nobody here handles (a system this body doesn't run, a newer or older client) is dropped
+    // like a malformed message, never a disconnect: without this Colyseus closes the client (4002), and
+    // Portus, which has no world events, threw out every browser for its `worldEventSync`.
+    this.onMessage("*", (c: Client) => this.badMessage(c));
     this.setTimestep((dt) => this.tick(dt), NET.TICK_MS);
   }
 

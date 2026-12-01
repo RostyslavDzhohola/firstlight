@@ -7,6 +7,7 @@
 
 import "../ui/trial.css";
 import * as THREE from "three/webgpu";
+import { worldEventKinds } from "@firstlight/shared/content/worldEvents";
 import type { WorldEventMsg } from "@firstlight/shared/net/protocol";
 import { compassGuides, type CompassMarker } from "../social/compass.ts";
 import { el } from "../ui/dom.ts";
@@ -206,5 +207,6 @@ class WorldEventClient implements ClientSystem {
 
 /** CLIENT_SYSTEMS entry: online only (the server runs the events). */
 export function createWorldEventClient(game: Game): ClientSystem | null {
-  return game.net.room ? new WorldEventClient(game) : null;
+  // Only where the server runs world events (server worldEvents.ts createWorldEventSystem): Portus has none.
+  return game.net.room && worldEventKinds(game.bodyId).length ? new WorldEventClient(game) : null;
 }
