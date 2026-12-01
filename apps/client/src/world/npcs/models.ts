@@ -46,6 +46,8 @@ export interface ModelDef {
   pixels?: boolean;
   /** Gait phase per metre walked. */
   gait?: number;
+  /** A pool of light on the ground round it (heatPools.ts): linear colour, radius (m), strength. */
+  pool?: { color: number; radius: number; intensity: number };
 }
 
 type O = Omit<Partial<PartDef>, "g" | "m" | "c" | "p" | "s">;
@@ -741,55 +743,70 @@ function bellowsPriest(): ModelDef {
 
 /**
  * The Kilnwright (Scoria's boss, docs/story BIBLE §4): a hunched 6.5 m foundry engine of bronze and
- * basalt in an apron of riveted slag plates; a bellows-ribbed torso breathing orange light through its
- * slats; a broad tongs-shield on the left, a long ladle-hammer on the right; an arched iron
- * furnace-door for a face with a damper slit; the white-hot Crucible Core behind its chest ribs (the
- * weak point, open while Quenched). No horns, no fire whips, no crown.
+ * basalt (drawn ×1.6: ~12.6 m to the tips of its flue flames, the server's hitbox 10.5 m) in an apron
+ * of riveted slag plates; a bellows-ribbed torso breathing orange light through its slats; a broad
+ * tongs-shield on the left, a long ladle-hammer on the right; an arched iron furnace-door for a face
+ * with a damper slit; the white-hot Crucible Core behind its chest ribs (the weak point, open while
+ * Quenched; server WEAK_VOLUMES centre). No horns, no fire whips, no crowned helm.
+ *
+ * Read as the boss from the arena's edge (lead review, 2026-12-01): a wide-set stance on slab feet,
+ * massive bronze pauldrons with white-hot rims, a fan of five furnace flues across its back and
+ * shoulders each breathing a flame (the silhouette's crest; flues, not a helm), a bigger, brighter
+ * core, and a pool of furnace light on the ground round it.
  */
 function kilnwright(): ModelDef {
-  return scaled(kilnwrightBase(), 1.6);
+  return { ...scaled(kilnwrightBase(), 1.6), pool: { color: 0xff6a1a, radius: 12, intensity: 1.8 } };
 }
 function kilnwrightBase(): ModelDef {
   const BRONZE = 0xb07a3a, BASALT = 0x4a403a, IRON = 0x5a524c, SLATS = 0x2a2420;
+  const armL = { a: "armL" as AnimKey, pv: [-2.3, 4.6, 0] as V }, armR = { a: "armR" as AnimKey, pv: [2.3, 4.6, 0] as V };
+  // The flues: a fan of five across the back and shoulders, the middle one tallest, leaning outward.
+  const flues = [-1, -0.5, 0, 0.5, 1].map((t) => {
+    const x = t * 2.1, z = -0.55 - (1 - Math.abs(t)) * 0.5, h = 1.7 - Math.abs(t) * 0.6, lean = t * 0.32;
+    const top: V = [x + Math.sin(lean) * h, 5.5 + Math.cos(lean) * h, z];
+    return [
+      cyl(BASALT, [x + Math.sin(lean) * h / 2, 5.5 + Math.cos(lean) * h / 2, z], [0.55, h, 0.55], { r: [0, 0, -lean] }),
+      gcone(EMBER, [top[0] + Math.sin(lean) * 0.4, top[1] + Math.cos(lean) * 0.4, top[2]], [0.46, 0.85 - Math.abs(t) * 0.2, 0.46], { r: [0, 0, -lean], i: 3.6, a: "pulse" }),
+    ];
+  }).flat();
   return {
     style: "heavy", fx: EMBER, gait: 0.7,
     parts: [
-      // Legs: thick basalt pillars with bronze knee-caps.
+      // Legs: thick basalt pillars set wide on broad slab feet, bronze knee-caps, molten seams.
       ...pair((s, k) => [
-        box(BASALT, [0.95 * s, 0.9, 0], [0.9, 1.8, 1.0], { a: k("legL", "legR"), pv: [0.95 * s, 1.8, 0] }),
-        mbox(BRONZE, [0.95 * s, 1.75, 0.45], [0.7, 0.5, 0.25], { a: k("legL", "legR"), pv: [0.95 * s, 1.8, 0] }),
+        box(BASALT, [1.3 * s, 1.0, 0], [1.15, 1.9, 1.2], { a: k("legL", "legR"), pv: [1.3 * s, 1.9, 0] }),
+        box(BASALT, [1.4 * s, 0.18, 0.15], [1.6, 0.36, 1.9], { a: k("legL", "legR"), pv: [1.3 * s, 1.9, 0] }),
+        gbox(EMBER, [1.3 * s, 0.95, 0.62], [0.14, 1.6, 0.04], { a: k("legL", "legR"), pv: [1.3 * s, 1.9, 0], i: 3.4 }),
       ]),
       // The slag-plate apron and the bellows torso, hunched forward.
-      box(SLAG, [0, 2.3, 0.2], [2.6, 1.4, 1.8], { r: [0.15, 0, 0] }),
-      ...[1.9, 2.3, 2.7].map((y) => mbox(IRON, [0, y, 1.12], [2.4, 0.08, 0.06], { d: true })),
-      box(BASALT, [0, 4.0, 0.0], [2.9, 2.2, 2.2], { r: [0.25, 0, 0] }),
-      ...[3.4, 3.8, 4.2, 4.6].map((y) => box(SLATS, [0, y, 1.13 + (y - 3.4) * 0.25], [2.4, 0.12, 0.08], { r: [0.25, 0, 0] })),
-      ...[3.6, 4.0, 4.4].map((y) => gbox(EMBER, [0, y, 1.08 + (y - 3.4) * 0.25], [2.2, 0.16, 0.04], { r: [0.25, 0, 0], i: 2.4, a: "pulse" })),
-      gsph(WHITEHOT, [0, 4.0, 1.25], [1.3, 1.3, 0.7], { tag: "weak", i: 4.5 }),
-      gsph(EMBER, [0, 4.0, 1.0], [1.9, 1.9, 0.8], { i: 2.4, a: "pulse" }),
-      // Molten seams down the legs and arms, and a white-hot rim along the shoulders: readable from the arena's edge.
-      ...pair((s) => [gbox(EMBER, [0.95 * s, 0.9, 0.52], [0.12, 1.6, 0.04], { i: 3.2 }), gbox(WHITEHOT, [1.6 * s, 5.0, 0.3], [0.9, 0.1, 1.6], { i: 3.6 })]),
-      mbox(BRONZE, [0, 5.2, -0.2], [3.2, 0.6, 2.0], { r: [0.25, 0, 0] }),
+      box(SLAG, [0, 2.3, 0.2], [3.4, 1.4, 2.0], { r: [0.15, 0, 0] }),
+      box(BASALT, [0, 4.0, 0.0], [3.6, 2.4, 2.4], { r: [0.25, 0, 0] }),
+      ...[3.5, 4.5].map((y) => box(SLATS, [0, y, 1.2 + (y - 3.4) * 0.25], [3.0, 0.16, 0.08], { r: [0.25, 0, 0] })),
+      ...[3.75, 4.25].map((y) => gbox(EMBER, [0, y, 1.15 + (y - 3.4) * 0.25], [2.8, 0.2, 0.04], { r: [0.25, 0, 0], i: 3, a: "pulse" })),
+      // The Crucible Core: bigger and brighter, a white-hot heart in a pulsing furnace halo.
+      gsph(WHITEHOT, [0, 4.0, 1.25], [1.7, 1.7, 0.8], { tag: "weak", i: 6 }),
+      gsph(EMBER, [0, 4.0, 1.0], [2.5, 2.5, 0.9], { i: 3.2, a: "pulse" }),
+      // Shoulders: massive bronze pauldrons on a wide yoke, rimmed white-hot along the top.
+      mbox(BRONZE, [0, 5.25, -0.2], [4.6, 0.6, 2.1], { r: [0.25, 0, 0] }),
+      ...pair((s) => [
+        mbox(BRONZE, [2.35 * s, 5.0, 0.1], [1.5, 1.1, 1.7], { r: [0, 0, -0.18 * s] }),
+        gbox(WHITEHOT, [2.4 * s, 5.58, 0.1], [1.3, 0.1, 1.5], { r: [0, 0, -0.18 * s], i: 4 }),
+      ]),
+      ...flues,
       // The head: an arched iron furnace-door with a damper slit that glows.
       mbox(IRON, [0, 5.75, 0.95], [1.1, 1.2, 0.9], { a: "head", pv: [0, 5.4, 0.6] }),
       mcyl(IRON, [0, 6.3, 0.95], [1.1, 0.9, 0.55], { r: [HALF_PI, 0, 0], a: "head", pv: [0, 5.4, 0.6] }),
       gbox(WHITEHOT, [0, 5.75, 1.42], [0.9, 0.16, 0.04], { a: "head", pv: [0, 5.4, 0.6], i: 4.5 }),
-      mbox(BRONZE, [0, 5.4, 1.42], [1.2, 0.12, 0.05], { a: "head", pv: [0, 5.4, 0.6], d: true }),
       // Left arm: the broad tongs-shield.
-      mbox(BRONZE, [-1.8, 4.3, 0.3], [0.7, 0.7, 0.9], { a: "armL", pv: [-1.6, 4.6, 0] }),
-      box(BASALT, [-2.0, 3.2, 0.7], [0.6, 1.8, 0.6], { a: "armL", pv: [-1.6, 4.6, 0] }),
-      mbox(IRON, [-2.2, 2.4, 1.4], [1.6, 2.0, 0.22], { a: "armL", pv: [-1.6, 4.6, 0], tag: "shield" }),
-      ...[-0.5, 0.5].map((x) => mbox(IRON, [-2.2 + x * 0.6, 1.2, 1.55], [0.18, 0.7, 0.18], { a: "armL", pv: [-1.6, 4.6, 0], d: true })),
+      mbox(BRONZE, [-2.55, 4.3, 0.3], [0.8, 0.8, 1.0], armL),
+      box(BASALT, [-2.75, 3.2, 0.7], [0.7, 1.8, 0.7], armL),
+      mbox(IRON, [-2.95, 2.4, 1.45], [1.9, 2.2, 0.24], { ...armL, tag: "shield" }),
       // Right arm: the long-handled ladle-hammer, dripping molten glass.
-      mbox(BRONZE, [1.8, 4.3, 0.3], [0.7, 0.7, 0.9], { a: "armR", pv: [1.6, 4.6, 0] }),
-      box(BASALT, [2.0, 3.2, 0.7], [0.55, 1.8, 0.55], { a: "armR", pv: [1.6, 4.6, 0] }),
-      mcyl(IRON, [2.1, 2.2, 1.9], [0.14, 3.2, 0.14], { r: [1.1, 0, 0], a: "armR", pv: [1.6, 4.6, 0] }),
-      mcyl(IRON, [2.1, 1.3, 3.3], [0.75, 0.55, 0.75], { a: "armR", pv: [1.6, 4.6, 0] }),
-      gcyl(WHITEHOT, [2.1, 1.58, 3.3], [0.62, 0.06, 0.62], { a: "armR", pv: [1.6, 4.6, 0], i: 3.4 }),
-      gcone(EMBER, [2.1, 0.8, 3.3], [0.12, 0.5, 0.12], { r: [Math.PI, 0, 0], a: "armR", pv: [1.6, 4.6, 0], i: 2.6, d: true }),
-      // A chimney stack on its back, smoking embers.
-      cyl(BASALT, [0, 6.0, -1.2], [0.5, 1.6, 0.5]),
-      gcyl(EMBER, [0, 6.85, -1.2], [0.42, 0.08, 0.42], { i: 2.6, a: "pulse" }),
+      mbox(BRONZE, [2.55, 4.3, 0.3], [0.8, 0.8, 1.0], armR),
+      box(BASALT, [2.75, 3.2, 0.7], [0.65, 1.8, 0.65], armR),
+      mcyl(IRON, [2.85, 2.2, 1.9], [0.16, 3.2, 0.16], { r: [1.1, 0, 0], ...armR }),
+      mcyl(IRON, [2.85, 1.3, 3.3], [0.85, 0.6, 0.85], armR),
+      gcone(EMBER, [2.85, 0.8, 3.3], [0.14, 0.5, 0.14], { r: [Math.PI, 0, 0], ...armR, i: 2.8, d: true }),
     ],
   };
 }
