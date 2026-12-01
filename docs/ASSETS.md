@@ -27,7 +27,7 @@ source, licence and where its notice lives. Our code is MIT (`LICENSE`); our own
 
 Not third-party: the music (generated at runtime per body by `MusicGen` in
 `apps/client/src/audio/music.ts`, none of the candidate tracks in content.md §9 is used; no music model, D-voice-4), all
-weapon, NPC, boss and terrain geometry, procedural prop fallbacks and Meridian spires (built in code), the wild site prefabs (`apps/client/public/assets-dev/sites/sites_<body>.glb`, built from primitives by `tools/blender/sites/build.sh`; no kit or download), `favicon.svg`, the
+weapon, NPC, boss and terrain geometry, procedural prop fallbacks and Meridian spires (built in code), the wild site prefabs (`apps/client/public/assets-dev/sites/sites_<body>.glb`, built from primitives by `tools/blender/sites/build.sh`; no kit or download), Scoria's natural scatter (`apps/client/public/assets-dev/scatter/scatter_scoria.glb`, built from primitives and noise by `tools/blender/scoria/build_scatter.sh`; no kit or download), `favicon.svg`, the
 sculpted starter characters listed below, and the loading screen's stills (`apps/client/src/ui/stills/*.webp`:
 screenshots of the game itself, captured from the build by `tools/stills/capture.ts`, D-showcase-2), which are
 our own work (CC BY 4.0, "FIRSTLIGHT contributors"; the CC0 models in them are credited above).

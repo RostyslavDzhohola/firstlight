@@ -4,6 +4,7 @@ import * as THREE from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { vegetationGeometry, type VegetationAssets } from "./vegetationAssets.ts";
+import { scatterFromGltf } from "./scatter.ts";
 
 export const vegetationBytes = readFileSync(new URL("../../public/assets-dev/vegetation/vegetation.glb", import.meta.url));
 export const vegetationDocument = JSON.parse(vegetationBytes.subarray(20, 20 + vegetationBytes.readUInt32LE(12)).toString());
@@ -34,5 +35,13 @@ async function decode(): Promise<VegetationAssets> {
     const mesh = o as THREE.Mesh;
     if (mesh.isMesh) geometry.set(mesh.name, vegetationGeometry(mesh.geometry, mesh.matrixWorld));
   });
-  return { geometry, atlas: new THREE.Texture(), impostors: new THREE.Texture() };
+  return { geometry, atlas: new THREE.Texture(), impostors: new THREE.Texture(), scatter: { scoria: await testScatterAssets("scoria") } };
+}
+
+/** A body's shipped scatter GLB (render/scatter.ts), decoded from disk like the vegetation pack. */
+export const scatterBytes = (body: string) => readFileSync(new URL(`../../public/assets-dev/scatter/scatter_${body}.glb`, import.meta.url));
+export async function testScatterAssets(body: "scoria") {
+  const bytes = scatterBytes(body);
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
+  return scatterFromGltf(body, gltf.scene);
 }

@@ -14,7 +14,8 @@ import { lodBand, lodRanges, setLodBand, setLodEye } from "./lodFade.ts";
 import { applyOccluderFade } from "./occluderFade.ts";
 import { propGeometry, PROP_PALETTES } from "./propGeometry.ts";
 import { applyVegetationPalette, preloadVegetation, validateVegetationAssets, vegetationMaterial, type VegetationAssets } from "./vegetationAssets.ts";
-import { vegetationModels, vegetationVariant } from "./vegetationModels.ts";
+import { hasScatter, propModels, propVariant, scatterModels } from "./vegetationModels.ts";
+import { loadScatter, scatterMaterial, type ScatterAssets } from "./scatter.ts";
 import { keptSamples } from "./warmup.ts";
 import type { ResolvedSettings } from "./quality.ts";
 
@@ -83,7 +84,7 @@ export class PropSystem {
     const material = propMaterial();
     const kinds = new Set(PROP_STYLES[body].map((r) => r.kind));
     for (const kind of kinds) {
-      for (let variant = 0; variant < vegetationModels(body, kind).length; variant++) {
+      for (let variant = 0; variant < propModels(body, kind).length; variant++) {
         const k = PROP_KINDS.indexOf(kind);
         // Reserve both populations for shared rock/boulder model batches after assets install.
         const capacity = kind === "rock" && kinds.has("boulder") ? 5000 : CAPACITY[kind] ?? 2500;
@@ -102,12 +103,46 @@ export class PropSystem {
         this.kinds.set(k * 8 + variant, { kind, variant, lod0: mk(0), lod1: mk(1), capacity, faded: false });
       }
     }
-    this.ready = (assets ? Promise.resolve(assets) : preloadVegetation())
-      .then((assets) => { if (assets) this.installAssets(assets); })
-      .catch((err: unknown) => { console.warn("[vegetation] assets failed to install; using procedural props", err); });
+    // A body with its own scatter (Scoria, D-planet-7) draws that instead of the vegetation pack.
+    this.ready = hasScatter(body)
+      ? (assets?.scatter?.[body] ? Promise.resolve(assets.scatter[body]) : loadScatter(body))
+        .then((scatter) => this.installScatter(scatter))
+        .catch((err: unknown) => { console.warn(`[scatter] ${body}'s scatter failed to install; using procedural props`, err); })
+      : (assets ? Promise.resolve(assets) : preloadVegetation())
+        .then((assets) => { if (assets) this.installAssets(assets); })
+        .catch((err: unknown) => { console.warn("[vegetation] assets failed to install; using procedural props", err); });
   }
 
   private disposed = false;
+
+  /** Swap every kind to the body's own scatter models (validated by loadScatter); no rock/boulder merge. */
+  private installScatter(scatter: ScatterAssets) {
+    if (this.disposed) return;
+    const replacements: { km: KindMeshes; mesh: THREE.InstancedMesh; geometry: THREE.BufferGeometry }[] = [];
+    try {
+      for (const km of this.kinds.values()) {
+        const name = scatterModels(this.body, km.kind)?.[km.variant];
+        if (!name) throw new Error(`scatter model unmapped: ${this.body} ${km.kind} ${km.variant}`);
+        for (const lod of [0, 1] as const) {
+          const geometry = scatter.get(`${name}_L${lod}`)!.clone();
+          replacements.push({ km, mesh: lod === 0 ? km.lod0 : km.lod1, geometry });
+          geometry.setAttribute("iWind", new THREE.InstancedBufferAttribute(new Float32Array(km.capacity), 1));
+          geometry.setAttribute("iCenter", new THREE.InstancedBufferAttribute(new Float32Array(km.capacity * 3), 3));
+        }
+      }
+    } catch (err) {
+      for (const r of replacements) r.geometry.dispose();
+      throw err;
+    }
+    for (const r of replacements) {
+      r.mesh.geometry.dispose();
+      r.mesh.geometry = r.geometry;
+      r.mesh.material = scatterMaterial(r.km.kind);
+      r.km.faded = true; // scatterMaterial applies the cross-fade
+    }
+    this.assetsInstalled = true;
+    this.dirty = true;
+  }
 
   private installAssets(assets: VegetationAssets) {
     if (this.disposed) return;
@@ -118,7 +153,7 @@ export class PropSystem {
     try {
       for (const km of this.kinds.values()) {
         if (mergeRocks && km.kind === "boulder") continue;
-        const name = vegetationModels(this.body, km.kind)[km.variant];
+        const name = propModels(this.body, km.kind)[km.variant];
         if (!name) continue;
         for (const lod of [0, 1] as const) {
           const mesh = lod === 0 ? km.lod0 : km.lod1;
@@ -219,7 +254,7 @@ export class PropSystem {
 
   private batchKey(kind: PropKind, yaw: number, mergedRocks: boolean): number {
     const batchKind = mergedRocks && kind === "boulder" ? "rock" : kind;
-    return PROP_KINDS.indexOf(batchKind) * 8 + vegetationVariant(this.body, kind, yaw);
+    return PROP_KINDS.indexOf(batchKind) * 8 + propVariant(this.body, kind, yaw);
   }
 
   /** Register a chunk's packed props (from the worker). */
@@ -254,7 +289,7 @@ export class PropSystem {
     for (let i = 0; i < count; i++) {
       const o = i * PROP_STRIDE;
       const kind = PROP_KINDS[packed[o]!]!;
-      const sourceKey = packed[o]! * 8 + vegetationVariant(this.body, kind, packed[o + 5]!);
+      const sourceKey = packed[o]! * 8 + propVariant(this.body, kind, packed[o + 5]!);
       const k = this.batchKey(kind, packed[o + 5]!, mergedRocks);
       const e = byKind.get(k);
       if (!e) continue;
