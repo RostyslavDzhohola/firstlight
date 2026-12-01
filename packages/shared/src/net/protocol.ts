@@ -191,8 +191,18 @@ export type ClientMessages = {
    * "locked" (the node above isn't taken), "points", "dead", "nothing", "safe zone", "coins", "try again" (the save failed; nothing changed).
    */
   tree: { action: "spend"; node: string } | { action: "respec" };
-  /** The duel ring in Portus (content/duels.ts; at most 5 a second): accept or decline the offer you were made. */
-  duel: { action: "accept" | "decline" };
+  /**
+   * The duel ring in Portus (content/duels.ts; at most 5 a second): accept or decline the offer you were
+   * made. `offer` is the offer's id from the `duel` message: an answer to an older offer, one past its
+   * deadline, or one while either player has stepped out of the ring is refused (`denied {action: "duel"}`).
+   */
+  duel: { action: "accept" | "decline"; offer: number };
+  /** Ask again for what was sent on join before the handlers existed (at most 2 a second each): your race and the course's board. */
+  raceSync: Record<string, never>;
+  /** The duel ring's state and board. */
+  duelSync: Record<string, never>;
+  /** Every world event on the body, as one `worldEvents` snapshot. */
+  worldEventSync: Record<string, never>;
 };
 
 export interface SpeakMsg {
@@ -358,6 +368,8 @@ export type ServerMessages = {
  */
 export interface DuelMsg {
   state: "idle" | "offer" | "countdown" | "fight" | "over";
+  /** The offer's id (offer, countdown, fight, over): a `duel` answer names it. */
+  offer?: number;
   a?: { id: string; name: string };
   b?: { id: string; name: string };
   accepted?: string[];

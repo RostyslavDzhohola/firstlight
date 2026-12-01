@@ -31,24 +31,32 @@ const lastDuel = (b: Bot) => duels(b).at(-1);
 const actor = (b: Bot) => serverRoom(b).actors.get(b.id)!;
 const hit = (from: Bot, to: Bot, amount: number) => dealDamage(serverRoom(from).host, actor(from), actor(to), amount, false);
 
-async function pair(names: [string, string]): Promise<[Bot, Bot]> {
+async function pair(names: [string, string], east: [number, number] = [-2, 2]): Promise<[Bot, Bot]> {
   const a = await bot(names[0], "portus");
   const b = await bot(names[1], "portus");
-  await tpAndWait(a, spot(a, -2));
-  await tpAndWait(b, spot(b, 2));
+  await tpAndWait(a, spot(a, east[0]));
+  await tpAndWait(b, spot(b, east[1]));
   await until("offer", () => lastDuel(a)?.state === "offer" && lastDuel(b)?.state === "offer");
   return [a, b];
 }
 
+/** Answer the offer standing now (its id from the last `duel` message). */
+const answer = (b: Bot, action: "accept" | "decline") => b.send("duel", { action, offer: lastDuel(b).offer });
+
 async function fight(a: Bot, b: Bot) {
-  a.send("duel", { action: "accept" });
-  await until("one accepted", () => (lastDuel(b)?.accepted ?? []).length === 1);
-  expect(lastDuel(b).state).toBe("offer");
-  b.send("duel", { action: "accept" });
-  await until("countdown", () => lastDuel(a)?.state === "countdown");
+  await accept(a, b);
   // Still the safe town during the countdown: no hits.
   expect(hit(a, b, 10)).toBe(false);
   await until("fight", () => lastDuel(a)?.state === "fight", 8000);
+}
+
+/** Both accept: the countdown starts. */
+async function accept(a: Bot, b: Bot) {
+  answer(a, "accept");
+  await until("one accepted", () => (lastDuel(b)?.accepted ?? []).length === 1);
+  expect(lastDuel(b).state).toBe("offer");
+  answer(b, "accept");
+  await until("countdown", () => lastDuel(a)?.state === "countdown");
 }
 
 describe("the duel ring in Portus", () => {
@@ -84,16 +92,16 @@ describe("the duel ring in Portus", () => {
   it("only after both accept: a decline or a lapsed offer starts nothing, and nobody is hurt", async () => {
     DUEL_TIME.timeScale = 0.05;
     const [a, b] = await pair(["dec_a", "dec_b"]);
-    a.send("duel", { action: "accept" });
+    answer(a, "accept");
     await sleep(150);
     expect(hit(a, b, 10)).toBe(false); // one acceptance is no consent
-    b.send("duel", { action: "decline" });
+    answer(b, "decline");
     await until("declined", () => lastDuel(a)?.state === "over" && lastDuel(a).reason === "declined");
     await sleep(300);
     expect(duelsOf(serverRoom(a))!.duel).toBeNull(); // no new offer to the same two while they stand there
     // A stranger asking to accept is refused.
     const c = await bot("dec_c", "portus");
-    c.send("duel", { action: "accept" });
+    c.send("duel", { action: "accept", offer: 1 });
     await until("denied", () => (c.msgs.get("denied") ?? []).some((d: any) => d.action === "duel"));
   });
 
@@ -118,4 +126,61 @@ describe("the duel ring in Portus", () => {
     await until("draw", () => lastDuel(e)?.state === "over", 10_000);
     expect(lastDuel(e)).toMatchObject({ winner: null, reason: "time" });
   }, 60_000);
+
+  it("an answer counts only for the offer it names, before its deadline, with both still in the ring", async () => {
+    DUEL_TIME.timeScale = 1;
+    const [a, b] = await pair(["ans_a", "ans_b"]);
+    const sys = duelsOf(serverRoom(a))!;
+    const id = lastDuel(a).offer as number;
+    expect(id).toBe(sys.duel!.id);
+    const denied = (x: Bot) => ((x.msgs.get("denied") ?? []) as any[]).filter((d) => d.action === "duel").map((d) => d.reason);
+    // Another offer's id (an old strip, a stray key): refused, nothing accepted.
+    a.send("duel", { action: "accept", offer: id + 1 });
+    await until("old offer refused", () => denied(a).includes("old offer"));
+    expect(sys.duel!.accepted.size).toBe(0);
+    // One of the two has stepped out between the ring's checks: refused before the tick ends the offer.
+    const bodyB = actor(b), keep = [bodyB.state.x, bodyB.state.y, bodyB.state.z] as const;
+    const out = spot(b, 0, 20);
+    [bodyB.state.x, bodyB.state.y, bodyB.state.z] = out;
+    (sys as any).answer(a.id, "accept", id);
+    [bodyB.state.x, bodyB.state.y, bodyB.state.z] = keep;
+    await until("out of the ring refused", () => denied(a).includes("not in the ring"));
+    expect(sys.duel!.accepted.size).toBe(0);
+    // Past its deadline (the tick hasn't run yet): refused.
+    const at = sys.duel!.at;
+    sys.duel!.at = Date.now() - 1;
+    (sys as any).answer(a.id, "accept", id);
+    sys.duel!.at = at;
+    await until("expired refused", () => denied(a).includes("expired"));
+    expect(sys.duel!.accepted.size).toBe(0);
+    // The right id, in time, both inside: counted.
+    answer(a, "accept");
+    await until("accepted", () => (lastDuel(b)?.accepted ?? []).includes(a.id));
+  });
+
+  it("a spectator's Patchkit can't reach a duellist: refused from the countdown on, and a channel begun before it lands on nothing", async () => {
+    DUEL_TIME.timeScale = 0.2; // countdown 0.6 s, inside the 1 s channel
+    const [a, b] = await pair(["heal_a", "heal_b"], [-2, 5]);
+    const c = await bot("heal_c", "portus");
+    await tpAndWait(c, spot(c, 8)); // outside the ring, 3 m from b
+    c.send("admin", { cmd: "give", args: { id: "patchkit", qty: 2, tier: 1 } });
+    await until("kit", () => [...c.you.hotbar, ...c.you.backpack].some((i: any) => i?.id === "patchkit" && i.qty === 2));
+    const slot = () => [...c.you.hotbar, ...c.you.backpack].findIndex((i: any) => i?.id === "patchkit");
+    const qty = () => [...c.you.hotbar, ...c.you.backpack].find((i: any) => i?.id === "patchkit")?.qty ?? 0;
+    // Begun during the offer (no duel yet: allowed to start), the countdown starts under it: it lands on nothing.
+    c.send("use", { slot: slot(), targetId: b.id });
+    await until("channel", () => c.count("channel") === 1);
+    await accept(a, b);
+    await until("channel over", () => c.count("channelEnd") === 1, 4000);
+    expect((c.msgs.get("channelEnd") as any[]).at(-1)).toMatchObject({ ok: false, reason: "duel" });
+    expect(actor(b).heals).toHaveLength(0);
+    expect(qty()).toBe(2); // the kit is kept
+    // Begun during the countdown or the fight: refused at once.
+    c.send("use", { slot: slot(), targetId: b.id });
+    await until("refused", () => ((c.msgs.get("denied") ?? []) as any[]).some((d) => d.action === "use" && d.reason === "duel"));
+    // The duellists themselves may still patch up each other and themselves; outside, after the duel, all as before.
+    expect(duelsOf(serverRoom(a))!.supports(actor(a), actor(b))).toBe(true);
+    expect(duelsOf(serverRoom(a))!.supports(actor(c), actor(c))).toBe(true);
+    expect(duelsOf(serverRoom(a))!.supports(actor(b), actor(c))).toBe(false);
+  });
 });

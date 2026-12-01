@@ -209,7 +209,8 @@ maps + systems.
 
 WASD move · mouse aim · LMB attack · RMB aim/block/charge · Shift sprint · Space jump · **C dodge** ·
 **R reload** (D13) · 1–4 hotbar · E interact/pick up · Tab player list · G phrase wheel · M map ·
-I inventory · J journal · H horse · T tutorial checklist · P screenshot · **Shift+P photo mode** ·
+I inventory · J journal · H horse · T tutorial checklist · Y / N answer an invite · ] / [ accept or
+decline a duel (Portus' ring) · P screenshot · **Shift+P photo mode** ·
 **`` ` `` perf overlay** · Shift+`` ` `` admin console (admins) · Esc menu (Esc again, Enter or a click goes
 back into the game) · V push-to-talk, B radio and Shift+Esc panic mute-all only in builds with voice
 (hidden in this one, D-controls-1). **No F-keys** (D-controls-2: macOS keeps them). `contextmenu`,

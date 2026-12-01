@@ -21,7 +21,7 @@ import { emitGameEvent } from "./events.ts";
 import type { V3 } from "./geometry.ts";
 import type { RoomSystem } from "./systems.ts";
 
-const duelSchema = z.object({ action: z.enum(["accept", "decline"]) });
+const duelSchema = z.object({ action: z.enum(["accept", "decline"]), offer: z.number().int().nonnegative() });
 
 export const DUEL_TIME = {
   /** Scales the offer, countdown and fight clocks (tests shrink it). */
@@ -32,6 +32,8 @@ const ms = (s: number) => Math.max(1, Math.round(s * 1000 * DUEL_TIME.timeScale)
 type Phase = "offer" | "countdown" | "fight";
 
 interface Duel {
+  /** The offer's id: an answer names it, so a late or stray key can't accept the next pair's offer. */
+  id: number;
   phase: Phase;
   a: PlayerActor;
   b: PlayerActor;
@@ -50,6 +52,7 @@ export class DuelSystem implements RoomSystem {
   /** Who declined the standing pair's offer: no new offer to the same two until one steps out. */
   private declined: string | null = null;
   private acc = 0;
+  private offers = 0;
   private readonly lift = (a: PlayerActor) => this.fighting(a) && this.inRing(a, DUEL_RULES.leaveSlack);
 
   constructor(room: BodyRoom) {
@@ -61,8 +64,9 @@ export class DuelSystem implements RoomSystem {
     room.host.duels = {
       allows: (a, b) => this.allows(a, b),
       knockOut: (t, by) => this.knockOut(t, by),
+      supports: (a, b) => this.supports(a, b),
     };
-    room.onMessage("duel", duelSchema, (c, m) => this.answer(c.sessionId, m.action));
+    room.onMessage("duel", duelSchema, (c, m) => this.answer(c.sessionId, m.action, m.offer));
   }
 
   /** In a duel's fight (not its offer or countdown). */
@@ -74,6 +78,22 @@ export class DuelSystem implements RoomSystem {
   private inRing(a: PlayerActor, slack = 0): boolean {
     const p = actorPos(a);
     return Math.hypot(p[0] - this.centre[0], p[1] - this.centre[1], p[2] - this.centre[2]) <= DUEL_RING.radius + slack;
+  }
+
+  /** In a duel once both accepted: its countdown or its fight. */
+  engaged(a: Actor | null): boolean {
+    const d = this.duel;
+    return !!a && !!d && (d.phase === "countdown" || d.phase === "fight") && (d.a === a || d.b === a);
+  }
+
+  /**
+   * May `a` patch up `b` (a targeted Patchkit, asked when the channel starts and when it lands)? The
+   * same boundary as the blows, from the countdown on: nobody outside heals a duellist and a
+   * duellist heals nobody outside. Yourself always.
+   */
+  supports(a: Actor, b: Actor): boolean {
+    if (a === b) return true;
+    return this.engaged(a) === this.engaged(b);
   }
 
   /** Fighters hurt each other only; nobody else touches a fighter, and a fighter touches nobody else. */
@@ -90,15 +110,24 @@ export class DuelSystem implements RoomSystem {
     return true;
   }
 
-  private answer(sessionId: string, action: "accept" | "decline") {
+  /**
+   * An answer to the offer `offer`. It counts only for the offer it names, while that offer stands
+   * (before its deadline), from one of its two, and while both still stand in the ring (the tick
+   * would end the offer on its next pass anyway; an answer between passes must not slip through).
+   */
+  private answer(sessionId: string, action: "accept" | "decline", offer: number) {
     const d = this.duel;
     const a = this.room.actors.get(sessionId);
     if (!a) return;
-    if (!d || d.phase !== "offer" || (d.a !== a && d.b !== a)) return void a.client.send("denied", { action: "duel", reason: "no offer" });
+    const deny = (reason: string) => a.client.send("denied", { action: "duel", reason });
+    if (!d || d.phase !== "offer" || (d.a !== a && d.b !== a)) return deny("no offer");
+    if (d.id !== offer) return deny("old offer");
+    if (Date.now() >= d.at) return deny("expired");
+    if (!this.present(d.a) || !this.present(d.b) || !this.inRing(d.a) || !this.inRing(d.b)) return deny("not in the ring");
     if (action === "decline") {
       this.declined = this.pairKey(d.a, d.b);
       this.duel = null;
-      this.send({ state: "over", ...this.who(d), winner: null, reason: "declined" });
+      this.send({ state: "over", offer: d.id, ...this.who(d), winner: null, reason: "declined" });
       return;
     }
     d.accepted.add(a.id);
@@ -130,7 +159,7 @@ export class DuelSystem implements RoomSystem {
       }
       const [a, b] = inside as [PlayerActor, PlayerActor];
       if (this.declined === this.pairKey(a, b)) return;
-      this.duel = { phase: "offer", a, b, accepted: new Set(), at: now + ms(DUEL_RULES.offerS) };
+      this.duel = { id: ++this.offers, phase: "offer", a, b, accepted: new Set(), at: now + ms(DUEL_RULES.offerS) };
       this.send(this.msg());
       for (const p of [a, b]) p.client.send("toast", { text: `Duel? ${(p === a ? b : a).state.name} is in the ring with you: accept to fight`, kind: "info" });
       return;
@@ -148,7 +177,7 @@ export class DuelSystem implements RoomSystem {
     if (d.phase === "offer" && now >= d.at) {
       this.declined = this.pairKey(d.a, d.b);
       this.duel = null;
-      this.send({ state: "over", ...this.who(d), winner: null, reason: "declined" });
+      this.send({ state: "over", offer: d.id, ...this.who(d), winner: null, reason: "declined" });
     } else if (d.phase === "countdown" && now >= d.at) {
       d.phase = "fight";
       d.at = now + ms(DUEL_RULES.maxS);
@@ -174,7 +203,7 @@ export class DuelSystem implements RoomSystem {
       this.wins.set(id, w);
       this.room.broadcast("duelBoard", this.board());
     }
-    this.send({ state: "over", ...this.who(d), winner: winner?.id ?? null, reason });
+    this.send({ state: "over", offer: d.id, ...this.who(d), winner: winner?.id ?? null, reason });
     const text = winner ? `${winner.state.name} won the duel against ${(winner === d.a ? d.b : d.a).state.name}` : "The duel ended in a draw";
     for (const p of [d.a, d.b]) p.client.send("toast", { text, kind: winner === p ? "medal" : "info" });
     emitGameEvent(this.room, { type: "duelEnded", winnerId: winner?.id ?? null, loserId: loser?.id ?? null, reason });
@@ -197,7 +226,7 @@ export class DuelSystem implements RoomSystem {
   msg(): DuelMsg {
     const d = this.duel;
     if (!d) return { state: "idle" };
-    return { state: d.phase, ...this.who(d), accepted: [...d.accepted], at: d.at };
+    return { state: d.phase, offer: d.id, ...this.who(d), accepted: [...d.accepted], at: d.at };
   }
 
   private send(m: DuelMsg) {

@@ -66,9 +66,10 @@ export interface CombatHost {
   /**
    * Duels (set by duels.ts in Portus): `allows` false keeps anyone else's hands off a fighter and a
    * fighter's off anyone else; `knockOut` true turns a blow that would kill a fighter into the duel's
-   * end (combat sets 1 HP before asking; the duel then heals both).
+   * end (combat sets 1 HP before asking; the duel then heals both). `supports` false keeps a targeted
+   * heal (support.ts) from crossing the same line, from the countdown on.
    */
-  duels?: { allows(a: Actor | null, b: Actor): boolean; knockOut(target: PlayerActor, attacker: Actor | null): boolean };
+  duels?: { allows(a: Actor | null, b: Actor): boolean; knockOut(target: PlayerActor, attacker: Actor | null): boolean; supports(a: Actor, b: Actor): boolean };
 }
 
 /**

@@ -42,6 +42,7 @@ const USE_DENIED: Record<string, string> = {
   "out of reach": "Too far — get within 4 m",
   "no target": "Nobody to patch there",
   "no line of sight": "Something's in the way",
+  duel: "Not across the duel ring's line",
 };
 
 export class CombatClient {
@@ -147,7 +148,7 @@ export class CombatClient {
       this.game.self?.trigger("attack");
     });
     room.onMessage("channelEnd", (m: { ok: boolean; reason?: string }) => {
-      if (!m.ok) this.hud.toast(m.reason === "interrupted" ? "Patchkit interrupted — kit kept" : m.reason === "out of sight" ? "Lost sight of them — kit kept" : "Patchkit cancelled — kit kept", "warn");
+      if (!m.ok) this.hud.toast(m.reason === "interrupted" ? "Patchkit interrupted — kit kept" : m.reason === "out of sight" ? "Lost sight of them — kit kept" : m.reason === "duel" ? "They're duelling — kit kept" : "Patchkit cancelled — kit kept", "warn");
     });
     room.onMessage("bubble", (m: { id: number; x: number; y: number; z: number; r: number; ms: number }) => {
       const at = new THREE.Vector3(m.x, m.y, m.z);

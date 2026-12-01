@@ -885,8 +885,11 @@ person's best per course is saved (`race_time`, migration 15) and the top 10 sho
 agents, test accounts and load bots run but never rank. The session board shows this copy's 5 fastest.
 
 **Duel ring** (`content/duels.ts`, server `world/duels.ts`). In Portus at town (−15, −23), radius 7 m.
-Exactly two players in the ring get an offer (20 s); both accept → both healed, 3 s countdown, fight
-(90 s, then a draw). A blow that would kill knocks out (1 HP) and ends it; walking more than 1.5 m out
+Exactly two players in the ring get an offer (20 s); both accept (**]** accepts, **[** declines: keys of
+their own, apart from the party invite's Y / N; each answer names its offer and counts only before the
+deadline with both still in the ring) → both healed, 3 s countdown, fight (90 s, then a draw). From the
+countdown on, a targeted Patchkit doesn't cross the duel's line: nobody outside heals a duellist and a
+duellist heals nobody outside, checked when the channel starts and when it lands. A blow that would kill knocks out (1 HP) and ends it; walking more than 1.5 m out
 of the ring or leaving forfeits. Both are healed and safe at once after; nothing drops, nobody dies.
 Wins this session on the board beside the ring (8 names).
 

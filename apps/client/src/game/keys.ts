@@ -26,6 +26,12 @@ export const HOTKEYS = {
   pushToTalk: { code: "KeyK", caps: ["K"] },
   /** The build tree panel (#81): U, free while playing (photo mode reads U only inside photo mode). */
   build: { code: "KeyU", caps: ["U"] },
+  /**
+   * The duel ring's offer (Portus): its own keys, free while playing (photo mode reads [ and ] only
+   * inside photo mode), so answering a party invite with Y / N can never also answer a duel.
+   */
+  duelAccept: { code: "BracketRight", caps: ["]"] },
+  duelDecline: { code: "BracketLeft", caps: ["["] },
 } as const satisfies Record<string, Hotkey>;
 
 /** Does a key press (code + Shift state) hit this hotkey? Shift must match exactly. */
@@ -83,4 +89,6 @@ export const BINDINGS: readonly Binding[] = [
   { code: "KeyL", what: "missions panel: collapse / expand (#69)" },
   { code: "KeyL", shift: true, what: "track the next mission (#69)" },
   { code: HOTKEYS.build.code, what: "build tree (#81)" },
+  { code: HOTKEYS.duelAccept.code, what: "accept a duel" },
+  { code: HOTKEYS.duelDecline.code, what: "decline a duel" },
 ];
