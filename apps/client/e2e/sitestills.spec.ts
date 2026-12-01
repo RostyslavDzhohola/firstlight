@@ -71,7 +71,11 @@ for (const [body, sites] of Object.entries(SITES) as [BodyId, NonNullable<(typeo
         const d: V = [p[0] / l, p[1] / l, p[2] / l];
         const r = t.body.radius + Math.max(t.groundHeight(d[0], d[1], d[2]), t.body.waterLevel);
         await player.admin("teleport", { x: d[0] * r, y: d[1] * r, z: d[2] * r });
-        await page.waitForTimeout(3500);
+        // Heal through the wait: a site's pack comes back on its own timer and can kill a standing player.
+        for (let i = 0; i < 4; i++) {
+          await player.admin("heal");
+          await page.waitForTimeout(900);
+        }
       };
       for (const s of sites) {
         const ws = wildSitePlacements(t).find((p) => p.site.id === s.id)!;
@@ -85,6 +89,9 @@ for (const [body, sites] of Object.entries(SITES) as [BodyId, NonNullable<(typeo
           }
           await stand(at(...shot.from));
           await look(at(shot.at[0], shot.at[1], shot.at[2]));
+          for (const m of await player.npcList()) {
+            if (!m.boss && m.hp > 0 && Math.hypot(m.x - c[0], m.y - c[1], m.z - c[2]) < 60) await player.npc("hurt", { id: m.id, amount: 100_000 });
+          }
           await player.admin("heal");
           await page.waitForTimeout(900);
           await page.screenshot({ path: path.join(OUT, `sitefix-${TAG}-${s.id}-${where}-${when}.png`) });
