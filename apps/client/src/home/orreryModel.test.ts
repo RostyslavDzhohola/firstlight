@@ -108,6 +108,8 @@ describe("the plate beside the front world", () => {
     expect(orreryPlate("hollowmere", null, m).action).toEqual({ kind: "dive", label: "Continue as Wanderer-4410 · level 3" });
     expect(orreryPlate("arcadia", null, m).action).toMatchObject({ kind: "route", go: "hollowmere", goLabel: "Turn to Hollowmere" });
     expect(enterBody(me("somewhere-new"))).toBe("portus");
+    expect(enterBody(me("scoria"))).toBe("scoria"); // every world on the orrery, Scoria included
+    for (const o of ORRERY_BODIES) expect(enterBody(me(o.id))).toBe(o.id);
   });
 
   it("says who is there now, three names and the rest counted", () => {

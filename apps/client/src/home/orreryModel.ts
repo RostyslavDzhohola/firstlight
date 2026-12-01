@@ -190,10 +190,10 @@ function hereNow(card: WorldCard, online: HomeOnline | null): string {
   return `${fmtNum(card.players)} here now: ${shown.join(", ")}${rest > 0 ? ` and ${fmtNum(rest)} more` : ""}`;
 }
 
-/** The world Play enters: where the character stands, or the hub for a new traveller. */
+/** The world Play enters: where the character stands (any world the orrery shows), or the hub for a new traveller. */
 export function enterBody(me: MeInfo | null): BodyId {
   const b = me?.character?.body;
-  return b === "arcadia" || b === "hollowmere" || b === "meridian" || b === "portus" ? b : "portus";
+  return ORRERY_BODIES.find((o) => o.id === b)?.id ?? "portus";
 }
 
 export function orreryPlate(id: BodyId, online: HomeOnline | null, me: MeInfo | null): OrreryPlate {
