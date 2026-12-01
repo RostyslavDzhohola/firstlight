@@ -30,6 +30,7 @@ import { PF } from "@firstlight/shared/net/schema";
 import { CLOSE } from "@firstlight/shared/net/social";
 import { PORTAL_REACH } from "@firstlight/shared/planet/portals";
 import { inReach } from "@firstlight/shared/content/world";
+import { worldEventKinds } from "@firstlight/shared/content/worldEvents";
 import { shopSpotAt } from "@firstlight/shared/content/shops";
 import { AgentError, claimName, fixedToken, guestSession, type TokenSource } from "./auth.ts";
 import { summarize, type Observation, type ObservedCreature, type ObservedItem, type ObservedMission, type ObservedPlace, type ObservedSpells, type ObservedTree, type ObservedTrial, type ObservedWorldEvent } from "./observe.ts";
@@ -351,9 +352,17 @@ export class FirstlightAgent {
       this.huntIds = new Set();
       this.trials.clear(); // an attempt doesn't outlive its room session (quests/trials.ts)
       this.claims.clear();
-      room.onMessage("*", (type: string | number, m: any) => this.onMessage(String(type), m));
+      // World events belong to one room copy (their ids restart in each): the new room's snapshot
+      // (`worldEvents`, on join and on the sync below) is the whole set.
+      this.worldEvents.clear();
+      // A room we left can still deliver a last message or patch: only the room we're in now counts.
+      room.onMessage("*", (type: string | number, m: any) => {
+        if (this.room === room) this.onMessage(String(type), m);
+      });
       this.lastPatchAt = Date.now();
-      room.onStateChange(() => (this.lastPatchAt = Date.now())); // the server's clock is in the state: a patch every tick
+      room.onStateChange(() => {
+        if (this.room === room) this.lastPatchAt = Date.now(); // the server's clock is in the state: a patch every tick
+      });
       room.onLeave((code: number) => this.onRoomClosed(room, code));
       // The character appears in the synced state a patch after the join.
       const t0 = Date.now();
@@ -385,6 +394,7 @@ export class FirstlightAgent {
       this.timer = setInterval(() => this.onTick(), TICK_MS);
       this.pingTimer = setInterval(() => room.send("ping", { t: Date.now() }), 5000);
       room.send("questSync", {});
+      if (worldEventKinds(body).length) room.send("worldEventSync", {}); // in case the join's snapshot beat the handler
       this.log(`joined ${body} as ${me.name}${me.agent ? " [AI]" : ""}`);
     } catch (e) {
       // A failed attach leaves nothing behind: the room is let go (ours only), no timers were started.
@@ -558,6 +568,15 @@ export class FirstlightAgent {
     return this.kills.get(id)?.name ?? "something";
   }
 
+  /** Public world events (the server's worldEvents.ts): kept until a few seconds after they end. */
+  private onWorldEvent(e: WorldEventMsg) {
+    const prev = this.worldEvents.get(e.id);
+    // A share paid to us alone, then the room-wide `done` without it: keep the share.
+    if (!(prev?.msg.xp !== undefined && e.state === "done" && e.xp === undefined)) this.worldEvents.set(e.id, { msg: e, at: Date.now() });
+    if (!prev && !["done", "failed", "gone"].includes(e.state)) this.note("toast", `world event: ${e.name} (${e.kind}, level ${e.level})${e.near ? ` near ${e.near}` : ""}`);
+    if (e.xp !== undefined && prev?.msg.xp === undefined) this.note("toast", `world event ${e.name} won: +${e.xp} XP, +${e.coins ?? 0} coins`);
+  }
+
   private onMessage(type: string, m: any) {
     for (let i = this.waiters.length - 1; i >= 0; i--) {
       const w = this.waiters[i]!;
@@ -588,13 +607,15 @@ export class FirstlightAgent {
       case "trial":
         this.onTrial(m as TrialMsg);
         break;
-      case "worldEvent": {
-        // Public world events (the server's worldEvents.ts): kept until a few seconds after they end.
-        const e = m as WorldEventMsg;
-        const known = this.worldEvents.has(e.id);
-        this.worldEvents.set(e.id, { msg: e, at: Date.now() });
-        if (!known && !["done", "failed", "gone"].includes(e.state)) this.note("toast", `world event: ${e.name} (${e.kind}, level ${e.level})${e.near ? ` near ${e.near}` : ""}`);
-        if (e.xp !== undefined) this.note("toast", `world event ${e.name} won: +${e.xp} XP, +${e.coins ?? 0} coins`);
+      case "worldEvent":
+        this.onWorldEvent(m as WorldEventMsg);
+        break;
+      case "worldEvents": {
+        // The server's whole set (join, reconnect, sync): an event it no longer has is gone.
+        const list = ((m?.events ?? []) as WorldEventMsg[]);
+        const ids = new Set(list.map((e) => e.id));
+        for (const id of [...this.worldEvents.keys()]) if (!ids.has(id)) this.worldEvents.delete(id);
+        for (const e of list) this.onWorldEvent(e);
         break;
       }
       case "spell":
@@ -1127,8 +1148,9 @@ export class FirstlightAgent {
         const ev = tail ? live.find((m) => m.id === tail) : nearest(live, (m) => m.pos);
         if (!ev) return { error: { ok: false, reason: "no world event", hint: "observe().worldEvents lists the live ones; one starts every few minutes" } };
         const eid = ev.id;
-        // A herd moves: follow its latest position.
-        return { at: () => this.worldEvents.get(eid)?.msg.pos ?? null, label: ev.name, within: ev.kind === "surge" ? Math.max(2, ev.radius / 2) : 4 };
+        const room = this.room;
+        // A herd moves: follow its latest position, in this room only (another copy's `e1` is another event).
+        return { at: () => (this.room === room ? (this.worldEvents.get(eid)?.msg.pos ?? null) : null), label: ev.name, within: ev.kind === "surge" ? Math.max(2, ev.radius / 2) : 4 };
       }
       case "curator":
       case "sela":
