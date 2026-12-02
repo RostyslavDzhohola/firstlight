@@ -175,16 +175,17 @@ class Kit:
         faces.append(tuple(range(segs, 2 * segs)))
         return self._add(vs, faces, color, False, wear, drape=drape)
 
-    def rock(self, ctr, size, color, sub=1, rough=0.28, rz=0.0, seed=0, flat_bottom=True, glow=False, drape=False):
-        """A boulder: an icosphere displaced by noise, scaled to `size` (sx, sy, sz)."""
+    def rock(self, ctr, size, color, sub=1, rough=0.28, rz=0.0, seed=0, flat_bottom=True, glow=False, drape=False, floor=-0.55):
+        """A boulder: an icosphere displaced by noise, scaled to `size` (sx, sy, sz); a flat bottom cut at
+        `floor` (of the half height, under the centre)."""
         tmp = bmesh.new()
         bmesh.ops.create_icosphere(tmp, subdivisions=sub, radius=1.0)
         off = Vector((seed * 3.1, seed * 1.7, seed * 2.3))
         for v in tmp.verts:
             n = noise.noise(v.co * 1.3 + off)
             v.co *= 1.0 + rough * n
-            if flat_bottom and v.co.z < -0.55:
-                v.co.z = -0.55
+            if flat_bottom and v.co.z < floor:
+                v.co.z = floor
         m = Matrix.Translation(Vector(ctr)) @ Matrix.Rotation(math.radians(rz), 4, "Z") @ Matrix.Diagonal(Vector((size[0] / 2, size[1] / 2, size[2] / 2, 1.0)))
         verts = [m @ v.co for v in tmp.verts]
         idx = {v: i for i, v in enumerate(tmp.verts)}
@@ -588,21 +589,40 @@ def h_cave():
         rm = (Ri + Ro) / 2
         x, y = math.cos(am) * rm, math.sin(am) * rm
         chord = 2 * Ro * math.sin(math.pi / segs) + 0.4
-        k.rock((x, y, 0.8), (Ro - Ri + 1.0, chord, 6.5 + rng.random()), "slate" if i % 2 else "slate_lt", sub=2, rough=0.25, rz=math.degrees(am), seed=i, flat_bottom=True)
+        # Tall enough that every top reaches into the mound's underside (no slit of sky over a wall).
+        k.rock((x, y, 1.2), (Ro - Ri + 1.0, chord, 7.6 + 0.6 * rng.random()), "slate" if i % 2 else "slate_lt", sub=2, rough=0.25, rz=math.degrees(am), seed=i, flat_bottom=True)
         k.sbox(x, y, (Ro - Ri) / 2, chord / 2 - 0.05, -2.0, Hc + 0.4, math.degrees(am))
+    # The chamber's lining (polish 2026-12-02): a ring of inward-facing slate just behind the wall stones'
+    # inner faces, from under the ground to the ceiling, open only over the mouth, so any chink between
+    # two stones shows rock, not the sky (the stones' tops narrow before they meet the ceiling).
+    Rs, open_half = Ri + 0.6, math.radians(22)
+    ring = []
+    for i in range(37):
+        a = -math.pi / 2 + open_half + (2 * math.pi - 2 * open_half) * i / 36
+        ring.append((math.cos(a) * Rs, math.sin(a) * Rs))
+    for (x0, y0), (x1, y1) in zip(ring, ring[1:]):
+        k._add([Vector((x0, y0, -1.0)), Vector((x0, y0, Hc + 0.25)), Vector((x1, y1, Hc + 0.25)), Vector((x1, y1, -1.0))], [(0, 1, 2, 3)], "slate")
     # Mouth cheeks: two rock buttresses either side of the 3.5 m opening, reaching out as a short tunnel.
     for sx in (-1, 1):
         x = sx * (gap + 1.3)
         k.rock((x, -Ri - 0.8, 0.8), (2.6, 4.4, 6.0), "slate_lt", sub=2, rough=0.25, seed=30 + sx)
         k.sbox(x, -Ri - 0.8, 1.3, 2.2, -2.0, Hc + 0.4)
-    # Roof slabs (walk under) and the mound over everything.
+    # Roof slabs (walk under) and the mound over everything. The mound's flat underside is the chamber's
+    # ceiling, just over the roof solid (the camera stops under that, so it never ends up inside the
+    # mound looking out through its back faces at the sky; polish 2026-12-02: the old mound hung down to
+    # 1.5 m, through the player's head), its rim tucked in among the wall stones' tops.
     k.sbox(0, 0, Ro - 0.6, Ro - 0.6, Hc, Hc + 3.5)
     k.sbox(0, -Ri - 0.8, gap + 2.6, 2.2, Hc - 0.5, Hc + 3.0)
-    k.rock((0, 0.3, Hc - 0.2), (2 * Ro - 0.4, 2 * Ro - 0.8, 8.5), "slate", sub=3, rough=0.22, seed=60, flat_bottom=True)
+    k.rock((0, 0.3, Hc + 0.05 + 0.3 * 2.7), (2 * Ro - 2.8, 2 * Ro - 3.2, 5.4), "slate", sub=3, rough=0.22, seed=60, flat_bottom=True, floor=-0.3)
+    # Black-oak shoring under the ceiling: three beams across the chamber, their ends in the walls.
+    for y in (-2.6, 0.4, 3.2):
+        half = math.sqrt(max(0.0, (Ri + 0.4) ** 2 - y * y))
+        k.box((0, y, Hc - 0.08), (2 * half, 0.32, 0.26), "blackoak", rz=(rng.random() - 0.5) * 4)
+    k.box((0, 0.4, Hc - 0.02), (0.3, 2 * Ri, 0.2), "blackoak")
     k.rock((0, -Ri - 0.9, Hc + 0.2), (2 * gap + 5.5, 4.6, 2.2), "slate_lt", sub=2, rough=0.2, seed=61, flat_bottom=True)
     for i in range(8):
         a = rng.random() * 2 * math.pi
-        k.rock((math.cos(a) * 5.0, math.sin(a) * 5.0 + 0.3, Hc + 3.2 + rng.random()), (2.5, 2.5, 1.6), "moss_dk", sub=1, seed=70 + i)
+        k.rock((math.cos(a) * 5.0, math.sin(a) * 5.0 + 0.3, Hc + 2.9 + 0.3 * rng.random()), (2.5, 2.5, 1.6), "moss_dk", sub=1, seed=70 + i)
     # Shoring: two black-oak posts and a lintel at the mouth; lanterns either side.
     for sx in (-1, 1):
         k.box((sx * (gap - 0.05), -Ri - 2.6, 1.7), (0.3, 0.3, 3.4), "blackoak")
