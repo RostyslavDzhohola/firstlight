@@ -1086,9 +1086,60 @@ def h_stones():
     k.lookout = [0.0, 0.0, 0.9]
     return k
 
+def gable(k, y, half, z0, rise, depth, color):
+    """A triangular stone gable wall across the hall at `y`: base `half` wide each side at `z0`, apex
+    `rise` above it, `depth` thick; returns the apex."""
+    y0, y1 = y - depth / 2, y + depth / 2
+    vs = [Vector((-half, y0, z0)), Vector((half, y0, z0)), Vector((0, y0, z0 + rise)),
+          Vector((-half, y1, z0)), Vector((half, y1, z0)), Vector((0, y1, z0 + rise))]
+    k._add(vs, [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (0, 2, 5, 3), (1, 4, 5, 2)], color)
+    # Coping stones along both slopes.
+    ang = math.degrees(math.atan2(rise, half))
+    L = math.hypot(half, rise) + 0.3
+    for sx in (-1, 1):
+        k.box((sx * half / 2, y, z0 + rise / 2 + 0.16), (L, depth + 0.2, 0.26), color, ry=sx * ang, amt=0.05)
+    return Vector((0, y, z0 + rise))
+
 def h_crypt():
-    """The Weeping Crypt: a black-slate burial hall you walk into, its roof whole, lit by fen-lanterns."""
-    return hall("h_crypt", 722, "slate", "slate_lt", "slate_lt", "slate", "blackoak", "fen", ("moss_dk", 0.35, 0.7), W=9.0, D=13.0, h=3.8, chest_pal=("blackoak", "iron"), broken=0.0, floor2="bone")
+    """The Weeping Crypt: a black-slate burial hall you walk into, its roof whole, lit by fen-lanterns.
+    Its profile (polish 2026-12-02; it read as a plain block): a tall front gable with coping and an
+    obelisk finial over a blind arch, a fen-light rose glowing in the arch over the door, spired
+    pinnacles on every buttress and the gable's corners, a lower back gable, and leaning gravestones
+    in the grass either side of the door. All of it outside or above the hall's solids."""
+    W, D, h, pitch = 9.0, 13.0, 3.8, 1.8
+    k = hall("h_crypt", 722, "slate", "slate_lt", "slate_lt", "slate", "blackoak", "fen", ("moss_dk", 0.35, 0.7), W=W, D=D, h=h, chest_pal=("blackoak", "iron"), broken=0.0, floor2="bone")
+    rng = k.rng
+    hw, hd = W / 2, D / 2
+    # The gables: the front one stands well over the roof's ridge (h + pitch), the back one just over it.
+    top = gable(k, -hd, hw + 0.45, h - 0.1, pitch + 1.6, 0.7, "slate")
+    gable(k, hd, hw + 0.35, h - 0.1, pitch + 0.7, 0.7, "slate")
+    k.box((0, -hd, top.z + 0.25), (0.7, 0.8, 0.5), "slate_lt", wear=False)
+    k.box((0, -hd, top.z + 1.15), (0.42, 0.42, 1.4), "slate_lt", taper=0.25, wear=False)
+    # The blind arch over the door: voussoirs round a half circle springing from the lintel, and the
+    # rose of fen-light in its tympanum (its glow lights the front at night through the bake).
+    R, zc, ya = 1.85, 2.7, -hd - 0.42
+    n = 9
+    for i in range(n):
+        a0, a1 = math.pi * i / n, math.pi * (i + 1) / n
+        am = (a0 + a1) / 2
+        seg = 2 * R * math.sin((a1 - a0) / 2) + 0.04
+        k.box((R * math.cos(am), ya, zc + R * math.sin(am)), (seg, 0.3, 0.42), "slate_lt", ry=-math.degrees(am) - 90, wear=False, amt=0.05)
+    k.box((0, ya, zc + R + 0.32), (0.5, 0.34, 0.5), "slate_lt", wear=False)
+    k.cyl((0, -hd - 0.27, zc + 0.95), 0.62, 0.08, "slate_lt", segs=12, rx=90, wear=False)
+    k.cyl((0, -hd - 0.3, zc + 0.95), 0.42, 0.12, "fen", segs=12, rx=90, glow=True)
+    # Pinnacles: a cap stone and a stone spire on each buttress, and spires at the front gable's feet.
+    for sx in (-1, 1):
+        for yy in (-hd + 1.2, 0.0, hd - 1.2):
+            x = sx * (hw + 0.55)
+            k.box((x, yy, h - 0.5), (0.86, 0.94, 0.2), "slate_lt", wear=False)
+            k.box((x, yy, h + 0.25), (0.5, 0.56, 1.4), "slate", taper=0.12)
+        k.box((sx * (hw + 0.3), -hd, h + 0.2), (0.7, 0.85, 0.4), "slate_lt", wear=False)
+        k.box((sx * (hw + 0.3), -hd, h + 1.15), (0.5, 0.6, 1.5), "slate", taper=0.12)
+    # Gravestones leaning in the grass either side of the approach (draped: they sit on the ground).
+    for (x, y) in ((-5.4, -hd - 2.6), (-6.3, -hd - 0.4), (-5.9, -hd + 2.2), (5.6, -hd - 1.8), (6.4, -hd + 0.9), (5.8, -hd - 4.2)):
+        hh = 0.8 + 0.5 * rng.random()
+        k.box((x, y, hh / 2 - 0.15), (0.7, 0.16, hh + 0.3), "slate_lt" if rng.random() < 0.5 else "slate", rz=(rng.random() - 0.5) * 30, rx=(rng.random() - 0.5) * 22, taper=0.9, drape=True)
+    return k
 
 def m_pumpworks():
     """Pumpworks Nine: an Oversight pump station gone dry. Three riveted tanks with domed caps, a cage
