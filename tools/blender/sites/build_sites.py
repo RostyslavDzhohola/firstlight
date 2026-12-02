@@ -175,16 +175,17 @@ class Kit:
         faces.append(tuple(range(segs, 2 * segs)))
         return self._add(vs, faces, color, False, wear, drape=drape)
 
-    def rock(self, ctr, size, color, sub=1, rough=0.28, rz=0.0, seed=0, flat_bottom=True, glow=False, drape=False):
-        """A boulder: an icosphere displaced by noise, scaled to `size` (sx, sy, sz)."""
+    def rock(self, ctr, size, color, sub=1, rough=0.28, rz=0.0, seed=0, flat_bottom=True, glow=False, drape=False, floor=-0.55):
+        """A boulder: an icosphere displaced by noise, scaled to `size` (sx, sy, sz); a flat bottom cut at
+        `floor` (of the half height, under the centre)."""
         tmp = bmesh.new()
         bmesh.ops.create_icosphere(tmp, subdivisions=sub, radius=1.0)
         off = Vector((seed * 3.1, seed * 1.7, seed * 2.3))
         for v in tmp.verts:
             n = noise.noise(v.co * 1.3 + off)
             v.co *= 1.0 + rough * n
-            if flat_bottom and v.co.z < -0.55:
-                v.co.z = -0.55
+            if flat_bottom and v.co.z < floor:
+                v.co.z = floor
         m = Matrix.Translation(Vector(ctr)) @ Matrix.Rotation(math.radians(rz), 4, "Z") @ Matrix.Diagonal(Vector((size[0] / 2, size[1] / 2, size[2] / 2, 1.0)))
         verts = [m @ v.co for v in tmp.verts]
         idx = {v: i for i, v in enumerate(tmp.verts)}
@@ -588,21 +589,40 @@ def h_cave():
         rm = (Ri + Ro) / 2
         x, y = math.cos(am) * rm, math.sin(am) * rm
         chord = 2 * Ro * math.sin(math.pi / segs) + 0.4
-        k.rock((x, y, 0.8), (Ro - Ri + 1.0, chord, 6.5 + rng.random()), "slate" if i % 2 else "slate_lt", sub=2, rough=0.25, rz=math.degrees(am), seed=i, flat_bottom=True)
+        # Tall enough that every top reaches into the mound's underside (no slit of sky over a wall).
+        k.rock((x, y, 1.2), (Ro - Ri + 1.0, chord, 7.6 + 0.6 * rng.random()), "slate" if i % 2 else "slate_lt", sub=2, rough=0.25, rz=math.degrees(am), seed=i, flat_bottom=True)
         k.sbox(x, y, (Ro - Ri) / 2, chord / 2 - 0.05, -2.0, Hc + 0.4, math.degrees(am))
+    # The chamber's lining (polish 2026-12-02): a ring of inward-facing slate just behind the wall stones'
+    # inner faces, from under the ground to the ceiling, open only over the mouth, so any chink between
+    # two stones shows rock, not the sky (the stones' tops narrow before they meet the ceiling).
+    Rs, open_half = Ri + 0.6, math.radians(22)
+    ring = []
+    for i in range(37):
+        a = -math.pi / 2 + open_half + (2 * math.pi - 2 * open_half) * i / 36
+        ring.append((math.cos(a) * Rs, math.sin(a) * Rs))
+    for (x0, y0), (x1, y1) in zip(ring, ring[1:]):
+        k._add([Vector((x0, y0, -1.0)), Vector((x0, y0, Hc + 0.25)), Vector((x1, y1, Hc + 0.25)), Vector((x1, y1, -1.0))], [(0, 1, 2, 3)], "slate")
     # Mouth cheeks: two rock buttresses either side of the 3.5 m opening, reaching out as a short tunnel.
     for sx in (-1, 1):
         x = sx * (gap + 1.3)
         k.rock((x, -Ri - 0.8, 0.8), (2.6, 4.4, 6.0), "slate_lt", sub=2, rough=0.25, seed=30 + sx)
         k.sbox(x, -Ri - 0.8, 1.3, 2.2, -2.0, Hc + 0.4)
-    # Roof slabs (walk under) and the mound over everything.
+    # Roof slabs (walk under) and the mound over everything. The mound's flat underside is the chamber's
+    # ceiling, just over the roof solid (the camera stops under that, so it never ends up inside the
+    # mound looking out through its back faces at the sky; polish 2026-12-02: the old mound hung down to
+    # 1.5 m, through the player's head), its rim tucked in among the wall stones' tops.
     k.sbox(0, 0, Ro - 0.6, Ro - 0.6, Hc, Hc + 3.5)
     k.sbox(0, -Ri - 0.8, gap + 2.6, 2.2, Hc - 0.5, Hc + 3.0)
-    k.rock((0, 0.3, Hc - 0.2), (2 * Ro - 0.4, 2 * Ro - 0.8, 8.5), "slate", sub=3, rough=0.22, seed=60, flat_bottom=True)
+    k.rock((0, 0.3, Hc + 0.05 + 0.3 * 2.7), (2 * Ro - 2.8, 2 * Ro - 3.2, 5.4), "slate", sub=3, rough=0.22, seed=60, flat_bottom=True, floor=-0.3)
+    # Black-oak shoring under the ceiling: three beams across the chamber, their ends in the walls.
+    for y in (-2.6, 0.4, 3.2):
+        half = math.sqrt(max(0.0, (Ri + 0.4) ** 2 - y * y))
+        k.box((0, y, Hc - 0.08), (2 * half, 0.32, 0.26), "blackoak", rz=(rng.random() - 0.5) * 4)
+    k.box((0, 0.4, Hc - 0.02), (0.3, 2 * Ri, 0.2), "blackoak")
     k.rock((0, -Ri - 0.9, Hc + 0.2), (2 * gap + 5.5, 4.6, 2.2), "slate_lt", sub=2, rough=0.2, seed=61, flat_bottom=True)
     for i in range(8):
         a = rng.random() * 2 * math.pi
-        k.rock((math.cos(a) * 5.0, math.sin(a) * 5.0 + 0.3, Hc + 3.2 + rng.random()), (2.5, 2.5, 1.6), "moss_dk", sub=1, seed=70 + i)
+        k.rock((math.cos(a) * 5.0, math.sin(a) * 5.0 + 0.3, Hc + 2.9 + 0.3 * rng.random()), (2.5, 2.5, 1.6), "moss_dk", sub=1, seed=70 + i)
     # Shoring: two black-oak posts and a lintel at the mouth; lanterns either side.
     for sx in (-1, 1):
         k.box((sx * (gap - 0.05), -Ri - 2.6, 1.7), (0.3, 0.3, 3.4), "blackoak")
@@ -1066,9 +1086,60 @@ def h_stones():
     k.lookout = [0.0, 0.0, 0.9]
     return k
 
+def gable(k, y, half, z0, rise, depth, color):
+    """A triangular stone gable wall across the hall at `y`: base `half` wide each side at `z0`, apex
+    `rise` above it, `depth` thick; returns the apex."""
+    y0, y1 = y - depth / 2, y + depth / 2
+    vs = [Vector((-half, y0, z0)), Vector((half, y0, z0)), Vector((0, y0, z0 + rise)),
+          Vector((-half, y1, z0)), Vector((half, y1, z0)), Vector((0, y1, z0 + rise))]
+    k._add(vs, [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (0, 2, 5, 3), (1, 4, 5, 2)], color)
+    # Coping stones along both slopes.
+    ang = math.degrees(math.atan2(rise, half))
+    L = math.hypot(half, rise) + 0.3
+    for sx in (-1, 1):
+        k.box((sx * half / 2, y, z0 + rise / 2 + 0.16), (L, depth + 0.2, 0.26), color, ry=sx * ang, amt=0.05)
+    return Vector((0, y, z0 + rise))
+
 def h_crypt():
-    """The Weeping Crypt: a black-slate burial hall you walk into, its roof whole, lit by fen-lanterns."""
-    return hall("h_crypt", 722, "slate", "slate_lt", "slate_lt", "slate", "blackoak", "fen", ("moss_dk", 0.35, 0.7), W=9.0, D=13.0, h=3.8, chest_pal=("blackoak", "iron"), broken=0.0, floor2="bone")
+    """The Weeping Crypt: a black-slate burial hall you walk into, its roof whole, lit by fen-lanterns.
+    Its profile (polish 2026-12-02; it read as a plain block): a tall front gable with coping and an
+    obelisk finial over a blind arch, a fen-light rose glowing in the arch over the door, spired
+    pinnacles on every buttress and the gable's corners, a lower back gable, and leaning gravestones
+    in the grass either side of the door. All of it outside or above the hall's solids."""
+    W, D, h, pitch = 9.0, 13.0, 3.8, 1.8
+    k = hall("h_crypt", 722, "slate", "slate_lt", "slate_lt", "slate", "blackoak", "fen", ("moss_dk", 0.35, 0.7), W=W, D=D, h=h, chest_pal=("blackoak", "iron"), broken=0.0, floor2="bone")
+    rng = k.rng
+    hw, hd = W / 2, D / 2
+    # The gables: the front one stands well over the roof's ridge (h + pitch), the back one just over it.
+    top = gable(k, -hd, hw + 0.45, h - 0.1, pitch + 1.6, 0.7, "slate")
+    gable(k, hd, hw + 0.35, h - 0.1, pitch + 0.7, 0.7, "slate")
+    k.box((0, -hd, top.z + 0.25), (0.7, 0.8, 0.5), "slate_lt", wear=False)
+    k.box((0, -hd, top.z + 1.15), (0.42, 0.42, 1.4), "slate_lt", taper=0.25, wear=False)
+    # The blind arch over the door: voussoirs round a half circle springing from the lintel, and the
+    # rose of fen-light in its tympanum (its glow lights the front at night through the bake).
+    R, zc, ya = 1.85, 2.7, -hd - 0.42
+    n = 9
+    for i in range(n):
+        a0, a1 = math.pi * i / n, math.pi * (i + 1) / n
+        am = (a0 + a1) / 2
+        seg = 2 * R * math.sin((a1 - a0) / 2) + 0.04
+        k.box((R * math.cos(am), ya, zc + R * math.sin(am)), (seg, 0.3, 0.42), "slate_lt", ry=-math.degrees(am) - 90, wear=False, amt=0.05)
+    k.box((0, ya, zc + R + 0.32), (0.5, 0.34, 0.5), "slate_lt", wear=False)
+    k.cyl((0, -hd - 0.27, zc + 0.95), 0.62, 0.08, "slate_lt", segs=12, rx=90, wear=False)
+    k.cyl((0, -hd - 0.3, zc + 0.95), 0.42, 0.12, "fen", segs=12, rx=90, glow=True)
+    # Pinnacles: a cap stone and a stone spire on each buttress, and spires at the front gable's feet.
+    for sx in (-1, 1):
+        for yy in (-hd + 1.2, 0.0, hd - 1.2):
+            x = sx * (hw + 0.55)
+            k.box((x, yy, h - 0.5), (0.86, 0.94, 0.2), "slate_lt", wear=False)
+            k.box((x, yy, h + 0.25), (0.5, 0.56, 1.4), "slate", taper=0.12)
+        k.box((sx * (hw + 0.3), -hd, h + 0.2), (0.7, 0.85, 0.4), "slate_lt", wear=False)
+        k.box((sx * (hw + 0.3), -hd, h + 1.15), (0.5, 0.6, 1.5), "slate", taper=0.12)
+    # Gravestones leaning in the grass either side of the approach (draped: they sit on the ground).
+    for (x, y) in ((-5.4, -hd - 2.6), (-6.3, -hd - 0.4), (-5.9, -hd + 2.2), (5.6, -hd - 1.8), (6.4, -hd + 0.9), (5.8, -hd - 4.2)):
+        hh = 0.8 + 0.5 * rng.random()
+        k.box((x, y, hh / 2 - 0.15), (0.7, 0.16, hh + 0.3), "slate_lt" if rng.random() < 0.5 else "slate", rz=(rng.random() - 0.5) * 30, rx=(rng.random() - 0.5) * 22, taper=0.9, drape=True)
+    return k
 
 def m_pumpworks():
     """Pumpworks Nine: an Oversight pump station gone dry. Three riveted tanks with domed caps, a cage

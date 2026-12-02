@@ -26,7 +26,7 @@ export interface WildSitePrefab {
   lookout: readonly [number, number, number];
 }
 
-export const WILD_SITE_PREFABS_VERSION = "e8082eaec389cc6d";
+export const WILD_SITE_PREFABS_VERSION = "9f699574a86b9924";
 
 export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
   {
@@ -119,7 +119,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "h_cave", tris: [2516, 1452, 240], height: 8.77, radius: 9.6, foot: 11.6,
+    name: "h_cave", tris: [2620, 1472, 216], height: 7.98, radius: 9.47, foot: 11.6,
     chest: [0, -4.3], lookout: [0, 0, 7],
     guards: [[0, -0.5], [-2.5, -1.5], [2.5, 1], [-3.5, 11], [3.5, 11.5]],
     solids: [
@@ -293,7 +293,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "h_crypt", tris: [2008, 1318, 84], height: 5.94, radius: 8.32, foot: 11.31,
+    name: "h_crypt", tris: [2524, 1522, 128], height: 8.95, radius: 8.65, foot: 11.31,
     chest: [0, -5.1], lookout: [0, 0, 5.6],
     guards: [[0, -1.5], [-1.3, 2.5], [1.3, -3.5], [-3, 9.5], [3, 10]],
     solids: [

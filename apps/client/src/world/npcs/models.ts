@@ -687,33 +687,66 @@ function kilnHound(): ModelDef {
   }, 1.7);
 }
 
-/** An armoured crawler: a sloped shield of black glass outlined in white-hot seams across its front (tagged: it cracks and falls away), six legs, a molten belly. */
+/**
+ * An armoured crawler (read as a creature at 10–30 m, polish 2026-12-02; it was a glass slab): a low
+ * slag body on six jointed legs splayed wide, a domed carapace of dark glass banded with molten seams
+ * and crested with a ridge of obsidian spines, a short tail. Its front is a V-shaped glass cowl over
+ * the head (tagged: it cracks and falls away), outlined white-hot, with the head, ember eyes and
+ * mandibles jutting out beneath it, so its facing reads from any side.
+ */
 function glassback(): ModelDef {
   const shield = { tag: "shield" as Tag };
+  const head = { a: "head" as AnimKey, pv: [0, 0.6, 0.75] as V };
+  const tail = { a: "tail" as AnimKey, pv: [0, 0.55, -0.9] as V };
+  // The carapace dome (centre, half sizes): seams and spines sit on its surface.
+  const DOME = { y: 0.8, z: -0.3, hy: 0.36, hz: 0.92, hx: 0.72 };
+  /** The dome's top at `z`: its height, its width there and the tilt (about x) that lies a part along it. */
+  const onDome = (z: number) => {
+    const u = (z - DOME.z) / DOME.hz, k = Math.sqrt(Math.max(0.04, 1 - u * u));
+    return { y: DOME.y + DOME.hy * k, w: 2 * DOME.hx * k, slope: Math.atan((DOME.hy * u) / (DOME.hz * k)) };
+  };
   return scaled({
     style: "heavy", fx: EMBER, gait: 1.4,
     parts: [
-      sph(SLAG, [0, 0.62, -0.1], [1.4, 0.8, 1.7]),
-      gsph(EMBER, [0, 0.4, -0.1], [1.2, 0.32, 1.5], { i: 3 }),
-      box(SLAG2, [0, 0.98, -0.4], [1.2, 0.3, 1.0], { r: [0.1, 0, 0] }),
-      ...[-0.4, 0, 0.4].map((x) => gbox(EMBER, [x, 1.14, -0.4], [0.06, 0.04, 0.9], { i: 3, d: true })),
-      mbox(GLASS, [0, 0.92, 0.64], [1.7, 1.1, 0.14], { r: [-0.45, 0, 0], ...shield }),
-      mbox(GLASS, [0.62, 0.86, 0.5], [0.55, 0.9, 0.12], { r: [-0.4, -0.5, 0], ...shield }),
-      mbox(GLASS, [-0.62, 0.86, 0.5], [0.55, 0.9, 0.12], { r: [-0.4, 0.5, 0], ...shield }),
-      // The glass is crazed with molten cracks: a lit web across its face.
-      ...([[-0.45, 0.25, 0.5], [0.4, 0.1, -0.6], [-0.1, -0.2, 0.9], [0.2, 0.35, 0.2]] as const).map(([x, y, rz]) =>
-        gbox(EMBER, [x, 0.92 + y * 0.9, 0.73 - y * 0.42], [0.62, 0.04, 0.03], { r: [-0.45, 0, rz], ...shield, i: 3.2 })),
-      // The shell's glowing outline: a white-hot rim and a seam down its face.
-      gbox(WHITEHOT, [0, 1.38, 0.43], [1.72, 0.06, 0.06], { r: [-0.45, 0, 0], ...shield, i: 4 }),
-      gbox(WHITEHOT, [0, 0.42, 0.88], [1.72, 0.06, 0.06], { r: [-0.45, 0, 0], ...shield, i: 3.4 }),
-      ...pair((s) => [gbox(WHITEHOT, [0.86 * s, 0.9, 0.66], [0.06, 1.1, 0.06], { r: [-0.45, 0, 0], ...shield, i: 3.4 })]),
-      gbox(EMBER, [0, 0.92, 0.73], [0.06, 0.9, 0.03], { r: [-0.45, 0, 0], ...shield, i: 3 }),
-      box(CRUST, [0, 0.55, 0.9], [0.5, 0.3, 0.3], { a: "head", pv: [0, 0.55, 0.6] }),
-      ...pair((s) => [gbox(WHITEHOT, [0.14 * s, 0.6, 1.05], [0.09, 0.07, 0.02], { a: "head", pv: [0, 0.55, 0.6], i: 4 })]),
-      ...pair((s, k) => [0.5, -0.1, -0.7].map((z, i) =>
-        box(SLAG2, [0.8 * s, 0.25, z], [0.5, 0.14, 0.16], { r: [0, 0, -0.5 * s], a: i === 1 ? k("legL2", "legR2") : k("legL", "legR"), pv: [0.6 * s, 0.35, z] }),
-      )).flat(),
-      ...[-0.5, 0, 0.5].map((x) => cone(OBSIDIAN, [x, 1.28, -0.6], [0.14, 0.4, 0.14], { r: [-0.4, 0, 0], d: true })),
+      // Body: a thorax and a heavier abdomen over a molten belly that glows between the legs.
+      sph(SLAG2, [0, 0.62, 0.3], [0.9, 0.62, 0.8]),
+      sph(SLAG, [0, 0.6, -0.4], [1.15, 0.66, 1.3]),
+      gsph(EMBER, [0, 0.38, -0.12], [0.95, 0.22, 1.6], { i: 3 }),
+      // The carapace: dark glass, three molten seams across it, a crest of obsidian spines down the spine.
+      sph(GLASS, [0, DOME.y, DOME.z], [2 * DOME.hx, 2 * DOME.hy, 2 * DOME.hz]),
+      ...[0.2, -0.3, -0.8].map((z) => {
+        const d = onDome(z);
+        return gbox(EMBER, [0, d.y - 0.02, z], [d.w * 0.96, 0.05, 0.07], { r: [d.slope, 0, 0], i: 3.2 });
+      }),
+      ...[0.05, -0.3, -0.65, -0.98].map((z, i) => {
+        const d = onDome(z);
+        return cone(OBSIDIAN, [0, d.y + 0.16 - i * 0.03, z], [0.2 - i * 0.025, 0.46 - i * 0.07, 0.2 - i * 0.025], { r: [-0.35, 0, 0] });
+      }),
+      // The front: a V-shaped glass cowl over the head, white-hot along its rim, crazed with cracks.
+      ...pair((s) => [
+        mbox(GLASS, [0.27 * s, 0.94, 0.62], [0.62, 0.62, 0.1], { r: [-0.55, -0.6 * s, 0], ...shield }),
+        gbox(WHITEHOT, [0.28 * s, 1.18, 0.5], [0.62, 0.05, 0.05], { r: [-0.55, -0.6 * s, 0], ...shield, i: 4 }),
+        gbox(EMBER, [0.27 * s, 0.92, 0.66], [0.4, 0.035, 0.03], { r: [-0.55, -0.6 * s, 0.6 * s], ...shield, i: 3.2, d: true }),
+      ]),
+      // The head under the cowl: a blunt slag snout, two white-hot eyes, a jaw and a pair of obsidian mandibles.
+      box(CRUST, [0, 0.6, 0.98], [0.5, 0.34, 0.5], head),
+      ...pair((s) => [
+        gbox(WHITEHOT, [0.14 * s, 0.68, 1.24], [0.1, 0.07, 0.02], { ...head, i: 4 }),
+        cone(OBSIDIAN, [0.17 * s, 0.46, 1.36], [0.1, 0.42, 0.1], { r: [HALF_PI, 0.35 * s, 0], a: "jaw", pv: [0, 0.5, 1.1] }),
+      ]),
+      box(SLAG2, [0, 0.43, 1.05], [0.4, 0.1, 0.4], { a: "jaw", pv: [0, 0.5, 0.85] }),
+      // Six legs splayed wide: a thigh up and out to the knee, a spiked shin down to the ground.
+      ...pair((s, k) => [0.42, -0.12, -0.66].flatMap((z, i) => {
+        const a = i === 1 ? k("legL2", "legR2") : k("legL", "legR");
+        const pv: V = [0.45 * s, 0.6, z];
+        return [
+          box(SLAG2, [0.72 * s, 0.7, z], [0.6, 0.15, 0.16], { r: [0, 0, 0.36 * s], a, pv }),
+          cone(OBSIDIAN, [1.02 * s, 0.38, z + 0.04], [0.15, 0.8, 0.15], { r: [Math.PI, 0, -0.22 * s], a, pv }),
+        ];
+      })),
+      // A short tail with a molten tip.
+      cone(SLAG2, [0, 0.52, -1.22], [0.34, 0.62, 0.3], { r: [-HALF_PI - 0.15, 0, 0], ...tail }),
+      gsph(EMBER, [0, 0.46, -1.52], [0.13, 0.13, 0.13], { ...tail, i: 3.4, d: true }),
     ],
   }, 1.2);
 }
