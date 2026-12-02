@@ -21,7 +21,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "P1", body: "arcadia", guide: "Maren Kettle", giver: "maren_kettle", chain: "portus_glaze", step: 1, type: "collect", name: "Dew-Cut Quartz",
     objective: "Gather 5 sun-warmed quartz chips along the meadow shore of Glasswater Lake", recLevel: [2, 5],
-    reward: { xp: 40, coins: 50, items: [] },
+    reward: { xp: 70, coins: 50, items: [] },
     collect: { pieces: ids("p1_quartz", 5), radius: 2.5, itemName: "quartz chips" },
     pitch: "The Portus arches have a singing crack. Bring me five clean quartz chips from Arcadia's lake shore.",
     routes: "Glasswater Lake's meadow edge; reveals square casting-seams under Arcadia's natural stone.",
@@ -87,7 +87,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "AC2", body: "arcadia", guide: "Rowan Bale", giver: "rowan_bale", chain: "arcadia_bricks", step: 2, requires: "AC1", type: "find", name: "The Plumb-Cube",
     objective: "Pick up the Surveyor's Plumb-Cube in the rubble on Highscore Hill's west slope", recLevel: [4, 6],
-    reward: { xp: 60, coins: 70, items: [] },
+    reward: { xp: 85, coins: 70, items: [] },
     find: { object: "ac2_cube", itemName: "the Surveyor's Plumb-Cube" },
     pitch: "There's an old brass plumb-cube wedged in the rubble atop Highscore Hill. Bring it down before it walks.",
     routes: "Highscore Hill; reveals a slow three-beat hum inside Arcadia's voxel stonework.",
@@ -101,7 +101,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "AC3", body: "arcadia", guide: "Rowan Bale", giver: "rowan_bale", chain: "arcadia_bricks", step: 3, requires: "AC2", type: "defend", name: "Hold the Wall",
     objective: "Light Rowan's boundary lantern outside Blockyard Camp and hold its ring for 60 seconds", recLevel: [5, 7],
-    reward: { xp: 95, coins: 100, items: items(["tonic_large", 1]) },
+    reward: { xp: 165, coins: 100, items: items(["tonic_large", 1]) },
     defend: {
       beacon: "ac3_lantern", radius: 14, holdS: 60, graceS: 10, level: 6,
       waves: [
@@ -125,7 +125,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "HM1", body: "hollowmere", guide: "Maud Corbel", giver: "maud_corbel", chain: "hollowmere_note", step: 1, type: "collect", name: "Cracked Clappers",
     objective: "Gather 5 fallen bronze bell-clappers across Whisper Fen", recLevel: [6, 9],
-    reward: { xp: 165, coins: 115, items: [] },
+    reward: { xp: 235, coins: 115, items: [] },
     collect: { pieces: ids("hm1_clapper", 5), radius: 2.5, itemName: "bell-clappers" },
     pitch: "Five bog-bells dropped their clappers into Whisper Fen last night. Bring me the bronze.",
     routes: "Whisper Fen; reveals every clapper snapped on its north edge toward Mourning Mere.",
@@ -169,7 +169,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "LM1", body: "lumen", guide: "Tomas Kerr", giver: "tomas_kerr", chain: "lumen_salvage", step: 1, type: "collect", name: "Scattered Ballast",
     objective: "Gather 6 copper hull-plates around the crater rim near Moonfall Pad within 150 seconds of the first", recLevel: [6, 8],
-    reward: { xp: 140, coins: 100, items: [] },
+    reward: { xp: 225, coins: 100, items: [] },
     collect: { pieces: ids("lm1_plate", 6), radius: 2.5, limitS: 150, itemName: "hull-plates" },
     pitch: "Six copper hull-plates spun off the Quietfall near the pad rim. Grab them in two and a half minutes.",
     routes: "Moonfall Pad's outer crater rim; reveals the Quietfall burned from inside its cargo hold.",
@@ -281,7 +281,7 @@ export const STORY_MISSIONS: readonly MissionDef[] = [
   {
     id: "XW1", body: "arcadia", guide: "Bramwell Holt", giver: "bramwell_holt", chain: "first_draft", step: 1, type: "find", name: "The Scorched Margin",
     objective: "Pick up the Brass Survey Pin in the clover west of the lone oak in Clover Fields", recLevel: [3, 6],
-    reward: { xp: 55, coins: 65, items: [] },
+    reward: { xp: 60, coins: 65, items: [] },
     find: { object: "xw1_pin", itemName: "the Brass Survey Pin" },
     pitch: "The Hall ledger is blistering with heat. Fetch a brass survey pin by Arcadia's lone oak—it's in my oldest footnote.",
     routes: "The lone oak in Clover Fields, then through Dawnpad's moon portal to Tomas Kerr on Lumen.",

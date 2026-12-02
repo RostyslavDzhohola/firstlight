@@ -43,7 +43,7 @@ XP `10 + 5E`; onboarding pays **50 XP** (since #68 the attack lesson is one left
 the end of the ~60 s tutorial**. That is also the moment the game offers "save your character" (D).
 Mission XP is credited at the level it is usually done. Boss XP is excluded, so it only speeds things up.
 Since D-balance-9 the route model (`pnpm balance`) also counts each mission's minutes, carries XP past a level into
-the next, and runs a second player who does the story (§5.2): the table below is the original model's; the
+the next, and runs a second player who does the story (§5.2; its per-step floor and XP past the cap since D-balance-11): the table below is the original model's; the
 report's progression tables are the current ones.
 
 | L | XP to next | Cumulative at start of L | Model XP/min | Min at this L | Reached at (min) |
@@ -1148,23 +1148,23 @@ Rules:
 
 | # | Chain · step | Giver (where) | Played on | Type | Name | Objective | Rec. Lv | Reward |
 |---|---|---|---|---|---|---|---|---|
-| P1 | The Cracked Arch · 1/4 | Maren Kettle (Portus) | Arcadia | collect | Dew-Cut Quartz | 5 quartz chips on Glasswater Lake's south meadow shore (untimed) | 2–5 | 40 XP (was 150), 50 coins |
+| P1 | The Cracked Arch · 1/4 | Maren Kettle (Portus) | Arcadia | collect | Dew-Cut Quartz | 5 quartz chips on Glasswater Lake's south meadow shore (untimed) | 2–5 | 70 XP (was 150; 40 at a quarter), 50 coins |
 | P2 | The Cracked Arch · 2/4 | Maren Kettle (Portus) | Hollowmere | find | Fen-Silt Putty | The tin of bog-silt on the path down to the Fen jetty | 7–10 | 190 XP (was 750), 130 coins |
 | P4 | The Cracked Arch · 4/4 | Maren Kettle (Portus) | Meridian | defend | A Borrowed Spark | Annealing beacon on Brinewater Lake's shore, 14 m ring, 60 s (10 s grace); waves at L14: 2 Associates at 2 s, 2 Collectors at 22 s, 2 Associates and an Enforcer at 42 s | 13–16 | 550 XP (was 2,200), 320 coins, 2 Large Tonics |
 | AC1 | The Singing Bricks · 1/3 | Rowan Bale (Dawnpad) | Arcadia | hunt | Stone-Eaters | Kill 5 Sparkflies in Pinewhistle Wood | 2–4 | 30 XP (was 110), 40 coins, 2 Small Tonics |
-| AC2 | The Singing Bricks · 2/3 | Rowan Bale | Arcadia | find | The Plumb-Cube | The Surveyor's Plumb-Cube in the rubble on Highscore Hill's west slope | 4–6 | 60 XP (was 240), 70 coins |
-| AC3 | The Singing Bricks · 3/3 | Rowan Bale | Arcadia | defend | Hold the Wall | Boundary lantern 55 m from Blockyard Camp, 14 m ring, 60 s; waves at L6: 3 Hopbits at 2 s, 2 Sparkflies at 22 s, a Pixel Lancer and 2 Hopbits at 42 s | 5–7 | 95 XP (was 380), 100 coins, 1 Large Tonic |
-| HM1 | The Unrung Note · 1/3 | Maud Corbel (Lanternfall) | Hollowmere | collect | Cracked Clappers | 5 bronze clappers across Whisper Fen (untimed) | 6–9 | 165 XP (was 650), 115 coins |
+| AC2 | The Singing Bricks · 2/3 | Rowan Bale | Arcadia | find | The Plumb-Cube | The Surveyor's Plumb-Cube in the rubble on Highscore Hill's west slope | 4–6 | 85 XP (was 240; 60 at a quarter), 70 coins |
+| AC3 | The Singing Bricks · 3/3 | Rowan Bale | Arcadia | defend | Hold the Wall | Boundary lantern 55 m from Blockyard Camp, 14 m ring, 60 s; waves at L6: 3 Hopbits at 2 s, 2 Sparkflies at 22 s, a Pixel Lancer and 2 Hopbits at 42 s | 5–7 | 165 XP (was 380; 95 at a quarter), 100 coins, 1 Large Tonic |
+| HM1 | The Unrung Note · 1/3 | Maud Corbel (Lanternfall) | Hollowmere | collect | Cracked Clappers | 5 bronze clappers across Whisper Fen (untimed) | 6–9 | 235 XP (was 650; 165 at a quarter), 115 coins |
 | HM2 | The Unrung Note · 2/3 | Maud Corbel | Hollowmere | hunt | Dampening the Choir | Kill 6 Bonewalkers (anywhere on Hollowmere) and 2 Bone Archers at Saint Orrin's ruin | 8–11 | 230 XP (was 920), 155 coins, 1 Large Tonic |
 | HM3 | The Unrung Note · 3/3 | Maud Corbel | Hollowmere | reach | The Low Pitch | The 8 m trigger at the ruined choir-arch on Mourning Mere's shore (new place `choir_arch`) | 10–13 | 300 XP (was 1,200), 195 coins |
-| LM1 | Dead Weight · 1/3 | Tomas Kerr (Moonfall Pad) | Lumen | collect | Scattered Ballast | 6 hull-plates 22–30 m round Moonfall Pad, within 150 s of the first | 6–8 | 140 XP (was 550), 100 coins |
+| LM1 | Dead Weight · 1/3 | Tomas Kerr (Moonfall Pad) | Lumen | collect | Scattered Ballast | 6 hull-plates 22–30 m round Moonfall Pad, within 150 s of the first | 6–8 | 225 XP (was 550; 140 at a quarter), 100 coins |
 | LM2 | Dead Weight · 2/3 | Tomas Kerr | Lumen | race | Low-G Relay | 7 rings on a 55 m loop round the Hush (~345 m), in order, within 70 s of ring 1 | 7–9 | 175 XP (was 700), 125 coins |
 | LM3 | Dead Weight · 3/3 | Tomas Kerr | Lumen | hunt | Clear the Hold | Kill 5 Dustmoths and 4 Glimmerhops (the pointer leads to the Quietfall Wreck) | 8–9 | 215 XP (was 850), 145 coins, 1 Large Tonic |
 | MR1 | Off the Ledger · 1/4 | Nadia Pelham (Waystation Nine) | Meridian | hunt | Line Inspection | Kill 6 Associates and 2 Collectors in the Cinder Canyons | 12–15 | 465 XP (was 1,850), 280 coins |
 | MR2 | Off the Ledger · 2/4 | Nadia Pelham | Meridian | collect | Unfiled Requisitions | 6 relay-cards 30–50 m round the Foreclosed Depot, within 180 s of the first | 14–17 | 590 XP (was 2,350), 345 coins |
 | MR3 | Off the Ledger · 3/4 | Nadia Pelham | Meridian | find | The Siphon Blueprint | The copper routing-ledger at the foot of the Chrome Spires (Waystation side) | 15–18 | 665 XP (was 2,650), 380 coins, 2 Large Tonics |
 | MR4 | Off the Ledger · 4/4 | Nadia Pelham | Meridian | defend | Void the Invoice | Jammer beacon on the Glasspan Salt Flats, 14 m ring, 75 s; waves at L17: 3 Associates at 2 s, 2 Auditors at 22 s, an Enforcer and 2 Associates at 42 s, a Compliance Officer and 2 Collectors at 58 s | 16–19 | 750 XP (was 3,000), 430 coins, 2 Large Tonics |
-| XW1 | The Draft of First Light · 1/7 | Bramwell Holt (Portus) | Arcadia | find | The Scorched Margin | The Brass Survey Pin in the clover 33 m west of the lone oak | 3–6 | 55 XP (was 220), 65 coins |
+| XW1 | The Draft of First Light · 1/7 | Bramwell Holt (Portus) | Arcadia | find | The Scorched Margin | The Brass Survey Pin in the clover 33 m west of the lone oak | 3–6 | 60 XP (was 220; 55 at a quarter), 65 coins |
 | XW2 | The Draft of First Light · 2/7 | Tomas Kerr (Lumen) | Lumen | reach | What Ticks in the Hush | The 10 m trigger at the centre of the Hush | 6–9 | 165 XP (was 650), 115 coins, 1 Large Tonic |
 | XW3 | The Draft of First Light · 3/7 | Bramwell Holt (Portus) | Hollowmere | find | The Borrowed Bell | The Foundry Tuning-Plate on the Tolling Tower's hill, 15 m below its top | 8–11 | 240 XP (was 950), 160 coins |
 | XW5 | The Draft of First Light · 5/7 | Bramwell Holt (Portus) | Meridian | hunt | The Siphon Trunk | Kill 4 Auditors on The Last Billboard mesa and 2 Enforcers under the Chrome Spires | 13–16 | 525 XP (was 2,100), 310 coins |
@@ -1179,18 +1179,20 @@ Rules:
 
 The story on Scoria (2026-12-01): P3, XW4, XW7 and The Maker's Stamp (SC1–SC4) above; Orla Clinker's S1–S3 (§5, the planet lane's) speak the script's accept, progress, complete and after lines. P4 requires P3 and XW5 requires XW4; no step waits for a world. The main quest's finale points down to **the Kilnwright** (its epilogue, said in XW7's moment and the journal): "The Kilnwright still hammers in the Crucible Hearth below the Vent Terrace. Bring a crew."
 
-**Totals (D-balance-9, superseding D-story-4):** the 28 story steps pay **9,305 XP and 5,870 coins per life** (the 21 off Scoria 6,270 XP and 3,995 coins, the 7 on it 3,035 and 1,875); all 46 missions **28,945 XP and 9,005 coins**. The script's XP (37,070 for the story, 56,710 for all 46, against 33,570 XP from level 1 to the cap, §1.1) is scaled by 0.25 and rounded to 5; coins and items are the script's. `pnpm balance` now runs two players (`tools/balance/model.ts` `ROUTES`): one who skips the story (the nine guide missions and the wild sites) and one who also does every chain step from the low end of its recommended range (never before the step it requires). Missions take time on both routes: a hunt is its kills; anything else 90 s out from the giver and then its task (a defend its hold, a race or timed collect 0.6 of its limit, an untimed collect 20 s a piece). With the script's XP the story player reached the cap at 87.5 min with six steps still to do (SC4, MR2, XW6, XW7, MR3, MR4: 15,450 of the story's XP landing at the cap, where it counts for nothing). With a quarter, the largest round scale at which no step's XP lands at the cap, the story player reaches level 5 at 13.3 min and the cap at 112 min with MR4 the step that takes it there; the missions it does (the guides' 10,280 and the story's 9,305) are 58% of the XP to the cap. The player who skips the story reaches level 5 at 10.6 min and the cap at 76 min.
+**Totals (D-balance-11, superseding D-balance-9's flat scale; D-balance-9 superseded D-story-4):** the 28 story steps pay **9,590 XP and 5,870 coins per life** (the 21 off Scoria 6,555 XP and 3,995 coins, the 7 on it 3,035 and 1,875); all 46 missions **29,230 XP and 9,005 coins**. The script's XP (37,070 for the story, 56,710 for all 46, against 33,570 XP from level 1 to the cap, §1.1) is scaled by 0.25 and rounded to 5; coins and items are the script's. `pnpm balance` now runs two players (`tools/balance/model.ts` `ROUTES`): one who skips the story (the nine guide missions and the wild sites) and one who also does every chain step from the low end of its recommended range (never before the step it requires). Missions take time on both routes: a hunt is its kills; anything else 90 s out from the giver and then its task (a defend its hold, a race or timed collect 0.6 of its limit, an untimed collect 20 s a piece). With the script's XP the story player reached the cap at 87.5 min with six steps still to do (SC4, MR2, XW6, XW7, MR3, MR4: 15,450 of the story's XP landing at the cap, where it counts for nothing). With a quarter, the largest round scale at which no step's XP lands at the cap, the story player reaches level 5 at 13.3 min and the cap at 112 min with MR4 the step that takes it there; the missions it does (the guides' 10,280 and the story's 9,305) are 58% of the XP to the cap. The player who skips the story reaches level 5 at 10.6 min and the cap at 76 min.
+
+**The farming floor (D-balance-11):** each step pays at least **0.38 ×** what farming the best area for the level the story player does it at pays in the step's minutes (its turn-in plus a hunt's kills; `pnpm balance` `xp.story.floor`), and never less than D-balance-9's quarter. Six early steps sat under the floor at a quarter and are raised to the smallest multiple of 5 that meets it: P1 40 → 70, XW1 55 → 60, AC2 60 → 85, AC3 95 → 165, HM1 165 → 235, LM1 140 → 225 (+285 XP). Every other step keeps its quarter. The late steps can't rise: the story player never farms (the nine guides and the twenty wild sites already pay it 24,250 XP, 72% of the 33,570 to the cap), so every XP added to a step is one more XP past the cap. The quarter already left 3,055 XP there (two wild sites done at the cap) and 0.27 puts MR4 at it; the story player's XP past the cap is held at ≤ 3,360 (`xp.story.wasted`), and the floor's 285 XP take it to 3,340. With it the story player reaches level 5 at 13.3 min and the cap at 112.3 min (MR4 takes it there), its missions are 59% of the XP to the cap, and the lowest step (AC2, AC3, HM1) pays 0.38 of its farming against 0.22 before (P1, AC3); the player who skips the story is unchanged (10.6 and 75.9 min).
 
 | Chain | Steps | XP before | XP now | Coins |
 |---|---|---:|---:|---:|
-| The Cracked Arch (Maren Kettle) | P1–P4 | 4,550 | 1,145 | 725 |
-| The Singing Bricks (Rowan Bale) | AC1–AC3 | 730 | 185 | 210 |
-| The Unrung Note (Maud Corbel) | HM1–HM3 | 2,770 | 695 | 465 |
-| Dead Weight (Tomas Kerr) | LM1–LM3 | 2,100 | 530 | 370 |
+| The Cracked Arch (Maren Kettle) | P1–P4 | 4,550 | 1,175 | 725 |
+| The Singing Bricks (Rowan Bale) | AC1–AC3 | 730 | 280 | 210 |
+| The Unrung Note (Maud Corbel) | HM1–HM3 | 2,770 | 765 | 465 |
+| Dead Weight (Tomas Kerr) | LM1–LM3 | 2,100 | 615 | 370 |
 | Off the Ledger (Nadia Pelham) | MR1–MR4 | 9,850 | 2,470 | 1,435 |
-| The Draft of First Light (main quest) | XW1–XW7 | 10,720 | 2,685 | 1,695 |
+| The Draft of First Light (main quest) | XW1–XW7 | 10,720 | 2,690 | 1,695 |
 | The Maker's Stamp (Marta Braze) | SC1–SC4 | 6,350 | 1,595 | 970 |
-| **All 28 steps** | | **37,070** | **9,305** | **5,870** |
+| **All 28 steps** | | **37,070** | **9,590** | **5,870** |
 
 **Changes from the script, each the smallest that keeps the beat** (the script: `docs/story/missions.json`):
 - XW7: the Vent Terrace is 60 m from the Crucible Hearth's centre, inside the Kilnwright's reach and well within the 100 m every trial site keeps beyond a boss arena, so the Relief Beacon stands on Mount Bellows' shoulder 80 m below the terrace toward Anvil Rest; the objective says so ("below the Vent Terrace"), the spoken lines still say "Vent Terrace". Its waves are L15 (the step's 14–16).

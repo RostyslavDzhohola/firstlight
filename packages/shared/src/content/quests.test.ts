@@ -39,7 +39,7 @@ describe("missions (content.md §5)", () => {
     }
   });
 
-  it("pays positive rewards: 10,280 XP and 1,630 coins for the nine, 14,940 XP and 2,395 coins with the 2026-11-12 five, 15,590 XP and 2,505 coins with Lumen's, then the story's 21, Scoria's three and the story on Scoria's seven (28,945 XP and 9,005 coins in all; the story's XP a quarter of the script's, D-balance-9)", () => {
+  it("pays positive rewards: 10,280 XP and 1,630 coins for the nine, 14,940 XP and 2,395 coins with the 2026-11-12 five, 15,590 XP and 2,505 coins with Lumen's, then the story's 21, Scoria's three and the story on Scoria's seven (29,230 XP and 9,005 coins in all; the story's XP a quarter of the script's or, early on, its farming floor, D-balance-11)", () => {
     for (const m of MISSIONS) {
       expect(m.reward.xp, m.id).toBeGreaterThan(0);
       expect(m.reward.coins, m.id).toBeGreaterThan(0);
@@ -52,16 +52,16 @@ describe("missions (content.md §5)", () => {
     expect(MISSIONS.slice(0, 14).reduce((s, m) => s + m.reward.coins, 0)).toBe(2395);
     expect(MISSIONS.slice(0, 15).reduce((s, m) => s + m.reward.xp, 0)).toBe(15590);
     expect(MISSIONS.slice(0, 15).reduce((s, m) => s + m.reward.coins, 0)).toBe(2505);
-    // The story's 21 steps on the existing bodies (the script's coins; its XP × 0.25, D-balance-9).
-    expect(MISSIONS.slice(15, 36).reduce((s, m) => s + m.reward.xp, 0)).toBe(6270);
+    // The story's 21 steps on the existing bodies (the script's coins; its XP × 0.25, or the farming floor where higher: D-balance-11).
+    expect(MISSIONS.slice(15, 36).reduce((s, m) => s + m.reward.xp, 0)).toBe(6555);
     expect(MISSIONS.slice(15, 36).reduce((s, m) => s + m.reward.coins, 0)).toBe(3995);
     // Scoria's three (D-planet-1).
     expect(MISSIONS.slice(36, 39).reduce((s, m) => s + m.reward.xp, 0)).toBe(4050);
     expect(MISSIONS.slice(36, 39).reduce((s, m) => s + m.reward.coins, 0)).toBe(630);
-    // The story on Scoria (2026-12-01): P3, XW4, XW7 and The Maker's Stamp (the script's coins; its XP × 0.25, D-balance-9).
+    // The story on Scoria (2026-12-01): P3, XW4, XW7 and The Maker's Stamp (the script's coins; its XP × 0.25, D-balance-9; the floor raises none of them, D-balance-11).
     expect(MISSIONS.slice(39).reduce((s, m) => s + m.reward.xp, 0)).toBe(3035);
     expect(MISSIONS.slice(39).reduce((s, m) => s + m.reward.coins, 0)).toBe(1875);
-    expect(MISSIONS.reduce((s, m) => s + m.reward.xp, 0)).toBe(28945);
+    expect(MISSIONS.reduce((s, m) => s + m.reward.xp, 0)).toBe(29230);
     expect(MISSIONS.reduce((s, m) => s + m.reward.coins, 0)).toBe(9005);
   });
 

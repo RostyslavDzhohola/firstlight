@@ -8,7 +8,7 @@ import { BASE_MOVE, STARTER_STATS, starterMaxHp } from "../../packages/shared/sr
 import {
   affordability, BURST_FAMILIES, bossRows, COMBAT_FAMILIES, creatureRows, dominations, duelResults, median, progression,
   encounterGaps, oneRun, pvpCell, PVP_LEVELS, regenSafety, roleLeaders, spellPeaks, weaponTable, buildRows, GUARD_FAMILIES, type Family,
-  ROUTES, routeRun, SKIP_STORY, STORY, STORY_STEPS,
+  ROUTES, routeRun, SKIP_STORY, STORY, STORY_STEPS, storyStepPay,
 } from "./model.ts";
 import { MISSIONS } from "../../packages/shared/src/content/missions.ts";
 import { BLOCK_CAP, buildStats, TREE } from "../../packages/shared/src/content/tree.ts";
@@ -68,6 +68,15 @@ export const TELEGRAPH_S = 1.2;
 export const BUILD_EDGE: [number, number] = [1, 1.45];
 /** #81: through a guard, a build's nodes let at least this share of what a plain guard lets through (a guard is never a wall). */
 export const GUARD_KEEP = 0.5;
+
+/**
+ * D-balance-11: every chain step pays at least this share of what farming the best area for the level it is done
+ * at pays in the step's minutes (its turn-in and its hunt's kills). The highest floor that keeps every step at or
+ * above D-balance-9's quarter and the wasted XP under STORY_WASTED_MAX.
+ */
+export const STORY_FLOOR = 0.38;
+/** D-balance-11: the story player's XP past the cap (≈ D-balance-9's 3,055, + 10%): the story can't buy more of it. */
+export const STORY_WASTED_MAX = 3360;
 
 /** World events (content §3.10): a share per minute of the event against farming per minute at its level. */
 export const EVENT_RATE: [number, number] = [0.5, 2];
@@ -186,8 +195,13 @@ function allChecks(): Check[] {
   const story = routeRun(STORY);
   const late = story.steps.filter((s) => STORY_STEPS.includes(s.id) && s.level >= LEVEL_CAP);
   add({ id: "xp.story.overshoot", what: "Chain steps the story player reaches only at the cap (their XP lost)", value: late.length ? late.map((s) => s.id).join(", ") : "none", band: "none", ok: late.length === 0, source: "D-balance-9 (story XP never overshoots the cap)" });
+  const pay = storyStepPay();
+  const low = pay.reduce((a, b) => (b.ratio < a.ratio ? b : a));
+  const under = pay.filter((p) => p.ratio < STORY_FLOOR - 1e-9);
+  add({ id: "xp.story.floor", what: `Chain steps paying under ${STORY_FLOOR} × farming their minutes on-level (lowest: ${low.id} at L${low.level}, ${fmt(low.xp, 0)} XP for ${fmt(low.farmXp, 0)} farmed)`, value: under.length ? under.map((p) => `${p.id} ${fmt(p.ratio)}`).join(", ") : `none (lowest ${fmt(low.ratio)})`, band: "none", ok: under.length === 0, source: "D-balance-11 (every step worth its minutes)" });
+  add({ id: "xp.story.wasted", what: "XP the story player earns past the cap (counted for nothing)", value: fmt(story.wastedXp, 0), band: `≤ ${STORY_WASTED_MAX}`, ok: story.wastedXp <= STORY_WASTED_MAX, source: "D-balance-11 (story XP never buys more overshoot)" });
   const share = MISSIONS.filter((m) => STORY.missionLevel[m.id] !== undefined).reduce((s, m) => s + m.reward.xp, 0) / xpAtLevel(LEVEL_CAP);
-  add({ id: "xp.story.share", what: "Mission XP on the story route (guides + chain steps) ÷ XP to the cap", value: fmt(share), band: "0.45–0.6", ok: inBand(share, 0.45, 0.6), source: "D-balance-9 (missions are half the curve, not all of it)" });
+  add({ id: "xp.story.share", what: "Mission XP on the story route (guides + chain steps) ÷ XP to the cap", value: fmt(share), band: "0.45–0.6", ok: inBand(share, 0.45, 0.6), source: "D-balance-9, D-balance-11 (missions are half the curve, not all of it)" });
   // --- world events (content §3.10): one share over the event's usual minutes ÷ farming XP per minute at
   // that level, at every level an event can run (its sites' upper bands). Above the band, joining events
   // would beat the route; below it, nobody would walk over.

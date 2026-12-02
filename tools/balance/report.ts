@@ -6,11 +6,11 @@ import { STARTERS } from "../../packages/shared/src/content/weapons.ts";
 import { STARTER_STATS, starterMaxHp, starterMove, starterSpellPower } from "../../packages/shared/src/content/starters.ts";
 import { maxHp } from "../../packages/shared/src/content/progression.ts";
 import { gatedTier } from "./model.ts";
-import { checks } from "./bands.ts";
+import { checks, STORY_FLOOR, STORY_WASTED_MAX } from "./bands.ts";
 import {
   affordability, bossRows, COMBAT_FAMILIES, siteVisits, SITE_TRIP_S, creatureRows, duelWins, frailHp, novaHeadshotLevels, progression, pvpCell, PVP_LEVELS, roleLeaders,
   encounterGaps, regenSafety, SPELL_LEVELS, spellPeaks, spellRows, starterRoles, weaponTable, buildRows,
-  COLLECT_PIECE_S, MISSION_TRIP_S, missionVisits, OVERHEAD_S, ROUTES, routeRun, RUN_SHARE, STORY, STORY_STEPS,
+  COLLECT_PIECE_S, MISSION_TRIP_S, missionVisits, OVERHEAD_S, ROUTES, routeRun, RUN_SHARE, STORY, STORY_STEPS, storyStepPay,
 } from "./model.ts";
 import { MISSION_BY_ID } from "../../packages/shared/src/content/missions.ts";
 import { REGEN } from "../../packages/shared/src/content/progression.ts";
@@ -32,7 +32,7 @@ const all = checks();
 const failed = all.filter((c) => !c.ok);
 
 if (args.has("--json")) {
-  console.log(JSON.stringify({ weapons: weaponTable(), pvp: COMBAT_FAMILIES.flatMap((fam) => PVP_LEVELS.map((l) => pvpCell(fam, l))), creatures: creatureRows(), bosses: bossRows(), sites: siteVisits(), progression: progression(), storyProgression: progression(STORY), storySteps: routeRun(STORY).steps, missions: missionVisits(STORY), shop: affordability(), starters: starterRoles(), builds: buildRows(), spells: spellRows(), spellPeaks: spellPeaks(), checks: all }, null, 2));
+  console.log(JSON.stringify({ weapons: weaponTable(), pvp: COMBAT_FAMILIES.flatMap((fam) => PVP_LEVELS.map((l) => pvpCell(fam, l))), creatures: creatureRows(), bosses: bossRows(), sites: siteVisits(), progression: progression(), storyProgression: progression(STORY), storySteps: routeRun(STORY).steps, storyStepPay: storyStepPay(), wastedXp: Object.fromEntries(ROUTES.map((r) => [r.id, routeRun(r).wastedXp])), missions: missionVisits(STORY), shop: affordability(), starters: starterRoles(), builds: buildRows(), spells: spellRows(), spellPeaks: spellPeaks(), checks: all }, null, 2));
 } else if (!args.has("--failures")) {
   console.log("# FIRSTLIGHT balance report (tools/balance; D-balance-1)");
   table("Weapon DPS at the tier's gate level (sustained: 60 s with reloads, heat and cooldowns; burst: first 3 s with headshots)",
@@ -81,9 +81,14 @@ if (args.has("--json")) {
       rows.map((r) => [r.level, r.area, f(r.xpPerMin, 0), f(r.coinsPerMin, 1), f(r.minutes, 1), f(r.reachedAt, 1), Math.round(r.coinsAtStart)]));
   }
   const run = routeRun(STORY);
-  table("The story player's chain steps: the level each opens at (its recommended low end), the level the player is when done, and when (min)",
-    ["Step", "Opens at L", "Done at L", "Recommended", "Done at (min)", "XP"],
-    run.steps.filter((s) => STORY_STEPS.includes(s.id)).map((s) => [s.id, s.at, s.level, MISSION_BY_ID.get(s.id)!.recLevel.join("–"), f(s.doneAt, 1), s.xp]));
+  const pay = new Map(storyStepPay().map((p) => [p.id, p]));
+  table(`The story player's chain steps: the level each opens at (its recommended low end), the level the player is when done, and when (min); what it paid (turn-in + hunt kills) against farming its minutes on-level (≥ ${STORY_FLOOR}, D-balance-11)`,
+    ["Step", "Opens at L", "Done at L", "Recommended", "Done at (min)", "XP", "Farmed XP", "÷ farmed"],
+    run.steps.filter((s) => STORY_STEPS.includes(s.id)).map((s) => {
+      const p = pay.get(s.id);
+      return [s.id, s.at, s.level, MISSION_BY_ID.get(s.id)!.recLevel.join("–"), f(s.doneAt, 1), f(s.xp, 0), p ? f(p.farmXp, 0) : "at cap", p ? f(p.ratio) : "–"];
+    }));
+  for (const route of ROUTES) console.log(`XP past the cap for the player who ${route.name}: ${f(routeRun(route).wastedXp, 0)} (the story player's ≤ ${STORY_WASTED_MAX}, D-balance-11)`);
   table("Shop: first level a one-life purse covers the price (T3 after buying the T2 and ~100 of tonics), skipping the story / doing it", ["Item", "Price", "Gate", "Affordable at", "Doing the story"], affordability(prog).map((a, i) => [a.item, a.price, a.gate, a.affordableAt, affordability(progression(STORY))[i]!.affordableAt]));
   const roles = starterRoles();
   const wins = duelWins();

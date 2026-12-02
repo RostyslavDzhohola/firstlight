@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { WEAPONS } from "../../packages/shared/src/content/weapons.ts";
 import { npcDef } from "../../packages/shared/src/content/npcs.ts";
 import { STARTER_STATS, starterMaxHp } from "../../packages/shared/src/content/starters.ts";
-import { buildChecks, checks } from "./bands.ts";
-import { clampHits, closingTime, creatureTimeline, damageBy, dodgeFactor, gatedTier, hitTimeline, MISSION_LEVEL, MISSION_TRIP_S, missionVisit, novaHeadshotLevels, OVERHEAD_S, progression, pvpCell, routeRun, SERVER_CHARGE_ALLOWANCE, SERVER_RATE_ALLOWANCE, SITE_TRIP_S, siteVisits, spellPeaks, spellRows, STORY, STORY_STEPS, storyStepLevel, timeToKill } from "./model.ts";
+import { LEVEL_CAP } from "../../packages/shared/src/content/progression.ts";
+import { buildChecks, checks, STORY_FLOOR, STORY_WASTED_MAX } from "./bands.ts";
+import { clampHits, closingTime, creatureTimeline, damageBy, dodgeFactor, gatedTier, hitTimeline, MISSION_LEVEL, MISSION_TRIP_S, missionVisit, novaHeadshotLevels, OVERHEAD_S, progression, pvpCell, routeRun, SERVER_CHARGE_ALLOWANCE, SERVER_RATE_ALLOWANCE, SITE_TRIP_S, siteVisits, spellPeaks, spellRows, STORY, STORY_STEPS, storyStepLevel, storyStepPay, timeToKill } from "./model.ts";
 import { MISSION_BY_ID, MISSIONS } from "../../packages/shared/src/content/missions.ts";
 import { siteDiscoveryXp, WILD_SITES } from "../../packages/shared/src/content/wildSites.ts";
 import { buildStats, NEUTRAL_BUILD, TREE_BY_ID, type BuildStats } from "../../packages/shared/src/content/tree.ts";
@@ -290,6 +291,43 @@ describe("the shipped catalogues", () => {
     } finally {
       (m.reward as { xp: number }).xp = xp;
     }
+  });
+
+  it("the story's XP is D-balance-9's quarter, raised to the farming floor where that is higher (D-balance-11)", () => {
+    // D-balance-9's values (the script's XP × 0.25, rounded to 5): no step pays less.
+    const QUARTER: Record<string, number> = {
+      P1: 40, P2: 190, P3: 365, P4: 550, AC1: 30, AC2: 60, AC3: 95, HM1: 165, HM2: 230, HM3: 300, LM1: 140, LM2: 175, LM3: 215,
+      MR1: 465, MR2: 590, MR3: 665, MR4: 750, XW1: 55, XW2: 165, XW3: 240, XW4: 375, XW5: 525, XW6: 625, XW7: 700,
+      SC1: 275, SC2: 365, SC3: 415, SC4: 540,
+    };
+    expect(Object.keys(QUARTER).sort()).toEqual([...STORY_STEPS].sort());
+    const pay = new Map(storyStepPay().map((p) => [p.id, p]));
+    expect(pay.size).toBe(STORY_STEPS.length); // every step below the cap
+    const raised: string[] = [];
+    for (const id of STORY_STEPS) {
+      const xp = MISSION_BY_ID.get(id)!.reward.xp;
+      expect(xp, id).toBeGreaterThanOrEqual(QUARTER[id]!);
+      expect(xp % 5, id).toBe(0);
+      const p = pay.get(id)!;
+      expect(p.ratio, id).toBeGreaterThanOrEqual(STORY_FLOOR);
+      if (xp > QUARTER[id]!) {
+        raised.push(id);
+        // The smallest multiple of 5 that meets the floor: 5 less would fall under it.
+        expect(p.xp - 5, id).toBeLessThan(STORY_FLOOR * p.farmXp);
+      }
+    }
+    // Only early steps sit under the floor at a quarter: the late ones are held there by the cap (D-balance-11).
+    expect(raised.sort()).toEqual(["AC2", "AC3", "HM1", "LM1", "P1", "XW1"]);
+  });
+
+  it("the route counts the XP earned past the cap: none skipping the story, at most the band's doing it (D-balance-11)", () => {
+    expect(routeRun().wastedXp).toBe(0);
+    const story = routeRun(STORY);
+    expect(story.wastedXp).toBeGreaterThan(0);
+    expect(story.wastedXp).toBeLessThanOrEqual(STORY_WASTED_MAX);
+    // What the story player still does at the cap is all past it.
+    const atCap = story.steps.filter((s) => s.level >= LEVEL_CAP).reduce((t, s) => t + s.xp, 0);
+    expect(story.wastedXp).toBeGreaterThanOrEqual(atCap - 1e-9);
   });
 
   it("every balance check is in band (run `pnpm balance` for the report)", () => {

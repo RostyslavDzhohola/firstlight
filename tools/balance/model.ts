@@ -13,7 +13,7 @@
 import { WEAPONS, STARTERS, type WeaponDef, type TierStats } from "../../packages/shared/src/content/weapons.ts";
 import { damageMult, killCoins, killXp, LEVEL_CAP, maxHp, ONBOARDING_XP, REGEN, xpAtLevel, xpToNext } from "../../packages/shared/src/content/progression.ts";
 import { AI_CAPS, aiHitCap, attackDamage, BOSS_DEFS, GRANNY, NPC_AREAS, NPC_DEFS, npcCoins, npcDef, npcMaxHp, npcShieldHp, type AttackDef, type NpcDef } from "../../packages/shared/src/content/npcs.ts";
-import { MISSIONS, type MissionDef } from "../../packages/shared/src/content/missions.ts";
+import { MISSION_BY_ID, MISSIONS, type MissionDef } from "../../packages/shared/src/content/missions.ts";
 import { siteDiscoveryXp, WILD_SITES, type WildSiteDef } from "../../packages/shared/src/content/wildSites.ts";
 import { STARTER_STATS, starterMaxHp, starterMove, starterSpellPower } from "../../packages/shared/src/content/starters.ts";
 import { FROSTBLOOM, SPELL_BY_ID, spellDamage, wardShell, WISHFALL } from "../../packages/shared/src/content/spells.ts";
@@ -1077,6 +1077,8 @@ export interface RouteStep {
 export interface RouteRun {
   rows: LevelRow[];
   steps: RouteStep[];
+  /** XP the route earned past the cap (a turn-in that crossed it, and anything still open there): counted for nothing. */
+  wastedXp: number;
 }
 
 /**
@@ -1149,9 +1151,29 @@ function runRoute(route: Route): RouteRun {
   for (const a of todo) {
     const r = a.run(LEVEL_CAP);
     t += r.minutes;
+    xp += r.xp;
     steps.push({ id: a.id, at: a.at, level: LEVEL_CAP, doneAt: t, xp: r.xp });
   }
-  return { rows, steps };
+  return { rows, steps, wastedXp: Math.max(0, xp - xpAtLevel(LEVEL_CAP)) };
+}
+
+/** A chain step on the story route against farming (D-balance-11): what it paid (turn-in and its hunt's kills) ÷ what the best area for the level it was done at pays in the step's minutes. */
+export interface StoryStepPay {
+  id: string;
+  level: number;
+  xp: number;
+  minutes: number;
+  farmXp: number;
+  ratio: number;
+}
+
+/** Every chain step the story player does below the cap, with its pay against farming its minutes on-level. */
+export function storyStepPay(): StoryStepPay[] {
+  return routeRun(STORY).steps.filter((s) => STORY_STEPS.includes(s.id) && s.level < LEVEL_CAP).map((s) => {
+    const v = missionVisit(MISSION_BY_ID.get(s.id)!, s.level);
+    const farmXp = v.minutes * bestArea(s.level).xpPerMin;
+    return { id: s.id, level: s.level, xp: s.xp, minutes: v.minutes, farmXp, ratio: s.xp / farmXp };
+  });
 }
 
 export interface Affordability {
