@@ -76,6 +76,15 @@ const NIGHT_MOON = 1.9;
 const NIGHT_FILL = 1.75;
 const NIGHT_BOUNCE = 0.45;
 const NIGHT_EXPOSURE = 1.12;
+/**
+ * The day's ground bounce (D-polish-3, play-test: "walls look dark in shade"): sunlit ground lights
+ * what faces it, so the sky fill's ground colour gains the key's colour × its strength × the sun's
+ * height × this (a ground albedo, a little over the true one: stylised shade). Without it a wall
+ * turned from the sun got only the looks' dim fixed ground colour, about a tenth of the sunlit
+ * side's light, and the tone mapper's toe crushed it to near black. Faces turned up see the sky and
+ * keep their light; a sunlit wall gains about a fifth.
+ */
+export const DAY_BOUNCE = 0.3;
 /** The orbit clock while the time of day is held (photo mode, ?time, admin staging, the bench): any fixed value. */
 const HELD_ORBIT_MS = 0;
 /** The night key light never comes from lower than this (radians, 18°), so night stays readable. */
@@ -198,6 +207,7 @@ export class Environment {
   private readonly grade: GradeParams = { slope: [1, 1, 1], offset: [0, 0, 0], power: [1, 1, 1], saturation: 1, hue: 0 };
   private readonly c1 = new THREE.Color();
   private readonly c2 = new THREE.Color();
+  private readonly c3 = new THREE.Color();
   private readonly rainColor = new THREE.Color();
   private readonly cols = {
     dayZenith: new THREE.Color(), dayMid: new THREE.Color(), dayHorizon: new THREE.Color(), dayGround: new THREE.Color(),
@@ -479,6 +489,7 @@ export class Environment {
     this.c1.copy(C.hemiSky).lerp(C.nightHemiSky, night);
     if (cloud > 0) this.c1.lerp(OVERCAST, cloud * 0.4);
     this.c2.copy(C.hemiGround).lerp(C.nightHemiGround, night).lerp(this.c1, night * NIGHT_BOUNCE);
+    if (!sk.keyIsMoon && sunI > 0) this.c2.add(this.c3.copy(atmo.sunColor.value).multiplyScalar(sunI * Math.max(0, Math.sin(elev)) * DAY_BOUNCE));
     rig.setFill(this.c1, this.c2, lerp(look.hemiIntensity, look.night.hemiIntensity * NIGHT_FILL, night) * (1 + cloud * 0.15) + flash * 2.2);
     atmo.nightRim.value = night;
 
