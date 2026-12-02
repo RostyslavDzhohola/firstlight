@@ -7,6 +7,8 @@
 // see each other there (the party lands them in the same copy).
 //   pnpm exec playwright test -c e2e/playwright.config.ts --project webgl --grep @J10
 
+import { mkdirSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
 import type { Browser, Page, TestInfo } from "@playwright/test";
 import { createTerrain } from "@firstlight/shared";
 import { DUEL_RING } from "@firstlight/shared/content/duels";
@@ -76,6 +78,33 @@ async function seesOther(p: Player, name: string, what: string, timeoutMs = 10_0
   }, what, timeoutMs);
 }
 
+/**
+ * One pair in the duel ring at a time across this run's workers: copies of this journey running side
+ * by side share the Portus copy, and the ring shuts outsiders out of a fight and offers nothing to
+ * four. The lock is a directory (mkdir is atomic) beside the run's results; one older than a whole
+ * journey is a dead run's and is taken over. Returns the release.
+ */
+async function takeRing(info: TestInfo, timeoutMs: number): Promise<() => void> {
+  const lock = join(info.project.outputDir, "..", "duel-ring.lock");
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      mkdirSync(lock);
+      let held = true;
+      return () => {
+        if (held) rmSync(lock, { recursive: true, force: true });
+        held = false;
+      };
+    } catch {
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > 8 * 60_000) rmSync(lock, { recursive: true, force: true });
+      } catch {}
+    }
+    if (Date.now() > until) throw new Error("the duel ring stayed taken by another copy of this journey");
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
 /** A ground point in the duel ring, `n` metres north of its centre (Portus' town frame). */
 function inRing(n: number): V {
   const t = createTerrain("portus");
@@ -92,9 +121,10 @@ async function walkInto(p: Player, at: V) {
 
 test.describe("J10 together", () => {
   test("J10.1 · two guests in Portus: see each other, a phrase, a party, a duel to a knock-out, and on to Scoria together", { tag: ["@J10", "@J10.1"] }, async ({ player, page, browser, gfx, consoleErrors }, info) => {
-    test.setTimeout(8 * 60_000);
+    test.setTimeout(14 * 60_000); // up to 6 of them waiting for the ring (takeRing)
     const t0 = Date.now();
     const b = await secondPerson(browser, info, gfx);
+    let releaseRing = () => {};
     try {
       const A = player;
       const B = b.player;
@@ -127,6 +157,7 @@ test.describe("J10 together", () => {
 
       // 3. Into the duel ring, a step apart: the ring offers them the duel.
       const atA = inRing(-1), atB = inRing(1);
+      releaseRing = await takeRing(info, 6 * 60_000);
       await Promise.all([walkInto(A, atA), walkInto(B, atB)]);
       // The offer to these two (another pair from a journey running alongside may hold the ring a while).
       const sidA = sa.net!.sessionId, sidB = sb.net!.sessionId;
@@ -193,6 +224,7 @@ test.describe("J10 together", () => {
 
       // 7. Both walk through the ember portal to Scoria, and see each other there.
       await Promise.all([A.walkThroughPortal("scoria", 120_000), B.walkThroughPortal("scoria", 120_000)]);
+      releaseRing(); // both have left Portus
       await Promise.all([A.lock(), B.lock()]);
       const [ta, tb] = [await A.snap(), await B.snap()];
       expect(ta.net!.roomId, "the party lands in the same Scoria copy").toBe(tb.net!.roomId);
@@ -204,6 +236,7 @@ test.describe("J10 together", () => {
       const errors = [...consoleErrors, ...b.errors].filter((e) => !BENIGN.some((re) => re.test(e)));
       expect.soft(errors, "no console errors in either browser").toEqual([]);
     } finally {
+      releaseRing();
       await b.context.close();
     }
   });
