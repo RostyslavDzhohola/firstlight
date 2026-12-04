@@ -1,17 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ECO, ECO_SPECIES } from "@firstlight/shared/content/ecology";
-import { NF, NPC_ANIM, NPC_RULES } from "@firstlight/shared/content/npcs";
+import { BODIES } from "@firstlight/shared/planet/bodies";
+import { NF, NPC_ANIM, NPC_DEFS, NPC_INDEX, NPC_RULES } from "@firstlight/shared/content/npcs";
 import { killXp } from "@firstlight/shared/content/progression";
 import { hash01 } from "@firstlight/shared/rng";
 import { dealDamage } from "../src/world/combat.ts";
 import { Ecology, migrationRoutes, newCell, stepCells } from "../src/world/npc/ecology.ts";
 import { MODE, type Npc } from "../src/world/npc/npc.ts";
-import { startHunts } from "../src/world/npc/brain.ts";
+import { startEvade, startHunts, think } from "../src/world/npc/brain.ts";
 import { NPC_TUNING, resetTuning } from "../src/world/npc/index.ts";
 import { NPC_COPY_SYSTEM, spawnKey, type NpcCopyState } from "../src/world/npc/persist.ts";
 import { MemoryCopyStateStore, copyStateStore } from "../src/world/copyState.ts";
 import { canSee, chest } from "../src/world/npc/attacks.ts";
-import { dist } from "../src/world/npc/vec.ts";
+import { add, cross, dist, tangentDir, up } from "../src/world/npc/vec.ts";
 import { fakeWorld, type FakeWorld } from "./npcWorld.ts";
 
 const PLANETS = ["arcadia", "hollowmere", "meridian"] as const;
@@ -40,8 +41,8 @@ describe("regional wildlife model", () => {
     stock.players = control.players = 10;
     for (let t = 0; t < 3_600; t += ECO.stepSeconds) {
       if (hash01(12492, t) < 0.45) stock.population.woolback -= Math.min(Math.floor(stock.population.woolback), 2);
-      stepCells(quiet.cells, quiet.routes, ECO.stepSeconds);
-      stepCells(hunted.cells, hunted.routes, ECO.stepSeconds);
+      quiet.step(ECO.stepSeconds);
+      hunted.step(ECO.stepSeconds);
     }
     expect(stock.population.woolback).toBeLessThan(0.55 * control.population.woolback);
     expect(stock.population.dusk_wolf).toBeLessThanOrEqual(control.population.dusk_wolf + 0.01);
@@ -117,6 +118,19 @@ describe("regional wildlife model", () => {
     expect(a.snapshot()).toEqual(b.snapshot());
     w.sys.dispose();
   });
+
+  it("accepts and consumes a whole arrival within floating-point tolerance", () => {
+    const w = fakeWorld("arcadia");
+    const eco = w.sys.eco!;
+    const group = [...eco.groups.values()].find((g) => g.species === "woolback")!;
+    const { arrivals } = eco.cells[group.cell]!;
+    arrivals.woolback = 1 - 1e-10;
+    expect(eco.canArrive(group)).toBe(true);
+    eco.admit(group);
+    expect(arrivals.woolback).toBe(0);
+    expect(eco.canArrive(group)).toBe(false);
+    w.sys.dispose();
+  });
 });
 
 type Group = FakeWorld["sys"]["groups"][number];
@@ -167,6 +181,31 @@ function observation() {
 }
 
 describe("wildlife in the world", () => {
+  it.each(Object.values(BODIES))("keeps each $id wolf group above its floor after six quiet hours", ({ id }) => {
+    const w = fakeWorld(id);
+    const groups = w.sys.groups.filter((g) => g.point.members.some((m) => NPC_DEFS[m.def]!.id === "dusk_wolf"));
+    const eco = w.sys.eco;
+    for (let t = 0; t < 6 * 3600; t += ECO.awayLimitSeconds) eco?.advance(ECO.awayLimitSeconds);
+    const observer = w.addPlayer("observer", [0, 0, 0]);
+    observer.protectedUntil = Number.MAX_SAFE_INTEGER;
+    for (const g of groups) {
+      const den = eco?.groups.get(g.point.id);
+      if (den) {
+        const floor = Math.max(1, Math.floor(den.slots * ECO.floor));
+        // Activate the pack while its home is still outside the draw radius.
+        w.movePlayer(observer, add(g.point.pos, g.point.t1, 184));
+        runUntil(w, 10_000, () => alive(g).length >= floor, 100);
+        expect(alive(g).length, `${id} den ${g.point.id}`).toBeGreaterThanOrEqual(floor);
+      } else {
+        // An unmanaged pack still wakes through the timer-driven spawn path.
+        w.movePlayer(observer, around(w, g, 0, 0));
+        runUntil(w, 5000, () => alive(g).length > 0, 100);
+        expect(alive(g).length, `${id} legacy pack ${g.point.id}`).toBeGreaterThan(0);
+      }
+    }
+    w.sys.dispose();
+  }, 45_000);
+
   it("admits new arrivals through a crowd surrounding a wiped herd", () => {
     const w = fakeWorld("arcadia", { immortal: true });
     const eco = w.sys.eco!;
@@ -239,6 +278,7 @@ describe("wildlife in the world", () => {
     const g = suitableHerd(w);
     const eco = w.sys.eco!;
     const chain = eco.groups.get(g.point.id)!;
+    vi.spyOn(eco, "tick").mockReturnValue(false);
     // Suppress unrelated points' activations without changing point identity or slot indexing.
     for (const x of w.sys.groups) if (x !== g) {
       x.cleared = true;
@@ -251,13 +291,123 @@ describe("wildlife in the world", () => {
     const p = w.addPlayer("close", around(w, g, 0, 0));
     p.protectedUntil = w.clock.t + 90_000;
     NPC_TUNING.spawnBudget = 1;
-    w.step();
+    runUntil(w, 25_000, () => alive(g).length === 1);
     expect(alive(g)).toHaveLength(1);
     expect(alive(g)[0]!.goal).toBe(alive(g)[0]!.home);
-    runUntil(w, 5000, () => alive(g).length === g.members.length);
+    runUntil(w, 45_000, () => alive(g).length === g.members.length);
     expect(alive(g)).toHaveLength(g.members.length);
     expect(eco.counts.arrivals).toBe(0);
-    expect(alive(g).every((n) => dist(n.pos, n.home) > 25)).toBe(true);
+    w.sys.dispose();
+  });
+
+  it("limits candidate checks per scan and resumes searches beyond the first group and slot", () => {
+    const w = fakeWorld("arcadia");
+    const g = suitableHerd(w);
+    const api = w.sys as unknown as {
+      wildlifeGround: typeof w.sys["wildlifeGround"];
+      wildlifeHidden: typeof w.sys["wildlifeHidden"];
+    };
+    const checked = vi.spyOn(api, "wildlifeGround").mockReturnValue(null);
+    vi.spyOn(api, "wildlifeHidden").mockReturnValue(false);
+    const groups = w.sys.groups.filter((x) => w.sys.eco!.groups.has(x.point.id));
+    expect(groups.length).toBeGreaterThan(3);
+    for (const [i, group] of groups.entries()) {
+      const observer = w.addPlayer(`observer${i}`, group.point.pos);
+      observer.protectedUntil = Number.MAX_SAFE_INTEGER;
+    }
+    const visits = new Map<number, Set<number>>();
+    const slots = groups.reduce((total, group) => total + group.members.length, 0);
+    for (let scan = 0; scan < slots; scan++) {
+      checked.mockClear();
+      w.step(NPC_TUNING.scanMs);
+      expect(checked.mock.calls.length).toBeLessThanOrEqual(18);
+      for (const [point, slot] of checked.mock.calls) {
+        if (!visits.has(point.id)) visits.set(point.id, new Set());
+        visits.get(point.id)!.add(slot);
+      }
+    }
+    expect(visits.size).toBe(groups.length);
+    expect(visits.get(g.point.id)?.size).toBe(g.members.length);
+    w.sys.dispose();
+  });
+
+  it("checks over-the-shoulder sight when the avatar ray is blocked", () => {
+    const w = fakeWorld("arcadia");
+    const g = suitableHerd(w);
+    const at = around(w, g, 0, 0);
+    const pos = around(w, g, 44, 0);
+    const player = w.addPlayer("observer", at);
+    w.sys.live = [{ a: player, pos: at, untouchable: false }];
+    const forward = tangentDir(at, pos);
+    const side = cross(forward, up(at));
+    const lens = add(add(chest(at, 1.9), forward, -4.6), side, 0.55);
+    vi.spyOn(w.world.terrain, "groundHeight").mockReturnValue(-5);
+    vi.spyOn(w.world.host.walls!, "raycast").mockImplementation((x, y, z) =>
+      dist([x, y, z], lens) < 0.5 ? Infinity : 1);
+    expect(canSee(w.sys, chest(at, 2.8), chest(pos, 1))).toBe(false);
+    expect(w.sys["wildlifeHidden"](pos, 1)).toBe(false);
+    w.sys.dispose();
+  });
+
+  it("rejects a protected site between two valid stops", () => {
+    const w = fakeWorld("arcadia");
+    const g = suitableHerd(w);
+    const def = NPC_DEFS[g.point.members[0]!.def]!;
+    vi.spyOn(w.world.terrain, "groundHeight").mockReturnValue(10);
+    vi.spyOn(w.sys.ground.nature, "crosses").mockReturnValue(false);
+    const start = around(w, g, -10, 0);
+    const end = around(w, g, 10, 0);
+    const areas = w.sys["wildlifeKeepOut"];
+    areas.length = 0;
+    expect(w.sys["wildlifePath"](start, end, def)).toBe(true);
+    areas.push({ dir: up(g.point.pos), radius: 2 });
+    expect(w.sys["wildlifePath"](start, end, def)).toBe(false);
+    w.sys.dispose();
+  });
+
+  it("anchors an intercepted wolf at its entry and walks through an evade timeout", () => {
+    const w = fakeWorld("arcadia");
+    const g = w.sys.groups.find((x) => w.sys.eco?.groups.get(x.point.id)?.species === "dusk_wolf")!;
+    const entry = around(w, g, 225, 0);
+    const n = w.sys.createNpc(NPC_INDEX.get("dusk_wolf")!, 1, entry, w.clock.t, { point: g.point, instant: true });
+    n.home = g.point.pos;
+    w.sys.walkWildlifeHome(n, w.clock.t);
+    const player = w.addPlayer("hunter", around(w, g, 226, 0));
+    const anchor = [...n.pos];
+    expect(dealDamage(w.world.host, player, n, 1, false)).toBe(true);
+    expect(n.anchor).toEqual(anchor);
+    startEvade(w.sys, n, w.clock.t);
+    expect(n.modeUntil - w.clock.t).toBeGreaterThan(20_000);
+    // Block the route past the scaled timeout, then let the trail resume.
+    think(w.sys, n, w.clock.t + 20_001, 0);
+    expect(n.mode).toBe(MODE.EVADE);
+    think(w.sys, n, n.modeUntil + 1, 0);
+    expect(n.mode).toBe(MODE.WANDER);
+    expect(n.pos).toEqual(anchor);
+    expect(n.state.flags & NF.INVULN).toBe(0);
+    expect(n.goal).toBe(n.home);
+    w.sys.dispose();
+  });
+
+  it("keeps a fleeing Woolback on foot past the ordinary return timeout", () => {
+    const w = fakeWorld("arcadia");
+    const g = suitableHerd(w);
+    const entry = around(w, g, 150, 0);
+    const n = w.sys.createNpc(NPC_INDEX.get("woolback")!, 1, entry, w.clock.t, { point: g.point, instant: true });
+    n.home = g.point.pos;
+    w.sys.walkWildlifeHome(n, w.clock.t);
+    const player = w.addPlayer("hunter", around(w, g, 151, 0));
+    expect(dealDamage(w.world.host, player, n, 1, false)).toBe(true);
+    expect(n.mode).toBe(MODE.FLEE);
+    think(w.sys, n, n.regroupAt, 0);
+    expect(n.mode).toBe(MODE.RETURN);
+    const stayedAt = [...n.pos];
+    think(w.sys, n, n.modeAt + 30_001, 0);
+    expect(n.mode).toBe(MODE.RETURN);
+    think(w.sys, n, n.modeUntil + 1, 0);
+    expect(n.mode).toBe(MODE.WANDER);
+    expect(n.pos).toEqual(stayedAt);
+    expect(n.goal).toBe(n.home);
     w.sys.dispose();
   });
 
@@ -322,13 +472,12 @@ describe("wildlife in the world", () => {
     const w = fakeWorld("arcadia");
     const g = suitableHerd(w);
     const killer = observeOutside(w, g);
-    const share = w.addPlayer("share", w.sys.world.snapToGround(g.point.pos), 4);
-    const below = w.addPlayer("below", w.sys.world.snapToGround(g.point.pos), 4);
-    share.protectedUntil = below.protectedUntil = w.clock.t + 90_000;
     const damageable = () => alive(g).filter((n) => n.mode !== MODE.SPAWN);
     runUntil(w, 5000, () => damageable().length >= 2);
     const prey = damageable();
     expect(prey.length).toBeGreaterThanOrEqual(2);
+    const share = w.addPlayer("share", w.sys.world.snapToGround(g.point.pos), 4);
+    const below = w.addPlayer("below", w.sys.world.snapToGround(g.point.pos), 4);
     killer.protectedUntil = share.protectedUntil = below.protectedUntil = 0;
     for (const [i, n] of prey.slice(0, 2).entries()) {
       const before = [killer.char.xp, share.char.xp, below.char.xp];

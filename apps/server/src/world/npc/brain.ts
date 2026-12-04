@@ -21,6 +21,8 @@ import { add, cross, dist, dist2, dot, flatDist, len, normalize, rotateAboutUp, 
 const WANDER_MS = 30_000;
 /** A walk home (RETURN) that hasn't arrived after this long puts the NPC home (D44). */
 const RETURN_MS = 30_000;
+const EVADE_MS = 20_000;
+const RETURN_SPEED = 1.3;
 
 export function think(sys: NpcSystem, n: Npc, now: number, dt: number) {
   if (n.dead) return;
@@ -152,7 +154,7 @@ function hunt(sys: NpcSystem, n: Npc, now: number, dt: number) {
   const prey = sys.npcs.get(h.prey);
   if (!prey || prey.dead || now > h.until) {
     n.hunt = null;
-    sys.setMode(n, MODE.RETURN, now);
+    beginReturn(sys, n, MODE.RETURN, now);
     return;
   }
   if (n.mode === MODE.HOWL) {
@@ -283,7 +285,8 @@ export function aggro(sys: NpcSystem, n: Npc, p: PlayerActor, now: number, share
   n.unreachSince = n.unreachBy?.id === p.id ? n.unreachBy.since : undefined;
   n.state.flags |= NF.AGGRO;
   if (calmBefore) {
-    n.anchor = n.roam > 30 ? [n.pos[0], n.pos[1], n.pos[2]] : n.home;
+    const onTrail = isWildlife(sys, n) && (n.goal === n.home || dist2(n.pos, n.home) > (NPC_TUNING.leash / 2) ** 2);
+    n.anchor = n.roam > 30 || onTrail ? [...n.pos] : n.home;
     if (n.def.howl && !n.howled) {
       n.howled = true;
       sys.setMode(n, MODE.HOWL, now, now + n.def.howl * 1000);
@@ -512,7 +515,7 @@ function drop(sys: NpcSystem, n: Npc, now: number) {
   n.target = null;
   sys.releaseToken(n);
   n.state.flags &= ~NF.AGGRO;
-  if (dist(n.pos, n.home) > 3) sys.setMode(n, MODE.RETURN, now);
+  if (dist(n.pos, n.home) > 3) beginReturn(sys, n, MODE.RETURN, now);
   else sys.setMode(n, MODE.IDLE, now, now + 1500);
 }
 
@@ -524,22 +527,45 @@ export function startEvade(sys: NpcSystem, n: Npc, now: number) {
   sys.releaseToken(n);
   n.damage.clear();
   n.state.flags = (n.state.flags | NF.EVADING | NF.INVULN) & ~(NF.AGGRO | NF.TELEGRAPH | NF.STUNNED);
-  sys.setMode(n, MODE.EVADE, now);
+  beginReturn(sys, n, MODE.EVADE, now);
   sys.setAnim(n, NPC_ANIM.EVADE);
+}
+
+function isWildlife(sys: NpcSystem, n: Npc): boolean {
+  return n.point !== null && !!sys.eco?.groups.has(n.point.id);
+}
+
+function beginReturn(sys: NpcSystem, n: Npc, mode: typeof MODE.RETURN | typeof MODE.EVADE, now: number) {
+  const evade = mode === MODE.EVADE;
+  const base = evade ? EVADE_MS : RETURN_MS;
+  const speed = evade ? n.def.runSpeed * NPC_RULES.evadeSpeedMult : n.def.speed * RETURN_SPEED;
+  // A trail can stretch hundreds of metres. Allow for steering and time spent slowed.
+  const travel = isWildlife(sys, n) ? 5000 + 1500 * dist(n.pos, n.home) / speed : 0;
+  sys.setMode(n, mode, now, now + Math.max(base, travel));
+}
+
+function finishReturn(sys: NpcSystem, n: Npc, now: number, arrived: boolean) {
+  n.howled = false;
+  n.anchor = n.home;
+  if (!arrived && isWildlife(sys, n)) {
+    // Resume a visible trail on foot after a blocked return, without keeping evade immunity.
+    sys.walkWildlifeHome(n, now);
+    return;
+  }
+  if (!arrived) n.pos = [...n.home];
+  n.goal = null;
+  sys.setMode(n, MODE.IDLE, now, now + 1500);
+  sys.setAnim(n, NPC_ANIM.IDLE);
 }
 
 function evade(sys: NpcSystem, n: Npc, now: number, dt: number) {
   const arrived = moveTo(sys, n, n.home, n.def.runSpeed * NPC_RULES.evadeSpeedMult, dt, 1.5);
-  if (arrived || now - n.modeAt > 20_000) {
-    if (!arrived) n.pos = [n.home[0], n.home[1], n.home[2]];
+  if (arrived || now > (n.modeUntil || n.modeAt + EVADE_MS)) {
     n.state.hp = n.state.maxHp;
     n.shieldHp = n.shieldMax;
     if (n.shieldMax > 0) n.state.flags = (n.state.flags | NF.SHIELD) & ~NF.SHIELD_CRACKED;
     n.state.flags &= ~(NF.EVADING | NF.INVULN);
-    n.howled = false;
-    n.anchor = n.home;
-    sys.setMode(n, MODE.IDLE, now, now + 1500);
-    sys.setAnim(n, NPC_ANIM.IDLE);
+    finishReturn(sys, n, now, arrived);
   }
 }
 
@@ -550,13 +576,8 @@ function goHome(sys: NpcSystem, n: Npc, now: number, dt: number) {
     if (p) return aggro(sys, n, p, now, true);
   }
   sys.setAnim(n, NPC_ANIM.WALK);
-  const arrived = moveTo(sys, n, n.home, n.def.speed * 1.3, dt, 1.5);
-  // Held up (by a building, D44) for RETURN_MS: put home, as evade does after 20 s.
-  if (arrived || now - n.modeAt > RETURN_MS) {
-    if (!arrived) n.pos = [n.home[0], n.home[1], n.home[2]];
-    n.howled = false;
-    sys.setMode(n, MODE.IDLE, now, now + 1500);
-  }
+  const arrived = moveTo(sys, n, n.home, n.def.speed * RETURN_SPEED, dt, 1.5);
+  if (arrived || now > (n.modeUntil || n.modeAt + RETURN_MS)) finishReturn(sys, n, now, arrived);
 }
 
 // ------------------------------------------------------------------------------------ fleeing
@@ -595,7 +616,7 @@ function flee(sys: NpcSystem, n: Npc, now: number, dt: number) {
     sys.setMode(n, MODE.CHASE, now);
     return;
   }
-  sys.setMode(n, MODE.RETURN, now);
+  beginReturn(sys, n, MODE.RETURN, now);
 }
 
 // ------------------------------------------------------------------------------------ reactions

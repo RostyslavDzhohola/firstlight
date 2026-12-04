@@ -860,6 +860,18 @@ bog Woolbacks, Golden Hopbit packs, camps, guardians, bosses and scripted groups
 | Hunts | Calm wolves look for visible prey within 64 m, about once per 32 s per wolf. The lead wolf howls before the chase. Prey flees at 14 m. The chase times out at 25 s, and a successful pack feeds for 10 s. |
 | Hunting supply | The balance model measures three representative Arcadia fields during their first hour of hunting, using legacy nearby supply as the minimum. Woolbacks use the measured 42 kills/h solo and 96 kills/h for ten hunters. For five Hopbits or four Dusk Wolves, a clear every 240 s gives ceilings of 75 and 60 per hour. Hours 3–6 must sustain at least the supply of the same field with neighbourhood migration disabled. Actual kills depend on approach routes and player behaviour. |
 
+Each wolf den draws food from its home region and neighbouring region centres within 300 m of
+the den. Neighbour weights fall linearly with distance. Virtual kills debit those fields, and
+a region reserves at least one wolf for each fed den before allocating surplus wolves. A den
+with no reachable grazer habitat uses the original respawn timer.
+
+Each 500 ms scan checks at most 18 walk-in candidates across the room. Blocked searches resume
+at the next bearing, with turns rotating across slots and groups. Entry visibility samples
+first-person and third-person viewpoints through the same 150 m draw cutoff. Walk-in and grazing
+routes keep clear of camps, wild sites and arenas. An intercepted animal leashes from the
+encounter when it is on a trail or more than 20 m from home. Its return allows time for the longer
+walk. If blocked beyond that time, it resumes the trail on foot.
+
 **Granny Gust (#2; roaming mini-boss, Hollowmere, Whisper Fen; `apps/server/src/world/npc/granny.ts`).**
 Level 9, HP1 620, beast tier, 140 coins, weapon drop 1/2 (T2). Sight 45 m all round; roams at 3.2 m/s
 within 110 m of her spot; chases at 10.5 m/s (a sprint is 9). **Gale Dash**: charge, 0.9 s tell (a line
