@@ -101,6 +101,23 @@ describe("installPassUnion", () => {
     expect(got).toHaveLength(1);
   });
 
+  it("merges out-of-order intervals from multiple frames and ignores invalid slots in the hooked path", async () => {
+    const pool = fakePool([
+      { uid: "1:f8", begin: 9, end: 10 },
+      { uid: "1:f9", begin: 20, end: 23 },
+      { uid: "2:f8", begin: 1, end: 5 },
+      { uid: "3:f8", begin: 4, end: 7 },
+      { uid: "2:f9", begin: 20, end: 20 },
+      { uid: "1:f10", begin: 43, end: 42 },
+      { uid: "3:f9", begin: 22, end: 27 },
+      { uid: "not-a-frame", begin: 30, end: 50 },
+    ]);
+    const got: number[] = [];
+    installPassUnion(pool as unknown as TimestampPool, (u) => got.push(u));
+    expect(await pool._resolveQueries()).toBe(42);
+    expect(got).toEqual([7, 7]);
+  });
+
   it("does nothing on a pool without three's fields", () => {
     expect(installPassUnion({} as TimestampPool, () => {})).toBe(false);
   });

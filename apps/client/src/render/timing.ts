@@ -36,7 +36,7 @@ export interface TimestampSource {
  *
  * That value sums the frame's passes (see gpuPlausible). On WebGPU the timer also records each
  * frame's busy time, the union of the same passes' intervals (gpuUnion.ts, D-framerate-2): real GPU
- * cost on tile-based GPUs too. The probe decides on it; the ladder keeps three's sum.
+ * cost on tile-based GPUs too. Both the probe and ladder prefer the union when available.
  */
 export class GpuTimer {
   /** Most recent GPU ms per frame, or null when the backend has no timer. */
@@ -53,11 +53,19 @@ export class GpuTimer {
   private freshBusy: number[] = [];
   /** Separate busy-sample queue for the ladder so takeLadderSamples() never steals samples from bench/probe's takeBusySamples(). */
   private freshLadder: number[] = [];
+  private freshSumLadder: number[] = [];
   /** WebGPU: waiting for three's timestamp pool (made on the first timed pass) to read its frames' busy time. */
   private watchBusy: boolean;
   private watchBusyFrames = 0;
   /** True once WebGPU pass-union busy samples are active (used by the resolution ladder). */
-  private useBusy = false;
+  private busyPool: TimestampPool | null = null;
+  private ladderEpoch = 0;
+  private resolveLadderEpoch = 0;
+  private skipNextBusyResolve = false;
+
+  get ladderSampleSource(): GpuSampleSource {
+    return this.busyPool ? "union" : "sum";
+  }
 
   constructor(private readonly renderer: TimestampSource) {
     const b = renderer.backend as { trackTimestamp?: boolean; disjoint?: unknown; isWebGPUBackend?: boolean };
@@ -73,8 +81,10 @@ export class GpuTimer {
     if (this.recentBusy.length > 120) this.recentBusy.shift();
     this.freshBusy.push(ms);
     if (this.freshBusy.length > 600) this.freshBusy.shift();
-    this.freshLadder.push(ms);
-    if (this.freshLadder.length > 600) this.freshLadder.shift();
+    if (this.resolveLadderEpoch === this.ladderEpoch) {
+      this.freshLadder.push(ms);
+      if (this.freshLadder.length > 600) this.freshLadder.shift();
+    }
   }
 
   /** Call once after each rendered frame. */
@@ -83,13 +93,17 @@ export class GpuTimer {
       const pool = (this.renderer.backend as { timestampQueryPool?: { render?: unknown } }).timestampQueryPool?.render;
       if (pool) {
         this.watchBusy = false;
-        this.useBusy = installPassUnion(pool as TimestampPool, (ms) => this.busy(ms));
+        const candidate = pool as TimestampPool;
+        if (installPassUnion(candidate, (ms) => this.busy(ms))) this.busyPool = candidate;
       } else if (++this.watchBusyFrames >= 10) {
         this.watchBusy = false;
       }
     }
     if (!this.available || this.pending) return;
     this.pending = true;
+    const epoch = this.skipNextBusyResolve ? -1 : this.ladderEpoch;
+    this.skipNextBusyResolve = false;
+    this.resolveLadderEpoch = epoch;
     this.renderer
       .resolveTimestampsAsync("render")
       .then((ms) => {
@@ -99,6 +113,10 @@ export class GpuTimer {
           if (this.recent.length > 120) this.recent.shift();
           this.fresh.push(ms);
           if (this.fresh.length > 600) this.fresh.shift();
+          if (!this.busyPool && epoch === this.ladderEpoch) {
+            this.freshSumLadder.push(ms);
+            if (this.freshSumLadder.length > 600) this.freshSumLadder.shift();
+          }
         }
       })
       .catch(() => {})
@@ -122,7 +140,9 @@ export class GpuTimer {
   /** Start a fresh measurement: returns pending samples and clears the display window too. */
   drain(): number[] {
     this.recent.length = 0;
-    return this.takeSamples();
+    const samples = this.takeSamples();
+    this.resetLadderSamples();
+    return samples;
   }
 
   /** Median of the recent busy-time samples (display), or null. */
@@ -140,7 +160,17 @@ export class GpuTimer {
   /** Start a fresh busy-time measurement: the pending samples, and the display window cleared too. */
   drainBusy(): number[] {
     this.recentBusy.length = 0;
+    this.resetLadderSamples();
     return this.takeBusySamples();
+  }
+
+  /** Discard ladder samples on a resize, visibility change or manual measurement boundary. */
+  resetLadderSamples(): void {
+    this.ladderEpoch++;
+    this.freshSumLadder.length = 0;
+    this.freshLadder.length = 0;
+    // A query may have been written but not yet sent for asynchronous readback.
+    this.skipNextBusyResolve = !!this.busyPool?.queryOffsets.size;
   }
 
   /**
@@ -149,17 +179,19 @@ export class GpuTimer {
    * pass sum untrusted; falls back to three's sum on WebGL2 or without the timestamp pool.
    */
   takeLadderSamples(): number[] {
-    if (this.useBusy) {
-      this.fresh.length = 0;
+    if (this.busyPool) {
+      this.freshSumLadder.length = 0;
       const s = this.freshLadder;
       this.freshLadder = [];
       return s;
     }
     if (this.watchBusy) {
-      this.fresh.length = 0;
+      this.freshSumLadder.length = 0;
       return [];
     }
-    return this.takeSamples();
+    const s = this.freshSumLadder;
+    this.freshSumLadder = [];
+    return s;
   }
 }
 
@@ -179,6 +211,8 @@ export function gpuPlausible(gpuP50: number, rafP50: number): boolean {
   return gpuP50 <= rafP50 * 1.25;
 }
 
+export type GpuSampleSource = "sum" | "union";
+
 export const LADDER = [1, 0.79, 0.62, 0.5] as const;
 
 const MIN_FRAMES_PER_WINDOW = 5;
@@ -188,32 +222,28 @@ const UP_HOLD_INITIAL = 30_000;
 const UP_HOLD_MAX = 480_000;
 /**
  * "At vsync" (D-view-4): a window's frame-time median within 5% + 0.3 ms of the display's frame
- * interval, measured as the lowest window median seen (rAF can't run faster than the display).
+ * interval, measured as the lowest window 10th percentile seen (rAF can't run faster than the display).
  */
 const VSYNC_TOLERANCE = 0.05;
 const VSYNC_SLACK_MS = 0.3;
 /** Untrusted timer: steady windows in a row before a trial up-step, and steady windows that keep it. */
 const TRIAL_STEADY_WINDOWS = 4;
 const TRIAL_PROBATION_WINDOWS = 2;
-/**
- * Share of frames in a 2 s window above the slow cutoff (max(20 ms, 1.25× vsync)) that counts as
- * struggling (#87): on a 60 Hz vsync display, intervals quantise to 16.7 / 33.3 ms so 41–55 fps
- * keeps the median pinned at 16.7 ms while 15–45% of frames miss refresh. Single spikes (< 5%) are ignored.
- */
-const SLOW_FRAME_SHARE_GPU = 0.15;
-const SLOW_FRAME_SHARE_RAF = 0.18;
-const STEADY_MAX_SLOW_SHARE = 0.05;
+/** One double interval per 11 frames is about 55 fps at 60 Hz. Require two such windows. */
+const MISSED_REFRESH_SHARE = 0.08;
+const STEADY_MAX_MISS_SHARE = 0.05;
+/** A consistently slow start can hide the refresh cadence. Still catch it below about 45 fps. */
+const SLOW_START_MS = 22;
 
 /**
  * Runtime resolution ladder over ≥ 2 s windows (a window stays open until it has at least
  * 5 frames, so it keeps adapting at very low frame rates).
- * - With a GPU timer: slow = GPU p50 over 1.15× the tier budget while frames also miss 60 Hz;
- *   fast = GPU p50 under 0.6× the budget. Steps up after 4 fast windows.
- * - Without one, rAF time is vsync-limited and can't show headroom: it only steps down
- *   (p50 over 20 ms); it never steps up.
+ * - With a GPU timer: slow = GPU p50 over 1.15× the tier budget while frames also miss refresh.
+ *   Fast = GPU p50 under 0.6× the budget. Steps up after 4 fast windows.
+ * - Without one, rAF time is vsync-limited and can't show headroom. It only steps down.
  * - With an untrusted one (gpuPlausible failed: the M1), it steps down the same way, and makes a
  *   trial up-step after the hold-off and 4 windows at vsync (median within 5% + 0.3 ms of the
- *   display's frame interval, the lowest window median seen: 50, 60, 120 Hz alike). The trial is kept if
+ *   display's observed frame interval: 50, 60, 120 Hz alike). The trial is kept if
  *   the 2 windows after its cooldown stay at vsync; otherwise it steps back down at once and the
  *   hold-off doubles, so trials stay few (D-view-4).
  * Up-steps are held off after any down-step; the hold-off doubles each time an up-step is
@@ -228,10 +258,12 @@ export class ResolutionLadder {
   enabled = true;
   /** Whether GPU samples will arrive (enables up-steps). */
   hasGpuTimer = false;
-  /** Set once GPU samples prove implausible (see gpuPlausible): frame times only from then on. */
+  /** Set when pass sums prove implausible (see gpuPlausible). Pass unions remain usable. */
   gpuUntrusted = false;
   private frames: number[] = [];
   private gpu: number[] = [];
+  private gpuSource: GpuSampleSource = "sum";
+  private hidden = false;
   private windowStart = 0;
   private slow = 0;
   private fast = 0;
@@ -250,7 +282,7 @@ export class ResolutionLadder {
   /** Steady windows in a row (untrusted timer), and windows a trial up-step still has to pass. */
   private steady = 0;
   private probation = 0;
-  /** The display's frame interval as measured: the lowest window median so far. */
+  /** The display's frame interval as measured: the lowest window 10th percentile so far. */
   private vsyncMs = Infinity;
   /** Trial up-steps this session (untrusted timer): taken, kept after probation, reverted. */
   readonly trials = { taken: 0, kept: 0, reverted: 0 };
@@ -285,6 +317,18 @@ export class ResolutionLadder {
     }
   }
 
+  resetMeasurement() {
+    this.slow = this.fast = this.steady = 0;
+    this.graceFromNext = true;
+    this.clearWindow(0);
+  }
+
+  setHidden(hidden: boolean) {
+    if (hidden === this.hidden) return;
+    this.hidden = hidden;
+    this.resetMeasurement();
+  }
+
   reset() {
     this.index = 0;
     this.heldIndex = 0; // a tier change under the menu: full resolution after it too
@@ -311,7 +355,8 @@ export class ResolutionLadder {
   }
 
   /** Per frame: the frame interval and any GPU samples that arrived since the last call. */
-  sample(now: number, frameMs: number, gpuSamples: readonly number[] | null, targetMs: number) {
+  sample(now: number, frameMs: number, gpuSamples: readonly number[] | null, targetMs: number, source: GpuSampleSource = "sum") {
+    if (this.hidden) return;
     if (this.forced !== 0) {
       const next = Math.min(LADDER.length - 1, Math.max(0, this.index + this.forced));
       this.forced = 0;
@@ -333,6 +378,10 @@ export class ResolutionLadder {
     if (now < this.graceUntil) return;
     // Frames over 2 s are tab switches or loading stalls, not rendering cost.
     if (frameMs > 0 && frameMs < 2000) this.frames.push(frameMs);
+    if (source !== this.gpuSource) {
+      this.gpu = [];
+      this.gpuSource = source;
+    }
     if (gpuSamples) for (const g of gpuSamples) this.gpu.push(g);
     if (this.windowStart === 0) this.windowStart = now;
     if (now - this.windowStart < 2000 || this.frames.length < MIN_FRAMES_PER_WINDOW) return;
@@ -340,19 +389,24 @@ export class ResolutionLadder {
       this.clearWindow(now);
       return;
     }
-    const rafP50 = percentile(this.frames, 0.5);
-    let gpuP50 = this.hasGpuTimer && this.gpu.length >= 3 ? percentile(this.gpu, 0.5) : null;
-    if (gpuP50 !== null && !gpuPlausible(gpuP50, rafP50)) {
-      this.gpuUntrusted = true; // e.g. overlapping passes on tile-based GPUs: fall back to frame times
+    const sorted = this.frames.sort((a, b) => a - b);
+    const rafP50 = sorted[Math.round(0.5 * (sorted.length - 1))]!;
+    this.vsyncMs = Math.min(this.vsyncMs, sorted[Math.round(0.1 * (sorted.length - 1))]!);
+    const missedCutoff = this.vsyncMs * 1.25;
+    let missed = 0;
+    for (const ms of sorted) if (ms > missedCutoff) missed++;
+    const missedShare = missed / sorted.length;
+    // A stable lower cadence at ~50–60 fps (e.g. 60 on 120 Hz) is playable. A mix of on-time and
+    // late frames detects judder even when the median alone shows the higher cadence.
+    const struggling = rafP50 > SLOW_START_MS || (missedShare >= MISSED_REFRESH_SHARE && missedShare <= 0.95);
+    const untrustedSum = source === "sum" && this.gpuUntrusted;
+    let gpuP50 = this.hasGpuTimer && !untrustedSum && this.gpu.length >= 3 ? percentile(this.gpu, 0.5) : null;
+    if (source === "sum" && gpuP50 !== null && !gpuPlausible(gpuP50, rafP50)) {
+      this.gpuUntrusted = true;
+      gpuP50 = null;
     }
-    if (this.gpuUntrusted) gpuP50 = null;
-    this.vsyncMs = Math.min(this.vsyncMs, rafP50);
-    const slowCutoff = Math.max(20, this.vsyncMs * 1.25);
-    let slowCount = 0;
-    for (let i = 0; i < this.frames.length; i++) if (this.frames[i]! > slowCutoff) slowCount++;
-    const slowShare = slowCount / this.frames.length;
     this.clearWindow(now);
-    const steady = rafP50 <= this.vsyncMs * (1 + VSYNC_TOLERANCE) + VSYNC_SLACK_MS && slowShare < STEADY_MAX_SLOW_SHARE;
+    const steady = !struggling && rafP50 <= this.vsyncMs * (1 + VSYNC_TOLERANCE) + VSYNC_SLACK_MS && missedShare < STEADY_MAX_MISS_SHARE;
     if (this.probation > 0) {
       // After a trial up-step: kept only while the windows stay at vsync.
       this.slow = this.steady = 0;
@@ -366,10 +420,10 @@ export class ResolutionLadder {
     let isSlow: boolean;
     let isFast: boolean;
     if (gpuP50 !== null) {
-      isSlow = gpuP50 > targetMs * 1.15 && (rafP50 > 17.5 || slowShare >= SLOW_FRAME_SHARE_GPU);
-      isFast = gpuP50 < targetMs * 0.6 && slowShare < STEADY_MAX_SLOW_SHARE;
+      isSlow = gpuP50 > targetMs * 1.15 && struggling;
+      isFast = gpuP50 < targetMs * 0.6 && steady;
     } else {
-      isSlow = rafP50 > 20 || slowShare >= SLOW_FRAME_SHARE_RAF;
+      isSlow = struggling;
       isFast = false;
     }
     if (isSlow) {
@@ -390,9 +444,9 @@ export class ResolutionLadder {
         this.stepUp(now);
       }
     } else {
-      this.slow = Math.max(0, this.slow - 1);
+      this.slow = 0;
       this.fast = 0;
-      if (this.gpuUntrusted) this.trialUp(now, steady);
+      if (source === "sum" && this.gpuUntrusted) this.trialUp(now, steady);
     }
   }
 
@@ -454,8 +508,7 @@ export const PROBE_MIN_GPU = 20;
 /** The GPU p50 to decide on: busy time where there is enough of it, else three's sum if plausible. */
 function gpuEvidence(gpu: readonly number[], busy: readonly number[] | undefined, rafP50: number, min: number): { g: number; method: "gpu-busy" | "gpu-timer" } | null {
   if (busy && busy.length >= min) {
-    const g = percentile(busy, 0.5);
-    if (gpuPlausible(g, rafP50)) return { g, method: "gpu-busy" };
+    return { g: percentile(busy, 0.5), method: "gpu-busy" };
   }
   if (gpu.length >= min) {
     const g = percentile(gpu, 0.5);

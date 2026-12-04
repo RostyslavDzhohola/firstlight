@@ -1,3 +1,5 @@
+import type { GpuSampleSource } from "./timing.ts";
+
 // The one owner of the 3D canvas's drawing-buffer size (D-view-3). Assigning a canvas's width or height
 // clears its drawing buffer, even to the same value. The resolution ladder used to resize from
 // afterFrame, after the frame was drawn in the same animation frame: Chrome then presented the cleared
@@ -113,8 +115,8 @@ export interface FramePathDeps {
   viewport: () => Viewport;
   /** Draw a frame (the post pipeline). */
   draw: () => void;
-  ladder: { onChange: (() => void) | null; sample(now: number, frameMs: number, gpuSamples: readonly number[] | null, targetMs: number): void };
-  gpu: { frame(): void; takeSamples(): number[]; takeLadderSamples?(): number[] };
+  ladder: { onChange: (() => void) | null; sample(now: number, frameMs: number, gpuSamples: readonly number[] | null, targetMs: number, source?: GpuSampleSource): void };
+  gpu: { frame(): void; takeSamples(): number[]; takeLadderSamples?(): number[]; ladderSampleSource?: GpuSampleSource; resetLadderSamples?(): void };
   /** The tier's GPU frame budget, for the ladder. */
   targetMs: () => number;
   /** Where the window's resize events come from (fullscreen changes resize the window too). */
@@ -145,10 +147,13 @@ export function createFramePath(d: FramePathDeps): FramePath {
     drawWith: (fn) => size.draw(fn),
     afterFrame(now, frameMs) {
       d.gpu.frame();
-      d.ladder.sample(now, frameMs, d.gpu.takeLadderSamples ? d.gpu.takeLadderSamples() : d.gpu.takeSamples(), d.targetMs());
+      d.ladder.sample(now, frameMs, d.gpu.takeLadderSamples ? d.gpu.takeLadderSamples() : d.gpu.takeSamples(), d.targetMs(), d.gpu.ladderSampleSource);
     },
   };
-  d.ladder.onChange = () => path.resize();
+  d.ladder.onChange = () => {
+    d.gpu.resetLadderSamples?.();
+    path.resize();
+  };
   d.events.addEventListener("resize", () => path.resize());
   size.apply();
   return path;

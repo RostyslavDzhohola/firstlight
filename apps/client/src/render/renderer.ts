@@ -396,6 +396,12 @@ export async function createRenderer(container: HTMLElement, opts: { onStage?: (
     targetMs: () => settings.gpuTargetMs,
     events: window,
   });
+  const onVisibility = () => {
+    gpu.resetLadderSamples();
+    ladder.setHidden(document.hidden);
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  onVisibility();
   ladder.onFloor = () => {
     // At the ladder floor drop the probe's extras first (D-framerate-3), then a tier, but only when
     // the tier is automatic. The drop is saved as the automatic choice, so the next session starts
