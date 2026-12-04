@@ -6,7 +6,7 @@ import * as THREE from "three/webgpu";
 import { createTerrain } from "@firstlight/shared";
 import { wildSitePlacements } from "@firstlight/shared/planet/wildSites";
 import type { ResolvedSettings } from "../render/quality.ts";
-import { WildSites } from "./WildSites.ts";
+import { liftSiteAlbedo, SITE_ALBEDO_POWER, WildSites } from "./WildSites.ts";
 
 const tri = () => {
   const g = new THREE.BufferGeometry();
@@ -42,5 +42,23 @@ describe("wild sites on travel", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe("site colours", () => {
+  it("are lifted at load: the dark end most, white and the baked light (alpha) untouched", () => {
+    // The GLB's colours: 16-bit normalised rgba. Slate, concrete, white.
+    const src = [0.06, 0.064, 0.073, 0.5, 0.32, 0.3, 0.25, 0, 1, 1, 1, 1];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("color", new THREE.BufferAttribute(new Uint16Array(src.map((v) => Math.round(v * 65535))), 4, true));
+    const c = liftSiteAlbedo(g).getAttribute("color");
+    for (let i = 0; i < 3; i++) {
+      expect(c.getX(i)).toBeCloseTo(src[i * 4]! ** SITE_ALBEDO_POWER, 3);
+      expect(c.getZ(i)).toBeCloseTo(src[i * 4 + 2]! ** SITE_ALBEDO_POWER, 3);
+      expect(c.getW(i)).toBeCloseTo(src[i * 4 + 3]!, 4);
+    }
+    expect(c.getX(0) / src[0]!).toBeGreaterThan(2); // slate: more than twice as light
+    expect(c.getX(1) / src[4]!).toBeLessThan(1.5); // concrete: under half as much again
+    expect(c.getX(2)).toBe(1);
   });
 });

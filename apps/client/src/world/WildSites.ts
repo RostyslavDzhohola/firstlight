@@ -53,6 +53,14 @@ let glowMaterial: THREE.MeshBasicNodeMaterial | null = null;
 
 /** Baked light (vertex alpha) as emission: colour × alpha × this, by day and at lamplight (atmo.lamps). */
 export const SITE_BAKED_LIGHT = { day: 0.8, night: 1.0 } as const;
+/**
+ * The prefabs' colours are lifted once at load: colour ^ this (D-polish-7). The build's palette is
+ * display colours (concrete 0.60 grey, slate 0.27), which reach the GLB as albedos of 0.32 and 0.06:
+ * right for a surface in full sun, but our sun gives a facing wall about 0.9 of its albedo and shade
+ * a quarter of that, so concrete read as asphalt and Hollowmere's slate as black. The power lifts the
+ * dark end most (slate 0.06 → 0.13, concrete 0.32 → 0.44, limestone 0.51 → 0.61) and leaves white white.
+ */
+export const SITE_ALBEDO_POWER = 0.72;
 /** Draped vertices sit this far over the terrain (the terrain mesh matches groundHeight within 1 mm). */
 export const DRAPE_LIFT = 0.04;
 
@@ -97,6 +105,15 @@ function flat(g: THREE.BufferGeometry, m: THREE.Matrix4): THREE.BufferGeometry {
   return out;
 }
 
+/** Lift a lit geometry's vertex colours in place (SITE_ALBEDO_POWER); the alpha (baked light) stays. */
+export function liftSiteAlbedo(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const c = g.getAttribute("color");
+  if (!c) return g;
+  for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) ** SITE_ALBEDO_POWER, c.getY(i) ** SITE_ALBEDO_POWER, c.getZ(i) ** SITE_ALBEDO_POWER);
+  c.needsUpdate = true;
+  return g;
+}
+
 const glbCache = new Map<string, Promise<Map<string, THREE.BufferGeometry> | null>>();
 
 /** One planet's site geometries by node name (`<prefab>`, `<prefab>_lod1`, `<prefab>_glow`), or null if it failed. */
@@ -111,7 +128,10 @@ export function loadSiteGeometry(body: string, fetchUrl = `${config.assetBase}/s
         gltf.scene.updateMatrixWorld(true);
         gltf.scene.traverse((o) => {
           const m = o as THREE.Mesh;
-          if (m.isMesh) out.set(m.name, flat(m.geometry, m.matrixWorld));
+          if (!m.isMesh) return;
+          // Glow meshes keep their own colour (the glow material scales it to bloom).
+          const g = flat(m.geometry, m.matrixWorld);
+          out.set(m.name, m.name.endsWith("_glow") ? g : liftSiteAlbedo(g));
         });
         return out;
       })

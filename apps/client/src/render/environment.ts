@@ -19,6 +19,7 @@ import type { ResolvedSettings } from "./quality.ts";
 import type { RenderCtx } from "./renderer.ts";
 import { sliceFor } from "./skyLut.ts";
 import { terrainUniforms } from "./terrainMaterial.ts";
+import { toneToe } from "./toneMap.ts";
 import { vegetationFx } from "./vegetationAssets.ts";
 import { WeatherFx } from "./weather.ts";
 import { WORLD_LOOKS } from "./worldLooks.ts";
@@ -77,14 +78,27 @@ const NIGHT_FILL = 1.75;
 const NIGHT_BOUNCE = 0.45;
 const NIGHT_EXPOSURE = 1.12;
 /**
- * The day's ground bounce (D-polish-3, play-test: "walls look dark in shade"): sunlit ground lights
- * what faces it, so the sky fill's ground colour gains the key's colour × its strength × the sun's
- * height × this (a ground albedo, a little over the true one: stylised shade). Without it a wall
- * turned from the sun got only the looks' dim fixed ground colour, about a tenth of the sunlit
- * side's light, and the tone mapper's toe crushed it to near black. Faces turned up see the sky and
- * keep their light; a sunlit wall gains about a fifth.
+ * The day's ground bounce (D-polish-3, D-polish-7; play-tests: "walls look dark in shade", "shade
+ * walls still read charcoal"): sunlit ground lights what faces it, so the sky fill's ground colour
+ * gains the key's colour × its strength × the sun's height × this (a ground albedo, over the true
+ * one: stylised shade). Without it a wall turned from the sun got only the looks' dim fixed ground
+ * colour, about a tenth of the sunlit side's light. Faces turned up see the sky and keep their
+ * light; a sunlit wall gains about a quarter.
  */
-export const DAY_BOUNCE = 0.3;
+export const DAY_BOUNCE = 0.42;
+/**
+ * The bounce's sun height (the sine of its elevation) never counts as lower than this while the sun
+ * is up: with the sun low the ground gets little, but haze and every lit upright (trunks, hills,
+ * walls) scatter it sideways, so shade keeps a warm fill at dusk and on Hollowmere, whose sun is
+ * low all day. The key's own dusk fade still takes it to nothing at sunset.
+ */
+export const LOW_SUN_BOUNCE = 0.3;
+/**
+ * The tone mapper's toe by day (render/toneMap.ts; 1 = three's Neutral, which the night keeps):
+ * shade lit by the fill alone sits in the toe, and at full strength it came out a third as bright
+ * as it was lit (a concrete wall at sRGB 34 beside a sunlit side at 118).
+ */
+export const DAY_TOE = 0.45;
 /** The orbit clock while the time of day is held (photo mode, ?time, admin staging, the bench): any fixed value. */
 const HELD_ORBIT_MS = 0;
 /** The night key light never comes from lower than this (radians, 18°), so night stays readable. */
@@ -489,11 +503,12 @@ export class Environment {
     this.c1.copy(C.hemiSky).lerp(C.nightHemiSky, night);
     if (cloud > 0) this.c1.lerp(OVERCAST, cloud * 0.4);
     this.c2.copy(C.hemiGround).lerp(C.nightHemiGround, night).lerp(this.c1, night * NIGHT_BOUNCE);
-    if (!sk.keyIsMoon && sunI > 0) this.c2.add(this.c3.copy(atmo.sunColor.value).multiplyScalar(sunI * Math.max(0, Math.sin(elev)) * DAY_BOUNCE));
+    if (!sk.keyIsMoon && sunI > 0) this.c2.add(this.c3.copy(atmo.sunColor.value).multiplyScalar(sunI * Math.max(LOW_SUN_BOUNCE, Math.sin(elev)) * DAY_BOUNCE));
     rig.setFill(this.c1, this.c2, lerp(look.hemiIntensity, look.night.hemiIntensity * NIGHT_FILL, night) * (1 + cloud * 0.15) + flash * 2.2);
     atmo.nightRim.value = night;
 
-    // ---- post: exposure, bloom, grade
+    // ---- post: exposure, the tone mapper's toe, bloom, grade
+    toneToe.value = lerp(DAY_TOE, 1, night);
     this.ctx.renderer.toneMappingExposure = look.exposure * lerp(1, look.night.exposure * NIGHT_EXPOSURE, night) * (1 + flash * 0.45) * this.photoExposure;
     postUniforms.bloomThreshold.value = lerp(look.bloomThreshold, 0.85, night);
     postUniforms.bloomStrength.value = look.bloomStrength * (1 + 0.6 * night);
