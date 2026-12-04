@@ -8,6 +8,9 @@ import type { BodyId } from "@firstlight/shared";
 
 type Counts = Record<EcoSpecies, number>;
 
+// Old snapshots allowed two animals per slot with up to 2.8× crowd capacity and a 20% surplus.
+const LEGACY_POPULATION_LIMIT = 2 * 2.8 * 1.2;
+
 const counts = (woolback = 0, hopbit = 0, dusk_wolf = 0): Counts => ({ woolback, hopbit, dusk_wolf });
 
 export interface EcoCell {
@@ -17,20 +20,23 @@ export interface EcoCell {
   live: Counts;
   forage: number;
   players: number;
+  underfedSeconds: number;
 }
 
 export function newCell(capacity: Counts): EcoCell {
   return {
     capacity,
-    population: counts(capacity.woolback * 0.8, capacity.hopbit * 0.8, capacity.dusk_wolf * 0.8),
+    population: counts(capacity.woolback, capacity.hopbit, capacity.dusk_wolf),
     arrivals: counts(),
     live: counts(),
     forage: 0.65,
     players: 0,
+    underfedSeconds: 0,
   };
 }
 
 export function carryingCapacity(cell: EcoCell, species: EcoSpecies): number {
+  if (species === ECO_PREDATOR) return cell.capacity[species];
   const crowd = Math.min(ECO.crowdMax, Math.max(0, cell.players - 1));
   return cell.capacity[species] * (1 + ECO.crowdStep * crowd);
 }
@@ -54,72 +60,84 @@ export function migrationRoutes(cells: readonly EcoCell[], neighbours: readonly 
   return routes;
 }
 
+function preyFill(c: EcoCell): number {
+  const capacity = c.capacity.woolback + c.capacity.hopbit;
+  return capacity ? (c.population.woolback + c.population.hopbit) / capacity : 0;
+}
+
+function foodSupport(c: EcoCell, fill = preyFill(c)): number {
+  return c.capacity.dusk_wolf * Math.min(1, fill / ECO.fedFill);
+}
+
+function habitatFloor(c: EcoCell, species: EcoSpecies): number {
+  const k = c.capacity[species];
+  const floor = Math.min(k, Math.max(1, k * ECO.floor));
+  // A pack needs prey to support even its refuge. Grazers can return to isolated habitat.
+  return species === ECO_PREDATOR ? Math.min(floor, foodSupport(c)) : floor;
+}
+
 export function stepCells(cells: readonly EcoCell[], routes: readonly MigrationRoute[], dt: number) {
   for (const c of cells) {
     const p = c.population;
-    const turnover = 1 + ECO.crowdTurnover * Math.min(ECO.crowdMax, Math.max(0, c.players - 1));
     const prey = p.woolback + p.hopbit;
-    const preyCapacity = carryingCapacity(c, "woolback") + carryingCapacity(c, "hopbit");
-    const fill = preyCapacity ? prey / preyCapacity : 0;
+    const fill = preyFill(c);
     c.forage = Math.max(0, Math.min(1, c.forage + dt * (
       ECO.forageRegrow * c.forage * (1 - c.forage) + ECO.forageSeed * (1 - c.forage) - ECO.graze * fill * c.forage
     )));
 
     const kills = ECO.attack * Math.max(0, p.dusk_wolf - c.live.dusk_wolf) * fill / (fill + ECO.halfFill);
-    let consumed = 0;
     for (const species of ECO_GRAZERS) {
       const k = carryingCapacity(c, species);
       if (!k) continue;
       const eaten = Math.min(Math.max(0, p[species] - c.live[species]), prey > 0 ? dt * kills * p[species] / prey : 0);
-      consumed += eaten;
-      const births = dt * ECO.birth * turnover * p[species] * c.forage * Math.max(0, 1 - p[species] / k);
+      const births = dt * ECO.birth * p[species] * c.forage * Math.max(0, 1 - p[species] / k);
       const hunger = dt * ECO.starve * p[species] * Math.max(0, 1 - c.forage / ECO.hungerForage);
-      change(c, species, k, births, hunger + eaten);
+      const surplus = dt * ECO.starve * Math.max(0, p[species] - k);
+      change(c, species, k, births, hunger + eaten + surplus, c.live[species]);
     }
 
-    const kp = carryingCapacity(c, ECO_PREDATOR);
-    if (!kp) continue;
-    const food = Math.min(1, fill / ECO.fedFill);
-    const fed = kp * food;
+    const fed = foodSupport(c, fill);
+    c.underfedSeconds = fed < c.live.dusk_wolf ? c.underfedSeconds + dt : 0;
     const wolves = p.dusk_wolf;
-    const births = dt * ECO.predBreed * turnover * wolves * Math.max(0, 1 - wolves / Math.max(fed, 1)) + ECO.convert * consumed;
-    const hunger = dt * ECO.predStarve * Math.max(0, wolves - fed) * Math.max(ECO.predMinFood, 1 - food);
-    change(c, ECO_PREDATOR, kp, births, hunger);
+    const births = fed > 0 ? dt * ECO.predBreed * wolves * Math.max(0, 1 - wolves / fed) : 0;
+    const hunger = dt * ECO.predStarve * Math.max(0, wolves - fed) *
+      Math.max(ECO.predMinFood, 1 - fed / (c.capacity.dusk_wolf || 1));
+    change(c, ECO_PREDATOR, fed, births, hunger, 0);
   }
-  // Each edge transfers between two neighbours once. Moving a fraction of the density gap sends
-  // migrants from fuller habitat to nearby vacancies, with a stronger pull at crowded fields.
+  // Transfer only between neighbours, using a finite stock. Wolves move towards prey, while
+  // grazer migration is pulled by the vacant space in neighbouring fields.
   for (const { left, right, species } of routes) {
     const a = cells[left]!, b = cells[right]!;
-    const ka = carryingCapacity(a, species), kb = carryingCapacity(b, species);
-    const gap = a.population[species] / ka - b.population[species] / kb;
+    const predator = species === ECO_PREDATOR;
+    const ka = predator ? foodSupport(a) : carryingCapacity(a, species);
+    const kb = predator ? foodSupport(b) : carryingCapacity(b, species);
+    const gap = a.population[species] * kb - b.population[species] * ka;
     if (gap === 0) continue;
     const from = gap > 0 ? a : b;
     const to = gap > 0 ? b : a;
-    const kFrom = gap > 0 ? ka : kb;
-    const available = from.population[species] - Math.max(from.live[species], ECO.floor * kFrom);
-    const moved = Math.min(Math.max(0, available), dt * ECO.migrate * Math.abs(gap) * Math.min(ka, kb));
+    const kTo = gap > 0 ? kb : ka;
+    const available = from.population[species] - Math.max(predator ? 0 : from.live[species], habitatFloor(from, species));
+    const demand = Math.max(0, kTo - to.population[species]);
+    const moved = Math.min(Math.max(0, available), demand, dt * ECO.migrate * Math.abs(gap) / Math.max(ka, kb));
     from.population[species] -= moved;
     to.population[species] += moved;
     to.arrivals[species] += moved;
   }
   for (const c of cells) for (const species of ECO_SPECIES) {
     const k = carryingCapacity(c, species);
-    // Refuge immigration at low density brings back a wiped population, including isolated cells.
-    const recovery = Math.max(0, Math.min(k * ECO.floor - c.population[species], dt * k * ECO.wanderIn));
-    c.population[species] = Math.min(Math.max(c.live[species], k * ECO.ceiling), c.population[species] + recovery);
-    // Bound waiting arrivals while retaining the fractional member between materializations.
-    c.arrivals[species] = Math.min(arrivalLimit(c, species), c.arrivals[species] + recovery, c.population[species]);
+    const recovery = Math.max(0, Math.min(habitatFloor(c, species) - c.population[species], dt * k * ECO.wanderIn));
+    c.population[species] += recovery;
+    // If approaches are blocked, hold the waiting animals until they can enter. A fixed
+    // two-animal cap loses stock as a herd recovers and can strand its killed slots at equilibrium.
+    c.arrivals[species] = Math.min(c.arrivals[species] + recovery, Math.max(0, c.population[species] - c.live[species]));
   }
 }
 
-function arrivalLimit(c: EcoCell, species: EcoSpecies): number {
-  return Math.max(2, 0.1 * carryingCapacity(c, species));
-}
-
-function change(c: EcoCell, species: EcoSpecies, capacity: number, births: number, losses: number) {
-  const before = c.population[species];
-  c.population[species] = Math.max(c.live[species], Math.min(capacity * ECO.ceiling, before + births - losses));
-  c.arrivals[species] += Math.max(0, Math.min(births, c.population[species] - before + losses));
+function change(c: EcoCell, species: EcoSpecies, capacity: number, births: number, losses: number, live: number) {
+  const afterLosses = Math.max(live, c.population[species] - losses);
+  const recruited = Math.min(births, Math.max(0, capacity - afterLosses));
+  c.population[species] = afterLosses + recruited;
+  c.arrivals[species] += recruited;
 }
 
 interface EcoPoint {
@@ -179,7 +197,7 @@ export class Ecology {
     this.cells = this.slots.map((slots, i) => {
       const k = counts();
       for (const species of ECO_SPECIES) {
-        k[species] = slots[species] * ECO.kPerSlot;
+        k[species] = slots[species];
         if (!k[species] && neighbours[i]!.some((j) => this.slots[j]![species])) k[species] = ECO.refugeCapacity;
       }
       return newCell(k);
@@ -212,22 +230,29 @@ export class Ecology {
     this.counts.arrivals++;
   }
 
-  onDeath(group: EcoGroup, predator: EcoGroup | undefined) {
-    const { cell, species } = group;
-    const c = this.cells[cell]!;
+  onDeath(group: EcoGroup, predator: boolean) {
+    const c = this.cells[group.cell]!;
+    const species = group.species;
     c.population[species] = Math.max(0, c.population[species] - 1);
-    if (predator) {
-      const den = this.cells[predator.cell]!;
-      const capacity = carryingCapacity(den, ECO_PREDATOR);
-      const gain = Math.max(0, Math.min(ECO.convert, capacity * ECO.ceiling - den.population.dusk_wolf));
-      den.population.dusk_wolf += gain;
-      den.arrivals.dusk_wolf += gain;
-      this.counts.predatorKills++;
-    } else this.counts.playerKills++;
+    c.arrivals[species] = Math.min(c.arrivals[species], c.population[species]);
+    if (predator) this.counts.predatorKills++;
+    else this.counts.playerKills++;
+  }
+
+  /** Legacy timer-based packs have no Hopbit ledger. Seed their keyed losses before catch-up. */
+  seedLegacyLoss(group: EcoGroup, count: number) {
+    const c = this.cells[group.cell]!;
+    c.population[group.species] = Math.max(0, c.population[group.species] - count);
+  }
+
+  wolvesUnderfed(group: EcoGroup): boolean {
+    const c = this.cells[group.cell]!;
+    return c.underfedSeconds >= ECO.predDepartureSeconds;
   }
 
   tick(seconds: number, prepare: () => void): boolean {
-    this.acc += seconds;
+    if (!Number.isFinite(seconds)) return false;
+    this.acc += Math.min(ECO.stepSeconds, Math.max(0, seconds));
     if (this.acc < ECO.stepSeconds) return false;
     for (const c of this.cells) {
       c.players = 0;
@@ -264,25 +289,26 @@ export class Ecology {
     };
   }
 
-  restore(snapshot: unknown, away: number) {
+  restore(snapshot: unknown): "current" | "legacy" | null {
     const legacy = Array.isArray(snapshot);
     const data: unknown = legacy ? snapshot : (snapshot as Partial<EcoSnapshot> | null)?.v === 2
       ? (snapshot as EcoSnapshot).cells : null;
     const stride = legacy ? 3 : 7;
     if (!Array.isArray(data) || data.length !== this.cells.length * stride ||
-        !data.every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)) return;
+        !data.every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)) return null;
     for (const [i, c] of this.cells.entries()) {
       const at = i * stride;
       c.forage = Math.min(1, data[at + (legacy ? 2 : 0)] as number);
       for (const [index, species] of ECO_SPECIES.entries()) {
-        const max = c.capacity[species] * (1 + ECO.crowdStep * ECO.crowdMax) * ECO.ceiling;
+        // Accept the previous, larger capacity and let surplus settle during simulation.
+        const max = c.capacity[species] * LEGACY_POPULATION_LIMIT;
         const pop = legacy ? (species === "hopbit" ? c.population.hopbit : data[at + (species === "woolback" ? 0 : 1)] as number)
           : data[at + 1 + index] as number;
         c.population[species] = Math.min(max, pop);
-        c.arrivals[species] = legacy ? 0 : Math.min(c.population[species], Math.max(2, 0.1 * max / ECO.ceiling), data[at + 4 + index] as number);
+        c.arrivals[species] = legacy ? 0 : Math.min(c.population[species], data[at + 4 + index] as number);
       }
     }
-    if (away > 0) this.advance(away);
+    return legacy ? "legacy" : "current";
   }
 
   summary(): string {

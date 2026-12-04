@@ -17,7 +17,7 @@ import { WILD_SITES } from "../../packages/shared/src/content/wildSites.ts";
 import { WORLD_EVENT_KINDS, WORLD_EVENT_MINUTES, worldEventKinds, worldEventXp } from "../../packages/shared/src/content/worldEvents.ts";
 
 import { ECO_SPECIES } from "../../packages/shared/src/content/ecology.ts";
-import { huntingSupply, LEGACY_SUPPLY } from "./ecology.ts";
+import { huntingSupply } from "./ecology.ts";
 
 export interface Check {
   id: string;
@@ -94,13 +94,12 @@ function allChecks(): Check[] {
   const add = (c: Check) => out.push(c);
 
   for (const species of ECO_SPECIES) {
-    const solo = huntingSupply(species, 1), crowd = huntingSupply(species, 10);
-    const legacy = LEGACY_SUPPLY[species];
-    for (const [hunters, rate] of [[1, solo], [10, crowd]] as const) {
-      add({ id: `eco.supply.${species}.${hunters}`, what: `${species} replenishment/h (${hunters} hunting)`, value: fmt(rate, 0), band: `≥ ${legacy}`, ok: rate >= legacy, source: "content §3.9, old 120 s away timer" });
+    const { solo, crowd, legacySolo, legacyCrowd, floor } = huntingSupply(species);
+    for (const [hunters, rate, legacy] of [[1, solo[0]!, legacySolo], [10, crowd[0]!, legacyCrowd]] as const) {
+      add({ id: `eco.supply.${species}.${hunters}`, what: `${species} first-hour supply (${hunters} hunting)`, value: fmt(rate, 0), band: `≥ ${legacy}`, ok: rate >= legacy, source: "content §3.9, nearby legacy respawn" });
     }
-    const share = crowd / (10 * solo);
-    add({ id: `eco.share.${species}`, what: `${species} crowd supply per hunter ÷ solo`, value: fmt(share), band: "≥ 0.20", ok: share >= 0.20, source: "content §3.9" });
+    const late = Math.min(...crowd.slice(2));
+    add({ id: `eco.floor.${species}`, what: `${species} crowd supply/h in hours 3–6`, value: fmt(late, 0), band: `≥ ${floor}`, ok: floor > 0 && late >= floor, source: "content §3.9, local population floor" });
   }
 
   // --- weapons: sustained DPS against the tier median

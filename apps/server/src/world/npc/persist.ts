@@ -48,6 +48,7 @@ export function spawnKey(p: SpawnPoint): string {
 export function snapshotNpcCopy(sys: NpcSystem, now: number): NpcCopyState | null {
   const groups: NpcCopyState["groups"] = [];
   for (const g of sys.groups) {
+    if (sys.eco?.groups.has(g.point.id)) continue; // The ledger already records wildlife losses.
     const k = spawnKey(g.point);
     if (g.cleared) groups.push({ k, left: g.respawnLeft });
     else if (g.dead.some((d) => d)) groups.push({ k, dead: g.dead.flatMap((d, i) => (d ? [i] : [])) });
@@ -88,16 +89,24 @@ function validFight(f: unknown): f is BossFight {
 export function restoreNpcCopy(sys: NpcSystem, s: NpcCopyState | null, now: number) {
   if (!s || typeof s !== "object" || s.v !== 1) return;
   const away = num(s.at) ? Math.max(0, (now - s.at) / 1000) : 0;
-  sys.eco?.restore(s.eco, away);
+  const eco = sys.eco;
+  const ledger = eco?.restore(s.eco);
   const byKey = new Map(sys.groups.map((g) => [spawnKey(g.point), g]));
   for (const e of Array.isArray(s.groups) ? s.groups : []) {
     if (!e || typeof e !== "object" || !str(e.k)) continue;
     const g = byKey.get(e.k);
     if (!g) continue;
-    if (sys.eco?.groups.has(g.point.id)) {
-      // Preserve vacancies from the previous timer-based version, including a fully cleared pack.
-      if (num(e.left)) g.dead.fill(true);
-      else restoreDead(g.dead, e.dead);
+    const wildlife = eco?.groups.get(g.point.id);
+    if (wildlife) {
+      if (!ledger || (ledger === "legacy" && wildlife.species === "hopbit")) {
+        if (num(e.left)) {
+          if (e.left > away) eco!.seedLegacyLoss(wildlife, wildlife.slots);
+        } else {
+          const lost = g.dead.map(() => false);
+          restoreDead(lost, e.dead);
+          eco!.seedLegacyLoss(wildlife, lost.filter(Boolean).length);
+        }
+      }
     } else if (num(e.left)) {
       // Nobody was near while the copy was empty: the countdown ran at full speed.
       const left = e.left - away;
@@ -108,6 +117,7 @@ export function restoreNpcCopy(sys: NpcSystem, s: NpcCopyState | null, now: numb
       }
     } else restoreDead(g.dead, e.dead);
   }
+  if (away > 0) eco?.advance(away);
   // A return time without a place (older save) can't be matched to its pack: hold every Golden
   // Hopbit until the latest such time, so a popped one never comes back early.
   let unplaced = 0;

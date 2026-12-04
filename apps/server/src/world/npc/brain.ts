@@ -15,7 +15,7 @@ import { GRANNY_ID, grannyThink } from "./granny.ts";
 import { MODE, type Npc } from "./npc.ts";
 import { feetHeight, natureBlocks, natureNear, nearSafeRing, npcBody, slideAngle, step, type SafeAvoid } from "./steer.ts";
 import { NPC_TUNING, emitNpcEvent } from "./tuning.ts";
-import { add, cross, dist, dot, flatDist, len, normalize, rotateAboutUp, stableTangentAt, sub, tangentDir, tangentize, up } from "./vec.ts";
+import { add, cross, dist, dist2, dot, flatDist, len, normalize, rotateAboutUp, stableTangentAt, sub, tangentDir, tangentize, up } from "./vec.ts";
 
 /** A wander walk ends after this long even short of its goal (a building in the way, D44). */
 const WANDER_MS = 30_000;
@@ -83,21 +83,39 @@ export function startHunts(sys: NpcSystem, now: number, sdt: number, random = Ma
   const eco = sys.eco;
   if (!eco) return;
   const chance = sdt / ECO.huntEverySeconds;
-  let candidates: Npc[] | null = null;
+  let preyGrid: Map<string, Npc[]> | undefined;
+  const searched = new Set<number>();
+  const size = ECO.huntRadius;
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
   for (const n of sys.npcs.values()) {
-    if (!n.point || eco.groups.get(n.point.id)?.species !== ECO_PREDATOR || !readyToHunt(n, now) || random() >= chance) continue;
-    candidates ??= [...sys.npcs.values()].filter((m) => {
-      const group = m.point && eco.groups.get(m.point.id);
-      return !!group && group.species !== ECO_PREDATOR && !m.dead && m.mode !== MODE.SPAWN && !m.target && !m.attack;
-    });
-    let best: Npc | null = null;
-    let closest: number = ECO.huntRadius;
-    for (const prey of candidates) {
-      const d = dist(n.pos, prey.pos);
-      if (d >= closest || !canSee(sys, chest(n.pos, n.height * 0.8), chest(prey.pos, prey.height * 0.65))) continue;
-      closest = d;
-      best = prey;
+    if (!n.point || searched.has(n.point.id) || eco.groups.get(n.point.id)?.species !== ECO_PREDATOR ||
+        !readyToHunt(n, now) || random() >= chance) continue;
+    searched.add(n.point.id);
+    if (!preyGrid) {
+      preyGrid = new Map();
+      for (const prey of sys.npcs.values()) {
+        const group = prey.point && eco.groups.get(prey.point.id);
+        if (!group || group.species === ECO_PREDATOR || prey.dead || prey.mode === MODE.SPAWN || prey.target || prey.attack) continue;
+        const at = key(Math.floor(prey.pos[0] / size), Math.floor(prey.pos[1] / size), Math.floor(prey.pos[2] / size));
+        const bucket = preyGrid.get(at);
+        if (bucket) bucket.push(prey);
+        else preyGrid.set(at, [prey]);
+      }
     }
+
+    const x = Math.floor(n.pos[0] / size), y = Math.floor(n.pos[1] / size), z = Math.floor(n.pos[2] / size);
+    const candidates: { prey: Npc; distance: number }[] = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      const bucket = preyGrid.get(key(x + dx, y + dy, z + dz));
+      if (!bucket) continue;
+      for (const prey of bucket) {
+        const distance = dist2(n.pos, prey.pos);
+        if (distance < size * size) candidates.push({ prey, distance });
+      }
+    }
+    candidates.sort((a, b) => a.distance - b.distance);
+    const from = chest(n.pos, n.height * 0.8);
+    const best = candidates.find(({ prey }) => canSee(sys, from, chest(prey.pos, prey.height * 0.65)))?.prey;
     if (!best) continue;
     const howlUntil = now + (n.def.howl ?? 0) * 1000;
     for (const wolf of sys.wildlifePack(n)) {
@@ -149,7 +167,7 @@ function hunt(sys: NpcSystem, n: Npc, now: number, dt: number) {
       canSee(sys, chest(n.pos, n.height * 0.8), chest(prey.pos, prey.height * 0.65))) {
     sys.predatorKill(prey, n);
     for (const wolf of sys.wildlifePack(n)) {
-      if (!wolf || wolf.hunt?.prey !== prey.id) continue;
+      if (!wolf || wolf.dead || wolf.hunt?.prey !== prey.id) continue;
       wolf.hunt = null;
       wolf.fedUntil = now + ECO.feedSeconds * 1000;
       sys.setMode(wolf, MODE.IDLE, now, wolf.fedUntil);
@@ -176,9 +194,9 @@ function calm(sys: NpcSystem, n: Npc, now: number, dt: number) {
   }
   if (n.mode === MODE.WANDER && n.goal) {
     sys.setAnim(n, NPC_ANIM.WALK);
-    // Going to a new grazing patch or walking in from a regional approach takes longer.
-    const deadline = n.goal === n.home ? ECO.walkInTimeoutSeconds * 1000 : WANDER_MS;
-    if (moveTo(sys, n, n.goal, def.speed, dt) || now - n.modeAt > deadline) {
+    const trail = n.goal === n.home && n.modeUntil > 0;
+    const deadline = trail ? n.modeUntil : n.modeAt + WANDER_MS;
+    if (moveTo(sys, n, n.goal, def.speed, dt, 1, true, trail) || now > deadline) {
       n.goal = null;
       sys.setMode(n, MODE.IDLE, now, now + 2000 + Math.random() * 4000);
     }
@@ -727,7 +745,7 @@ function quantize(n: Npc, d: V3): V3 {
 }
 
 /** Move along a tangent direction with separation from neighbours. Returns false if blocked. */
-export function moveDir(sys: NpcSystem, n: Npc, dir: V3, speed: number, dt: number, anim: number, avoidSafe: SafeAvoid = true): boolean {
+export function moveDir(sys: NpcSystem, n: Npc, dir: V3, speed: number, dt: number, anim: number, avoidSafe: SafeAvoid = true, trail = false): boolean {
   if (dot(dir, dir) < 0.5 || speed <= 0) return false;
   let d = dir;
   const nb = sys.neighbours(n, n.radius + 1.4);
@@ -741,7 +759,7 @@ export function moveDir(sys: NpcSystem, n: Npc, dir: V3, speed: number, dt: numb
     }
     if (push[0] || push[1] || push[2]) d = normalize(add(d, tangentize(n.pos, push), 1.2));
   }
-  if (n.def.gridMove) {
+  if (n.def.gridMove && !trail) {
     d = quantize(n, d);
     n.facing = d;
   }
@@ -759,12 +777,12 @@ export function moveDir(sys: NpcSystem, n: Npc, dir: V3, speed: number, dt: numb
 }
 
 /** Walk toward a point; true when within `within` metres (or stuck right next to it). */
-function moveTo(sys: NpcSystem, n: Npc, goal: V3, speed: number, dt: number, within = 1, avoidSafe: SafeAvoid = true): boolean {
+function moveTo(sys: NpcSystem, n: Npc, goal: V3, speed: number, dt: number, within = 1, avoidSafe: SafeAvoid = true, trail = false): boolean {
   const d = flatDist(n.pos, goal);
   if (d <= within) return true;
   const dir = tangentDir(n.pos, goal);
   if (dot(dir, dir) < 0.5) return true;
-  if (!n.def.gridMove) n.facing = dir;
-  const ok = moveDir(sys, n, dir, Math.min(speed, d / Math.max(dt, 1e-3)), dt, speed > n.def.speed * 1.2 ? NPC_ANIM.RUN : NPC_ANIM.WALK, avoidSafe);
+  if (!n.def.gridMove || trail) n.facing = dir;
+  const ok = moveDir(sys, n, dir, Math.min(speed, d / Math.max(dt, 1e-3)), dt, speed > n.def.speed * 1.2 ? NPC_ANIM.RUN : NPC_ANIM.WALK, avoidSafe, trail);
   return !ok && d < 3;
 }

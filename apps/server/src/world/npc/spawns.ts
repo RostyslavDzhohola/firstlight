@@ -47,7 +47,7 @@ export interface SpawnPoint {
 
 const MIN_PAD_DIST = 40;
 /** Hostile homes include room for member offsets and wandering toward the arrival pad. */
-const MIN_HOSTILE_PAD_DIST = 45;
+export const MIN_HOSTILE_PAD_DIST = 45;
 const MIN_POINT_DIST = 28;
 /** Fixed groups (Portus, arrival groups): members stand this far from the home at most. */
 const FIXED_SPREAD = 4;
@@ -470,11 +470,12 @@ export function buildSpawnPoints(terrain: Terrain, arena: ArenaLayout | null): S
       const dirAt = (m: number) => walk(anchor.dir, anchor.t1, m * Math.cos(a), anchor.t2, m * Math.sin(a), R);
       const d = dirAt(radius);
       if (!farFromPoints(d) || !farFromPads(d, MIN_HOSTILE_PAD_DIST + 15) || !farFromArena(d, 25)) continue;
-      if (areas.some((ra) => ra.area.camp && chord(ra.dir, d) < ra.area.radius + 20) ||
+      if (areas.some((ra) => chord(ra.dir, d) < ra.area.radius + (ra.area.camp ? 20 : 0)) ||
           wild.some((ws) => chord(ws.dir, d) < ws.prefab.foot + 35)) continue;
-      const path = [0, 0.25, 0.5, 0.75, 1].map((f) => terrain.groundHeight(...dirAt(f * radius)));
-      if (path.some((h, i) => h < body.waterLevel + 0.5 ||
-        Math.abs(h - path[0]! - (path[4]! - path[0]!) * i / 4) > 0.85)) continue;
+      const path = [0, 0.25, 0.5, 0.75, 1].map((f) => classify(terrain, dirAt(f * radius)));
+      if (path.some(({ land, h }, i) => !land ||
+          Math.abs(h - path[0]!.h - (path[4]!.h - path[0]!.h) * i / 4) > 0.85 ||
+          (i > 0 && Math.abs(h - path[i - 1]!.h) > radius / 8))) continue;
       if (add({ kind: "pack", area: null, dir: d, members, roam })) return points.at(-1)!;
     }
     return null;
