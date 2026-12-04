@@ -841,6 +841,25 @@ fill/0.75 (max 1.5×) and stopped below fill 0.2. Calm wolves start a hunt about
 for a Woolback within 45 m; the pack runs it down (prey bolts within 14 m), gives up after 25 s, rests
 10 s after eating. Predator kills pay nobody. Counts are saved with the copy and run on while it is empty.
 
+**Wildlife populations (2026-12-04, #15, supersedes the first food-chain pass above).**
+If a herd has been hunted out, follow the wildlife into nearby fields or let it recover. Open-world
+Woolbacks and Hopbits graze, move on to fresh patches and flee from a hunting Dusk Wolf pack. Look
+for wolves howling before they chase, or a carcass that stays on the ground for eight seconds.
+A wolf kill feeds its pack and pays nobody. Player kills keep the 20%/last-hit XP split and the
+existing repeat-kill decay. Arrival groups, the first Dawnpad encounters, Clover Fields' A1 Hopbits,
+bog Woolbacks, Golden Hopbit packs, camps, guardians, bosses and scripted groups keep their original rules.
+
+| Rule | Values |
+|---|---|
+| Habitat | Existing region cells. Species hold 2 adults per original member slot. A neighbouring cell without slots can support a 2-animal refuge. Up to 4 new 3-wolf dens per planet within 34–42 m of an eligible herd. On predator-rich planets with fewer than 3 eligible herds, new 5-Woolback herds can occupy dry ground near existing wolves. No ecological spawns in Portus, Lumen or Scoria. |
+| Crowds | Each additional player in the cell grants +20% carrying capacity and +12% breeding rate, capped at nine additional players. The model moves animals along actual neighbourhood edges at 1/180 of the density gap per second, capped by available stock. |
+| Forage and prey | Forage grows at f(1−f)/260 + (1−f)/2600 per second. The combined grazer fill eats f × fill/550 per second. Grazer births use a logistic rate of 1/24 per second at full forage before crowd scaling. Below 25% forage, hunger scales to a maximum of 1/90 per second. |
+| Predators | Virtual wolf kills use rate 1/300 per wolf, half at 50% prey fill, and can only remove virtual prey. Wolves breed at 1/16 per second toward what prey supports, full at 50% combined prey fill. Starvation above that food-supported population uses 1/120 per second scaled by shortage (minimum 25%). A kill feeds 0.08 of a wolf's population into its den. |
+| Bounds and saves | Refuges restore animals below 15% capacity at up to 1/120 of capacity per second. The ceiling is 120% of capacity, with real animals protected from numerical removal. The world steps every 5 s, snapshots every 60 s and on kills or disposal, and advances vacant copies up to one day in 20 s steps. |
+| Nearby groups | Wildlife still uses the spawn budget and 200 m activation. A slot vacated by a kill requires at least one individual from breeding or migration. A newcomer walks in from 42–60 m away, at least 32 m from players. Dry approaches near a region boundary take priority over other trails. The room retries when the approach is in view within 72 m. New grazing patches lie 22–40 m from the herd’s original ground, within its region. |
+| Hunts | Calm wolves look for visible prey within 64 m, about once per 32 s per wolf. The lead wolf howls before the chase. Prey flees at 14 m. The chase times out at 25 s, and a successful pack feeds for 10 s. |
+| Hunting supply | The balance model tracks a representative cell with one group of each species and an unharvested neighbour. After an hour of continuous hunting, the following hour must replenish at least 30 × the group's original slot count with either one or ten hunters, and the crowd's per-hunter supply must reach 20% of the solo rate. This measures population supply. Terrain, shared access and player skill affect actual kills. |
+
 **Granny Gust (#2; roaming mini-boss, Hollowmere, Whisper Fen; `apps/server/src/world/npc/granny.ts`).**
 Level 9, HP1 620, beast tier, 140 coins, weapon drop 1/2 (T2). Sight 45 m all round; roams at 3.2 m/s
 within 110 m of her spot; chases at 10.5 m/s (a sprint is 9). **Gale Dash**: charge, 0.9 s tell (a line

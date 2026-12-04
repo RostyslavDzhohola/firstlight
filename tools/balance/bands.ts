@@ -16,6 +16,9 @@ import { WISHFALL } from "../../packages/shared/src/content/spells.ts";
 import { WILD_SITES } from "../../packages/shared/src/content/wildSites.ts";
 import { WORLD_EVENT_KINDS, WORLD_EVENT_MINUTES, worldEventKinds, worldEventXp } from "../../packages/shared/src/content/worldEvents.ts";
 
+import { ECO_SPECIES } from "../../packages/shared/src/content/ecology.ts";
+import { huntingSupply, LEGACY_SUPPLY } from "./ecology.ts";
+
 export interface Check {
   id: string;
   what: string;
@@ -89,6 +92,16 @@ export function checks(): Check[] {
 function allChecks(): Check[] {
   const out: Check[] = [];
   const add = (c: Check) => out.push(c);
+
+  for (const species of ECO_SPECIES) {
+    const solo = huntingSupply(species, 1), crowd = huntingSupply(species, 10);
+    const legacy = LEGACY_SUPPLY[species];
+    for (const [hunters, rate] of [[1, solo], [10, crowd]] as const) {
+      add({ id: `eco.supply.${species}.${hunters}`, what: `${species} replenishment/h (${hunters} hunting)`, value: fmt(rate, 0), band: `≥ ${legacy}`, ok: rate >= legacy, source: "content §3.9, old 120 s away timer" });
+    }
+    const share = crowd / (10 * solo);
+    add({ id: `eco.share.${species}`, what: `${species} crowd supply per hunter ÷ solo`, value: fmt(share), band: "≥ 0.20", ok: share >= 0.20, source: "content §3.9" });
+  }
 
   // --- weapons: sustained DPS against the tier median
   const rows = weaponTable().filter((r) => r.family !== "fists");
