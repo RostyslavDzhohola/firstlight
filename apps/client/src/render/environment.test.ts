@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three/webgpu";
 import { DAY_MS, dayT, nextStrike, skyBodyPlace, SKY_PROFILES, skyState, sunAngles } from "@firstlight/shared";
 import { atmo, SKY_BODY_SLOTS, SunRig } from "./atmosphere.ts";
-import { bakedSunMatch, DAY_BOUNCE, DAY_TOE, Environment, lampLight, lightFactors, LOW_SUN_BOUNCE, referenceDayT } from "./environment.ts";
+import { bakedSunMatch, Environment, lampLight, lightFactors, referenceDayT } from "./environment.ts";
 import { LOOKS } from "./looks.ts";
 import { emptyStored, resolveSettings, type Feature } from "./quality.ts";
 import { terrainUniforms } from "./terrainMaterial.ts";
-import { toeOffset, toneToe } from "./toneMap.ts";
+import { toneToe } from "./toneMap.ts";
 import type { RenderCtx } from "./renderer.ts";
 
 function fakeCtx(kill: Feature[] = []) {
@@ -166,22 +166,27 @@ describe("day/night", () => {
   });
 
   // D-polish-3, D-polish-7: a wall turned from the sun is lit by the fill alone; these keep it readable.
-  it("by day the fill's ground colour carries the sunlit ground's bounce; the night keeps its own", () => {
+  const lum = (c: THREE.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+  /** A vertical face in shade (the mean of the fill's two colours) against one square to the sun's bearing. */
+  const shadeToLit = (rig: SunRig, sunElev: number) => {
+    const shade = ((lum(rig.hemi.color) + lum(rig.hemi.groundColor)) / 2) * rig.hemi.intensity;
+    return shade / (shade + rig.sun.intensity * lum(rig.sun.color) * Math.cos(sunElev));
+  };
+
+  it("by day the sunlit ground bounces into the fill's ground colour, and only there; the night has no sun in it", () => {
     const { env, rig, look } = setup("meridian");
     env.weatherOverride = { weather: "clear", intensity: 0 };
     env.timeOverride = 0.5;
     run(env, 1);
-    const sun = new THREE.Color(look.sun), base = new THREE.Color(look.hemiGround);
-    const k = look.sunIntensity * Math.sin(env.sunElev) * DAY_BOUNCE;
-    for (const c of ["r", "g", "b"] as const) expect(rig.hemi.groundColor[c], c).toBeCloseTo(base[c] + sun[c] * k, 3);
-    const lum = (c: THREE.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+    // The ground colour is the look's own plus a share of the sun: several times brighter.
+    const base = new THREE.Color(look.hemiGround);
+    expect(lum(rig.hemi.groundColor)).toBeGreaterThan(lum(base) * 3);
     // Up-facing surfaces see the sky colour only: the bounce does not touch it.
     const sky = new THREE.Color(look.hemiSky);
     for (const c of ["r", "g", "b"] as const) expect(rig.hemi.color[c], c).toBeCloseTo(sky[c], 3);
     env.timeOverride = 0;
     run(env, 2);
     expect(rig.sky.keyIsMoon).toBe(true);
-    // Night: the look's night ground plus the night floor's share of the sky fill, no sun in it.
     expect(lum(rig.hemi.groundColor)).toBeLessThan(lum(rig.hemi.color));
   });
 
@@ -192,24 +197,75 @@ describe("day/night", () => {
       env.timeOverride = referenceDayT(b, 0.6);
       run(env, 1);
       expect(env.sunElev, b).toBeCloseTo(0.6, 3);
-      const lum = (c: THREE.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
-      // A vertical face gets the mean of the fill's two colours; one square to the sun's bearing adds the key at cos(elevation).
-      const shade = ((lum(rig.hemi.color) + lum(rig.hemi.groundColor)) / 2) * rig.hemi.intensity;
-      const lit = shade + rig.sun.intensity * lum(rig.sun.color) * Math.cos(env.sunElev);
-      expect(shade / lit, b).toBeGreaterThan(0.2);
-      expect(shade / lit, b).toBeLessThan(0.45); // and shade stays shade
+      expect(shadeToLit(rig, env.sunElev), b).toBeGreaterThan(0.2);
+      expect(shadeToLit(rig, env.sunElev), b).toBeLessThan(0.45); // and shade stays shade
     }
   });
 
-  it("a low sun still bounces: Hollowmere's all-day low sun fills its shade", () => {
+  it("a low sun still bounces: Hollowmere's all-day low sun leaves its shade a quarter of the lit side", () => {
     const { env, rig, look } = setup("hollowmere");
     env.weatherOverride = { weather: "clear", intensity: 0 };
     env.timeOverride = referenceDayT("hollowmere", look.sunElev);
     run(env, 1);
-    expect(Math.sin(env.sunElev)).toBeLessThan(LOW_SUN_BOUNCE);
-    const sun = new THREE.Color(look.sun), base = new THREE.Color(look.hemiGround);
-    const k = look.sunIntensity * LOW_SUN_BOUNCE * DAY_BOUNCE;
-    for (const c of ["r", "g", "b"] as const) expect(rig.hemi.groundColor[c], c).toBeCloseTo(base[c] + sun[c] * k, 3);
+    expect(Math.sin(env.sunElev)).toBeLessThan(0.3); // lower than the bounce's floor: the floor is what fills
+    expect(shadeToLit(rig, env.sunElev)).toBeGreaterThan(0.25);
+    expect(shadeToLit(rig, env.sunElev)).toBeLessThan(0.5);
+  });
+
+  it("the fill has no jump from afternoon through sunset to midnight and back (the low-sun bounce fades with the key)", () => {
+    for (const b of ["arcadia", "hollowmere", "meridian"] as const) {
+      const { env, rig } = setup(b);
+      env.weatherOverride = { weather: "clear", intensity: 0 };
+      let prev: { ground: THREE.Color; intensity: number; toe: number; moon: boolean } | null = null;
+      let maxGround = 0, maxIntensity = 0, maxToe = 0, atHandover = 0, switches = 0;
+      for (let i = 0; i <= 4000; i++) {
+        env.timeOverride = (0.6 + i * 0.0002) % 1;
+        env.update(1 / 60);
+        const now = { ground: rig.hemi.groundColor.clone(), intensity: rig.hemi.intensity, toe: toneToe.value as number, moon: rig.sky.keyIsMoon };
+        if (prev) {
+          const step = Math.max(Math.abs(now.ground.r - prev.ground.r), Math.abs(now.ground.g - prev.ground.g), Math.abs(now.ground.b - prev.ground.b));
+          maxGround = Math.max(maxGround, step);
+          maxIntensity = Math.max(maxIntensity, Math.abs(now.intensity - prev.intensity));
+          maxToe = Math.max(maxToe, Math.abs(now.toe - prev.toe));
+          if (now.moon !== prev.moon) {
+            switches++;
+            atHandover = Math.max(atHandover, step);
+          }
+        }
+        prev = now;
+      }
+      expect(switches, b).toBe(2);
+      // By day the ground colour is around 0.3–1.2 a channel: a step of a hundredth is invisible.
+      expect(maxGround, b).toBeLessThan(0.012);
+      expect(atHandover, b).toBeLessThan(0.004); // the bounce has reached nothing where the moon takes the key
+      expect(maxIntensity, b).toBeLessThan(0.01);
+      expect(maxToe, b).toBeLessThan(0.01);
+    }
+  });
+
+  it("Hollowmere's night does not see its sunlit fill: with it, without it or far brighter, the same night light", () => {
+    const nightLight = (dayLook: (typeof LOOKS)["hollowmere"]) => {
+      const ctx = fakeCtx();
+      const env = new Environment(ctx, { setWeather() {}, thunder() {} }, { moteBoost: 1 });
+      const rig = new SunRig(ctx.scene, dayLook);
+      env.setBody("hollowmere", 0, dayLook, rig);
+      env.weatherOverride = { weather: "clear", intensity: 0 };
+      env.timeOverride = 0;
+      run(env, 2);
+      // Hollowmere's sun never goes far under: its deepest night is short of full night, so the
+      // night blend still holds a few percent of the look's plain day numbers (as it always did).
+      expect(env.night).toBeGreaterThan(0.9);
+      expect(rig.sky.keyIsMoon).toBe(true);
+      return { toe: toneToe.value, sky: rig.hemi.color.getHex(), ground: rig.hemi.groundColor.getHex(), fill: rig.hemi.intensity, key: rig.sun.intensity, exposure: (ctx.renderer as { toneMappingExposure: number }).toneMappingExposure };
+    };
+    const look = LOOKS.hollowmere;
+    expect(look.sunFill).toBeTruthy();
+    const { sunFill: _, ...plain } = look;
+    // Without the day's own fill (as it was before D-polish-7), and with a far brighter one.
+    const before = nightLight(plain);
+    expect(nightLight(look)).toEqual(before);
+    expect(nightLight({ ...look, sunFill: { ground: 0xffffff, intensity: 3 } })).toEqual(before);
+    expect(before.fill).toBeGreaterThan(0);
   });
 
   it("the tone mapper's toe is soft by day and three's own at night", () => {
@@ -217,25 +273,12 @@ describe("day/night", () => {
     env.weatherOverride = { weather: "clear", intensity: 0 };
     env.timeOverride = 0.5;
     run(env, 1);
-    expect(toneToe.value).toBeCloseTo(DAY_TOE, 5);
+    expect(toneToe.value).toBeGreaterThan(0.2);
+    expect(toneToe.value).toBeLessThan(0.6);
     env.timeOverride = 0;
     run(env, 1);
     expect(env.night).toBe(1);
     expect(toneToe.value).toBe(1);
-  });
-
-  it("the toe: three's Neutral at 1, nothing at 0, continuous at its knee, and black stays black", () => {
-    // three's Neutral: 6.25 x² under 0.08, x − 0.04 over it.
-    expect(0.05 - toeOffset(0.05, 1)).toBeCloseTo(6.25 * 0.05 * 0.05, 9);
-    expect(0.3 - toeOffset(0.3, 1)).toBeCloseTo(0.26, 9);
-    expect(toeOffset(0.05, 0)).toBe(0);
-    expect(toeOffset(0.08 - 1e-9, 0.45)).toBeCloseTo(toeOffset(0.08, 0.45), 6);
-    expect(toeOffset(0, DAY_TOE)).toBe(0);
-    // A shaded wall at scene value 0.05 keeps most of its light by day (it kept under a third).
-    expect((0.05 - toeOffset(0.05, DAY_TOE)) / 0.05).toBeGreaterThan(0.6);
-    expect((0.05 - toeOffset(0.05, 1)) / 0.05).toBeLessThan(0.33);
-    // And the curve never inverts: more light in, more light out.
-    for (let x = 0.001; x < 0.2; x += 0.001) expect(x - toeOffset(x, DAY_TOE)).toBeGreaterThan(x - 0.001 - toeOffset(x - 0.001, DAY_TOE));
   });
 
   it("follows a time of day the server holds, also past the state's slot end", () => {

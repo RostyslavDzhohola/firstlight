@@ -19,7 +19,7 @@ import type { ResolvedSettings } from "./quality.ts";
 import type { RenderCtx } from "./renderer.ts";
 import { sliceFor } from "./skyLut.ts";
 import { terrainUniforms } from "./terrainMaterial.ts";
-import { toneToe } from "./toneMap.ts";
+import { OLD_SHADE, toneToe } from "./toneMap.ts";
 import { vegetationFx } from "./vegetationAssets.ts";
 import { WeatherFx } from "./weather.ts";
 import { WORLD_LOOKS } from "./worldLooks.ts";
@@ -99,8 +99,6 @@ export const LOW_SUN_BOUNCE = 0.3;
  * as it was lit (a concrete wall at sRGB 34 beside a sunlit side at 118).
  */
 export const DAY_TOE = 0.45;
-/** `?oldshade` (A/B runs): the day's shade as before D-polish-7 (three's toe, bounce 0.3, no low-sun floor, site colours as built). */
-export const OLD_SHADE = flags.has("oldshade");
 /** The orbit clock while the time of day is held (photo mode, ?time, admin staging, the bench): any fixed value. */
 const HELD_ORBIT_MS = 0;
 /** The night key light never comes from lower than this (radians, 18°), so night stays readable. */
@@ -229,7 +227,7 @@ export class Environment {
     dayZenith: new THREE.Color(), dayMid: new THREE.Color(), dayHorizon: new THREE.Color(), dayGround: new THREE.Color(),
     nightZenith: new THREE.Color(), nightMid: new THREE.Color(), nightHorizon: new THREE.Color(), nightGround: new THREE.Color(),
     glow: new THREE.Color(), sun: new THREE.Color(), moon: new THREE.Color(),
-    hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), nightHemiSky: new THREE.Color(), nightHemiGround: new THREE.Color(),
+    hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), sunFillGround: new THREE.Color(), nightHemiSky: new THREE.Color(), nightHemiGround: new THREE.Color(),
   };
   private drops = { amount: 0, kind: 0, fall: 9, wind: 0, len: 0.5, width: 0.012, alpha: 0 };
   /** Fireflies showing now 0..1 (night × the planet's own amount, none in rain). */
@@ -504,9 +502,13 @@ export class Environment {
     terrainUniforms.sunMatch.value = bakedSunMatch(elev, az, look.sunElev, look.sunAz) * (sunI / look.sunIntensity);
     this.c1.copy(C.hemiSky).lerp(C.nightHemiSky, night);
     if (cloud > 0) this.c1.lerp(OVERCAST, cloud * 0.4);
-    this.c2.copy(C.hemiGround).lerp(C.nightHemiGround, night).lerp(this.c1, night * NIGHT_BOUNCE);
+    // A look's own sunlit fill (sunFill) is there while the sun is the key and gone with it, like the
+    // bounce: from night 0.4 on, the fill is the blend of the look's plain numbers and its night's.
+    const sunFill = OLD_SHADE || !look.sunFill ? 0 : sunUp * (1 - smooth(0.2, 0.4, night));
+    this.c2.copy(C.hemiGround).lerp(C.sunFillGround, sunFill).lerp(C.nightHemiGround, night).lerp(this.c1, night * NIGHT_BOUNCE);
     if (!sk.keyIsMoon && sunI > 0) this.c2.add(this.c3.copy(atmo.sunColor.value).multiplyScalar(sunI * (OLD_SHADE ? Math.max(0, Math.sin(elev)) * 0.3 : Math.max(LOW_SUN_BOUNCE, Math.sin(elev)) * DAY_BOUNCE)));
-    rig.setFill(this.c1, this.c2, lerp(look.hemiIntensity, look.night.hemiIntensity * NIGHT_FILL, night) * (1 + cloud * 0.15) + flash * 2.2);
+    const dayFill = lerp(look.hemiIntensity, look.sunFill?.intensity ?? look.hemiIntensity, sunFill);
+    rig.setFill(this.c1, this.c2, lerp(dayFill, look.night.hemiIntensity * NIGHT_FILL, night) * (1 + cloud * 0.15) + flash * 2.2);
     atmo.nightRim.value = night;
 
     // ---- post: exposure, the tone mapper's toe, bloom, grade
@@ -642,6 +644,7 @@ export class Environment {
     C.moon.setHex(look.night.moon);
     C.hemiSky.setHex(look.hemiSky);
     C.hemiGround.setHex(look.hemiGround);
+    C.sunFillGround.setHex(look.sunFill?.ground ?? look.hemiGround);
     C.nightHemiSky.setHex(look.night.hemiSky);
     C.nightHemiGround.setHex(look.night.hemiGround);
   }

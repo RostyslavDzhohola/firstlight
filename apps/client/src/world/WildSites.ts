@@ -20,14 +20,15 @@
 // instanced draws), so nothing blocks the player invisibly.
 
 import * as THREE from "three/webgpu";
-import { float, mix, vertexColor } from "three/tsl";
+import { float, mix, varying, vec3, vertexColor } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { Terrain } from "@firstlight/shared";
 import { wildSitePlacements, wildSiteSolids, type WildSitePlacement } from "@firstlight/shared/planet/wildSites";
-import { config, flags } from "../config.ts";
+import { config } from "../config.ts";
 import { atmo } from "../render/atmosphere.ts";
+import { OLD_SHADE } from "../render/toneMap.ts";
 import { footGrass, siteFootprints } from "./siteGrass.ts";
 import type { ResolvedSettings } from "../render/quality.ts";
 
@@ -54,31 +55,38 @@ let glowMaterial: THREE.MeshBasicNodeMaterial | null = null;
 /** Baked light (vertex alpha) as emission: colour × alpha × this, by day and at lamplight (atmo.lamps). */
 export const SITE_BAKED_LIGHT = { day: 0.8, night: 1.0 } as const;
 /**
- * The prefabs' colours are lifted once at load: colour ^ this (D-polish-7). The build's palette is
- * display colours (concrete 0.60 grey, slate 0.27), which reach the GLB as albedos of 0.32 and 0.06:
- * right for a surface in full sun, but our sun gives a facing wall about 0.9 of its albedo and shade
- * a quarter of that, so concrete read as asphalt and Hollowmere's slate as black. The power lifts the
- * dark end most (slate 0.06 → 0.13, concrete 0.32 → 0.44, limestone 0.51 → 0.61) and leaves white white.
+ * The prefabs' colours are lifted where they are lit: colour ^ this, per vertex (D-polish-7). The
+ * build's palette is display colours (concrete 0.60 grey, slate 0.27), which reach the GLB as albedos
+ * of 0.32 and 0.06: right for a surface in full sun, but our sun gives a facing wall about 0.9 of its
+ * albedo and shade a quarter of that, so concrete read as asphalt and Hollowmere's slate as black.
+ * The power lifts the dark end most (slate 0.06 → 0.13, concrete 0.32 → 0.44, limestone 0.51 → 0.61)
+ * and leaves white white. The baked lamplight (emission) and the glow meshes keep the colours as
+ * built: lifted, the lamplit halls came out about three times as bright at night.
  */
 export const SITE_ALBEDO_POWER = 0.72;
 /** Draped vertices sit this far over the terrain (the terrain mesh matches groundHeight within 1 mm). */
 export const DRAPE_LIFT = 0.04;
 
-/** The sites' lit material: vertex colours, matte, plus the baked lamplight in the alpha as emission. */
-function siteMaterial(): THREE.MeshStandardNodeMaterial {
-  if (!litMaterial) {
-    const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 });
-    const c = vertexColor();
-    m.colorNode = c.rgb;
-    m.emissiveNode = c.rgb.mul(c.a).mul(mix(float(SITE_BAKED_LIGHT.day), float(SITE_BAKED_LIGHT.night), atmo.lamps));
-    m.name = "wildSites:lit";
-    litMaterial = m;
-  }
-  return litMaterial;
+/**
+ * The sites' lit material: vertex colours, lifted (SITE_ALBEDO_POWER; in the vertex stage, so it costs
+ * one pow a vertex), matte, plus the baked lamplight in the alpha as emission, in the colour as built.
+ */
+export function siteMaterial(oldShade = OLD_SHADE): THREE.MeshStandardNodeMaterial {
+  if (oldShade !== OLD_SHADE) return makeSiteMaterial(oldShade);
+  return (litMaterial ??= makeSiteMaterial(oldShade));
+}
+
+function makeSiteMaterial(oldShade: boolean): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 });
+  const c = vertexColor();
+  m.colorNode = oldShade ? c.rgb : varying(c.rgb.pow(vec3(SITE_ALBEDO_POWER)), "vSiteAlbedo");
+  m.emissiveNode = c.rgb.mul(c.a).mul(mix(float(SITE_BAKED_LIGHT.day), float(SITE_BAKED_LIGHT.night), atmo.lamps));
+  m.name = "wildSites:lit";
+  return m;
 }
 
 /** Lamps, crystals, beacons: their own colour, bright enough to bloom (above every body's threshold). */
-function siteGlowMaterial(): THREE.MeshBasicNodeMaterial {
+export function siteGlowMaterial(): THREE.MeshBasicNodeMaterial {
   if (!glowMaterial) {
     const m = new THREE.MeshBasicNodeMaterial();
     m.colorNode = vertexColor().rgb.mul(2.4);
@@ -105,15 +113,6 @@ function flat(g: THREE.BufferGeometry, m: THREE.Matrix4): THREE.BufferGeometry {
   return out;
 }
 
-/** Lift a lit geometry's vertex colours in place (SITE_ALBEDO_POWER); the alpha (baked light) stays. */
-export function liftSiteAlbedo(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const c = g.getAttribute("color");
-  if (!c) return g;
-  for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) ** SITE_ALBEDO_POWER, c.getY(i) ** SITE_ALBEDO_POWER, c.getZ(i) ** SITE_ALBEDO_POWER);
-  c.needsUpdate = true;
-  return g;
-}
-
 const glbCache = new Map<string, Promise<Map<string, THREE.BufferGeometry> | null>>();
 
 /** One planet's site geometries by node name (`<prefab>`, `<prefab>_lod1`, `<prefab>_glow`), or null if it failed. */
@@ -129,9 +128,7 @@ export function loadSiteGeometry(body: string, fetchUrl = `${config.assetBase}/s
         gltf.scene.traverse((o) => {
           const m = o as THREE.Mesh;
           if (!m.isMesh) return;
-          // Glow meshes keep their own colour (the glow material scales it to bloom).
-          const g = flat(m.geometry, m.matrixWorld);
-          out.set(m.name, m.name.endsWith("_glow") || flags.has("oldshade") ? g : liftSiteAlbedo(g));
+          out.set(m.name, flat(m.geometry, m.matrixWorld));
         });
         return out;
       })
