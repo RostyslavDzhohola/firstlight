@@ -29,6 +29,8 @@ export interface ChartStyle {
   veil: number;
   /** How far the named regions' ground colours tint the lowlands (0..1). */
   regionTint: number;
+  /** How far each region's ground colour is lifted toward paper before it tints (default 0.34; more where the grounds are dark). */
+  regionLift?: number;
 }
 
 const WATER = { shallow: 0xa9d6dc, deep: 0x4f8fb0, waterDepth: 9, shore: 0x2f5f7c };
@@ -44,11 +46,12 @@ export const CHART: Record<BodyId, ChartStyle> = {
     land: [[0, 0xe6dcae], [1.2, 0xb4cf8c], [5, 0xa2c680], [11, 0xb7cd88], [19, 0xd3d294], [32, 0xd9c08e], [50, 0xc3a886], [68, 0xb3a497], [80, 0xf4f1ea]],
     ...WATER, contour: 0x6b5a34, relief: 2.6, shadow: 0x2c3f4a, light: 0xfff6d8, veil: 0xdcd2b4, regionTint: 0.42,
   },
-  // Fen sage and peat, mauve stone above the mist.
+  // Wet moss at the water's edge, pale reed and straw across the fens, mauve stone above the mist.
+  // The fens lie within a few metres of the water, so the ramp spends its contrast down there.
   hollowmere: {
-    land: [[0, 0x8d8a74], [1.2, 0x97a084], [5, 0x8f9c80], [11, 0xa5a688], [19, 0xb5aa90], [32, 0xa6989c], [50, 0x9488a6], [68, 0xb6accb], [82, 0xe8e2f2]],
+    land: [[0, 0x7d9278], [1.5, 0xa3b790], [4.5, 0xbccaa0], [9, 0xd3d6ac], [15, 0xe0d6b2], [24, 0xd0b9ae], [36, 0xb39fb8], [52, 0x9c8fbe], [68, 0xbdb2d6], [82, 0xeee8f6]],
     shallow: 0x8fbdb6, deep: 0x35576e, waterDepth: 8, shore: 0x26404e,
-    contour: 0x4c4458, relief: 2.6, shadow: 0x2a2440, light: 0xf4f0e0, veil: 0xcfc9bc, regionTint: 0.4,
+    contour: 0x4c4458, relief: 2.6, shadow: 0x2a2440, light: 0xfbf6e4, veil: 0xcfc9bc, regionTint: 0.4, regionLift: 0.52,
   },
   // Salt and sand below, the mesas stepping up through orange to oxblood.
   meridian: {
@@ -61,9 +64,9 @@ export const CHART: Record<BodyId, ChartStyle> = {
     land: [[-16, 0x6f6c68], [-6, 0x86837e], [2, 0x9f9c96], [10, 0xb7b3ac], [22, 0xcfcbc3], [40, 0xe6e2da]],
     ...WATER, contour: 0x4c4a48, relief: 2.6, shadow: 0x26262e, light: 0xffffff, veil: 0xcfccc4, regionTint: 0.35,
   },
-  // Ash over basalt, rust on the volcano's flanks; the "water" is lava.
+  // Pale ash on the flats stepping down to dark basalt on the rises, rust on the volcano's flanks; the "water" is lava.
   scoria: {
-    land: [[0, 0x3a2a24], [1.2, 0x736c66], [6, 0x8b857e], [14, 0x7c7570], [26, 0x645d5a], [45, 0x514946], [80, 0x5c443a], [140, 0x74483a], [215, 0x4a3530], [255, 0x2c2523]],
+    land: [[0, 0x3a2a24], [1.2, 0x7d756d], [5, 0xa59c91], [12, 0x90877f], [22, 0x736b66], [36, 0x5b5350], [55, 0x4d4543], [80, 0x5c443a], [140, 0x74483a], [215, 0x4a3530], [255, 0x2c2523]],
     shallow: 0xf07a1c, deep: 0xffd45a, waterDepth: 4, shore: 0x2a1410,
     contour: 0x2a2422, relief: 2.6, shadow: 0x16121a, light: 0xf2e6d6, veil: 0xc9c0b0, regionTint: 0,
   },

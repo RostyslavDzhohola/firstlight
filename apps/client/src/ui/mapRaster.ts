@@ -66,8 +66,16 @@ export function chartBase(body: BodyId): number {
 
 /** Light from the north-west, 45° up (the cartographic convention); slopes are exaggerated by the style's `relief`. */
 const LIGHT = { e: -0.5, n: 0.5, up: Math.SQRT1_2 };
+/**
+ * Slopes are read at two spans and mixed: a broad one (±BROAD texels, about 30 m) that shows the
+ * landforms, and a fine one (±FINE) that keeps cliff edges crisp. The fine span alone shaded the
+ * ground's metre-scale bumps, and gentle country (Hollowmere's fens) read as noise.
+ */
+const BROAD = 6;
+const FINE = 2;
+const BROAD_SHARE = 0.68;
 /** Texels of height baked beyond each face edge, so slopes read across the seam. */
-const APRON = 2;
+const APRON = BROAD;
 /** The region tint is looked up every REGION_STEP texels and blended between. */
 const REGION_STEP = 4;
 
@@ -85,10 +93,11 @@ function regionGrid(body: BodyId, face: Face, n: number, style: ChartStyle): { g
   const data = new Float32Array(g * g * 4);
   const hit: RegionHit = { cell: 0, kind: 0, other: 0, edge: 0 };
   const paper = hexRgb(PAPER);
-  // Each kind's ground, lifted a third of the way to paper: printed, not painted.
+  // Each kind's ground, lifted toward paper (a third of the way, more where the grounds are dark): printed, not painted.
+  const lift = style.regionLift ?? 0.34;
   const tints = kinds.map((k) => {
     const c = hexRgb(k.ground);
-    return [c[0] + (paper[0] - c[0]) * 0.34, c[1] + (paper[1] - c[1]) * 0.34, c[2] + (paper[2] - c[2]) * 0.34, Math.min(0.62, style.regionTint * (0.55 + 0.9 * k.groundAmt))] as const;
+    return [c[0] + (paper[0] - c[0]) * lift, c[1] + (paper[1] - c[1]) * lift, c[2] + (paper[2] - c[2]) * lift, Math.min(0.62, style.regionTint * (0.55 + 0.9 * k.groundAmt))] as const;
   });
   for (let j = 0; j < g; j++) {
     const v = (Math.min(n, j * REGION_STEP) * 2) / n - 1;
@@ -147,12 +156,12 @@ export function bakeFace(terrain: Terrain, face: Face, n: number): FaceBake {
         colour[k] = pack(shallow[0] + (deep[0] - shallow[0]) * s, shallow[1] + (deep[1] - shallow[1]) * s, shallow[2] + (deep[2] - shallow[2]) * s);
         continue;
       }
-      // Slope over a 4-texel span (the ground's metre-scale noise would speckle the shading), in metres per metre.
+      // Slope in metres per metre, the broad span mixed with the fine one.
       const q = 1 + u * u + v * v;
       const mu = (R * (2 / n) * Math.sqrt(1 + v * v)) / q;
       const mv = (R * (2 / n) * Math.sqrt(1 + u * u)) / q;
-      const dhu = (heights[hk + APRON]! - heights[hk - APRON]!) / (2 * APRON * mu);
-      const dhv = (heights[hk + APRON * m]! - heights[hk - APRON * m]!) / (2 * APRON * mv);
+      const dhu = (BROAD_SHARE * (heights[hk + BROAD]! - heights[hk - BROAD]!)) / (2 * BROAD * mu) + ((1 - BROAD_SHARE) * (heights[hk + FINE]! - heights[hk - FINE]!)) / (2 * FINE * mu);
+      const dhv = (BROAD_SHARE * (heights[hk + BROAD * m]! - heights[hk - BROAD * m]!)) / (2 * BROAD * mv) + ((1 - BROAD_SHARE) * (heights[hk + FINE * m]! - heights[hk - FINE * m]!)) / (2 * FINE * mv);
       // Face axes carried onto the tangent plane, and the compass frame (north toward +Z).
       const tuD = b.tu[0] * d0 + b.tu[1] * d1 + b.tu[2] * d2;
       const tvD = b.tv[0] * d0 + b.tv[1] * d1 + b.tv[2] * d2;

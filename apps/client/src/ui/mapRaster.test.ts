@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BODIES, createTerrain, padDirs } from "@firstlight/shared";
+import { BODIES, createTerrain, padDirs, type BodyId } from "@firstlight/shared";
 import { placeDir } from "@firstlight/shared/content/places";
 import { POLE_ANCHOR, siteDir, townDir } from "@firstlight/shared/planet/townFrame";
 import { anchorDir } from "@firstlight/shared/planet/pads";
 import { CHART, contourInterval, hexRgb, rampColour } from "./mapChartStyle.ts";
 import { fogField, newFogMask, revealAround } from "./mapFog.ts";
-import { atlasResolution, bakeAtlas, HEIGHT_SCALE, outpostRaster, renderView, rgba, sampleAtlas, sampleHeight, siteRaster, TOWN_CLASS, townRaster } from "./mapRaster.ts";
+import { atlasResolution, bakeAtlas, bakeFace, HEIGHT_SCALE, outpostRaster, renderView, rgba, sampleAtlas, sampleHeight, siteRaster, TOWN_CLASS, townRaster } from "./mapRaster.ts";
 import { PLAN_COLOURS } from "./mapChartStyle.ts";
 import { mapView, offsetDir, project } from "./mapView.ts";
 
@@ -198,5 +198,37 @@ describe("map raster", () => {
       if (d > 20 && full > 60) partial++;
     }
     expect(partial).toBeGreaterThan(200);
+  });
+
+  it("gives gentle country a readable chart: tonal steps where the land lies, and shading from landforms, not bumps", () => {
+    const lum = (c: readonly number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    const col: [number, number, number] = [0, 0, 0];
+    const at = (body: BodyId, h: number) => lum(rampColour(CHART[body], h, col));
+    // Hollowmere's fens lie within ~15 m of the water: the ramp spends its contrast there (it read as mud at ~20).
+    expect(at("hollowmere", 15) - at("hollowmere", 1.5)).toBeGreaterThan(30);
+    expect(at("hollowmere", 15) - at("hollowmere", 36)).toBeGreaterThan(30); // and the hills step back down to mauve
+    // Scoria: pale ash on the flats against dark basalt on the rises.
+    expect(at("scoria", 5) - at("scoria", 36)).toBeGreaterThan(55);
+    // Shading: on Hollowmere, neighbouring land texels differ less than the old fine-span shading made
+    // them (metre-scale bumps), while whole hillsides still differ.
+    const terrain = createTerrain("hollowmere");
+    const n = 96;
+    const face = bakeFace(terrain, 4, n);
+    const water = BODIES.hollowmere.waterLevel;
+    let rough = 0, pairs = 0, lo = 255, hi = 0;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i + 1 < n; i++) {
+        const k = j * n + i;
+        if (face.height[k]! / HEIGHT_SCALE < water + 1 || face.height[k + 1]! / HEIGHT_SCALE < water + 1) continue;
+        const a = lum(rgba(face.colour[k]!)), b = lum(rgba(face.colour[k + 1]!));
+        rough += Math.abs(a - b);
+        pairs++;
+        lo = Math.min(lo, a);
+        hi = Math.max(hi, a);
+      }
+    }
+    expect(pairs).toBeGreaterThan(1000);
+    expect(rough / pairs).toBeLessThan(7); // texel-to-texel: calm
+    expect(hi - lo).toBeGreaterThan(70); // across the face: relief you can read
   });
 });
