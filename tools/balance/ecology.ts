@@ -2,7 +2,7 @@ import { ECO, type EcoSpecies } from "../../packages/shared/src/content/ecology.
 import { NPC_RULES } from "../../packages/shared/src/content/npcs.ts";
 import { bossArena } from "../../packages/shared/src/content/arenas.ts";
 import { createTerrain } from "../../packages/shared/src/planet/terrain.ts";
-import { Ecology, stepCells, type EcoGroup } from "../../apps/server/src/world/npc/ecology.ts";
+import { Ecology, type EcoGroup } from "../../apps/server/src/world/npc/ecology.ts";
 import { buildSpawnPoints } from "../../apps/server/src/world/npc/spawns.ts";
 
 const nearRespawnSeconds = 2 * NPC_RULES.respawnPack;
@@ -36,7 +36,7 @@ export function huntingSupply(species: EcoSpecies): HuntingSupply {
       (species !== "hopbit" || c.capacity.woolback > ECO.refugeCapacity);
   });
   if (!group) throw new Error(`No Arcadia hunting field for ${species}`);
-  for (let t = 0; t < 10_800; t += ECO.stepSeconds) stepCells(settled.cells, settled.routes, ECO.stepSeconds);
+  for (let t = 0; t < 10_800; t += ECO.stepSeconds) settled.step(ECO.stepSeconds);
 
   const run = (hunters: number, isolated = false) => {
     const eco = new Ecology("arcadia", points);
@@ -62,8 +62,6 @@ function harvest(eco: Ecology, group: EcoGroup, hunters: number, isolated: boole
   const { cell, species } = group;
   const field = eco.cells[cell]!;
   field.players = hunters;
-  const cells = isolated ? [field] : eco.cells;
-  const routes = isolated ? [] : eco.routes;
   let alive = eco.want(group), kills = 0;
   const hours: number[] = [];
   for (let t = 0; t < 6 * 3600; t += ECO.stepSeconds) {
@@ -72,7 +70,7 @@ function harvest(eco: Ecology, group: EcoGroup, hunters: number, isolated: boole
     kills += caught;
     field.population[species] -= caught;
     field.live[species] = alive;
-    stepCells(cells, routes, ECO.stepSeconds);
+    eco.step(ECO.stepSeconds, !isolated);
     // Measures the supply of available animals. The NPC tests cover terrain and walk-in time.
     const admitted = Math.max(0, Math.min(eco.want(group) - alive, Math.floor(field.arrivals[species])));
     field.arrivals[species] -= admitted;
