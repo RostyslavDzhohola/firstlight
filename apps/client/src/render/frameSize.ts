@@ -27,6 +27,35 @@ export interface Viewport {
   pixelRatio: number;
 }
 
+export interface PixelRatioInput {
+  width: number;
+  height: number;
+  dpr: number;
+  dprCap: number;
+  renderScale: number;
+  /** Tier internal pixel cap (ignored when `userOverride` is true, or <= 0). */
+  maxPixels: number;
+  ladderScale: number;
+  /** True when the user or URL explicitly chose a render scale (`?scale=` or F3). */
+  userOverride?: boolean;
+}
+
+/**
+ * Effective canvas pixel ratio for a window of `width × height` CSS pixels (#87, #49):
+ * `min(dpr, min(dpr, dprCap) * renderScale)`, capped to `maxPixels` on the tier's default scale so
+ * large Retina/4K windows stay within the tier's fill budget while DOM text/HUD keep native DPR.
+ * The resolution ladder multiplies after the cap so every down-step shrinks the drawing buffer.
+ */
+export function effectivePixelRatio(i: PixelRatioInput): number {
+  const dpr = i.dpr > 0 ? i.dpr : 1;
+  let base = Math.min(dpr, Math.min(dpr, i.dprCap) * i.renderScale);
+  if (!i.userOverride && i.maxPixels > 0 && i.width > 0 && i.height > 0) {
+    const capPr = Math.sqrt(i.maxPixels / (i.width * i.height));
+    if (capPr < base) base = capPr;
+  }
+  return Math.min(dpr, base * i.ladderScale);
+}
+
 export class FrameSize {
   private pending = true;
   /** Physical drawing-buffer size last applied (null: never). */

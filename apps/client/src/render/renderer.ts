@@ -9,7 +9,7 @@ import {
   clearStored, emptyStored, FEATURES, floorDrop, killSwitches, loadStored, resolveSettings, saveStored, TIERS,
   urlExtras, urlScale, urlTier, validAutoExtras, validAutoTier, type Extra, type Feature, type ResolvedSettings, type StoredGfx, type Tier,
 } from "./quality.ts";
-import { createFramePath } from "./frameSize.ts";
+import { createFramePath, effectivePixelRatio } from "./frameSize.ts";
 import { startRenderer, type BackendStatus, type StartStage } from "./rendererStart.ts";
 import { shareInstancingPrograms } from "./sharedPrograms.ts";
 import { GpuTimer, ResolutionLadder } from "./timing.ts";
@@ -321,8 +321,16 @@ export async function createRenderer(container: HTMLElement, opts: { onStage?: (
     },
     pixelRatio() {
       const scale = forcedScale ?? settings.userScale ?? settings.renderScale;
-      const dpr = devicePixelRatio || 1;
-      return Math.min(dpr, Math.min(dpr, settings.dprCap) * scale * ladder.scale);
+      return effectivePixelRatio({
+        width: innerWidth,
+        height: innerHeight,
+        dpr: devicePixelRatio || 1,
+        dprCap: settings.dprCap,
+        renderScale: scale,
+        maxPixels: settings.maxPixels,
+        ladderScale: ladder.scale,
+        userOverride: forcedScale !== null || settings.userScale !== null,
+      });
     },
     resize() {
       drawPath.resize();
