@@ -1,6 +1,7 @@
 // HUD minimap (top right, above the mission tracker): one canvas drawn each frame. The ground is a
-// north-up tile the map atlas worker renders around you (re-requested after you've walked a quarter
-// of it), drawn with one transformed drawImage; on top go pads, portals, the mission guide, mission
+// north-up tile the map atlas worker renders around you (asked for again by minimapTile.ts: after a
+// short walk, when more of the atlas is baked, a while after the fog lifts somewhere), drawn with one
+// transformed drawImage; on top go pads, portals, the mission guide, boss lairs you have seen, mission
 // targets, nearby NPCs (hostile red, wildlife neutral), party members, your waypoint (pinned to the
 // rim when far) and your arrow. It turns with the camera or stays north-up (settings). Its size
 // comes from minimapLayout.ts, checked twice a second against the tutorial panel, the player card,
@@ -13,11 +14,13 @@ import { headingOf, surfaceDistance, type V3 } from "../social/compassMath.ts";
 import { PARTY_COLOURS } from "../social/compass.ts";
 import { partyState } from "../social/store.ts";
 import { el } from "./dom.ts";
-import { mapAtlas, type ViewImage } from "./mapAtlas.ts";
+import { closeImage, mapAtlas, retryMs, type ViewImage } from "./mapAtlas.ts";
+import { mapFog } from "./mapFog.ts";
 import { currentMapGuides, missionTargets, staticMarkers, type MapMarker } from "./mapMarkers.ts";
 import { guideTargets } from "../game/onboardingTargets.ts";
 import { mapView, project, screenAngle, type MapView, type Projected } from "./mapView.ts";
 import { minimapRange, minimapSize, preferredMinimapSize } from "./minimapLayout.ts";
+import { TILE_OVER, tileWanted, type TileState } from "./minimapTile.ts";
 import { lairIcon, padIcon, personIcon, portalIcon } from "./mapChart.ts";
 import { CHART_CSS } from "./mapChartStyle.ts";
 import { arrow, drawMissionStars, drawPartyMarkers, drawWaypointMarker, minimapPlace } from "./minimapMarkers.ts";
@@ -26,8 +29,6 @@ import { WAYPOINT_COLOUR, waypoints } from "./waypoint.ts";
 
 const MIN_SIZE = 110;
 const TILE_PX = 384;
-/** The tile covers this much more than the minimap's radius, so it can scroll before a refresh. */
-const TILE_OVER = 1.5;
 const HOSTILE = "#ff4f5e";
 const WILD = "#f2e6c8";
 const DEG = Math.PI / 180;
@@ -46,7 +47,9 @@ export class Minimap {
   private size = 0;
   private dpr = 1;
   private tile: ViewImage | null = null;
-  private wantTile = true;
+  /** The fog revision the shown tile was drawn with, the one asked for, and the newest. */
+  private readonly ts: TileState = { tileFog: -1, fogRev: 0, pending: null, askedAt: -Infinity, retryAt: 0, fails: 0 };
+  private disposed = false;
   private layoutAt = 0;
   private targetsFor: unknown = null;
   private targets: { dir: V3 }[] = [];
@@ -61,11 +64,8 @@ export class Minimap {
     slot.appendChild(this.root);
     this.radius = BODIES[game.bodyId].radius;
     this.markers = staticMarkers(game.bodyId, game.planet.terrain).filter((m) => m.kind === "pad" || m.kind === "portal" || m.kind === "guide" || m.kind === "lair" || m.kind === "shop");
-    this.offs.push(mapAtlas.onFace((body) => {
-      if (body === this.game.bodyId) this.wantTile = true;
-    }));
     this.offs.push(mapAtlas.onFog((body) => {
-      if (body === this.game.bodyId) this.wantTile = true;
+      if (body === this.game.bodyId) this.ts.fogRev++;
     }));
     this.offs.push(uiSettings.onChange(() => this.layout(true)));
     this.layout(true);
@@ -97,7 +97,6 @@ export class Minimap {
     if (!size) return;
     this.root.style.width = this.root.style.height = `${size}px`;
     this.canvas.width = this.canvas.height = Math.round(size * dpr);
-    this.wantTile = true;
   }
 
   update() {
@@ -140,8 +139,9 @@ export class Minimap {
     const tile = this.tile;
     if (tile && tile.body === body) this.drawTile(v, tile, R);
 
-    // Static markers in range.
+    // Static markers in range; a boss lair only once you have seen its ground, as on the map (D-map-6).
     for (const m of this.markers) {
+      if (m.kind === "lair" && !mapFog.seen(body, m.dir)) continue;
       const at = minimapPlace(v, me, m.dir, R, range * 1.1, rim + 6, false);
       if (at) this.marker(m, at.x, at.y);
     }
@@ -209,21 +209,28 @@ export class Minimap {
 
   private maybeRequestTile(me: V3, range: number) {
     const tile = this.tile;
+    const body = this.game.bodyId;
+    const ts = this.ts;
+    const now = performance.now();
     const ppr = TILE_PX / (2 * TILE_OVER * range) * this.radius;
-    const stale = !tile || tile.body !== this.game.bodyId || Math.abs(tile.req.ppr - ppr) > 1e-6 * ppr ||
-      surfaceDistance(me, tile.req.c, 1) * this.radius > range * TILE_OVER * 0.25;
-    if (!stale && !this.wantTile) return;
-    this.wantTile = false;
-    mapAtlas.render("minimap", this.game.bodyId, { c: me, rot: 0, ppr, w: TILE_PX, h: TILE_PX }, (img) => {
+    const shown = tile && tile.body === body && Math.abs(tile.req.ppr - ppr) <= 1e-6 * ppr ? { c: tile.req.c, baked: tile.baked } : null;
+    if (!tileWanted(ts, shown, me, mapAtlas.baked, range, this.radius, now)) return;
+    const asked = { c: me, fog: ts.fogRev };
+    ts.pending = asked;
+    ts.askedAt = now;
+    mapAtlas.render("minimap", this, body, { c: me, rot: 0, ppr, w: TILE_PX, h: TILE_PX }, (img) => {
+      if (ts.pending === asked) ts.pending = null;
+      if (this.disposed) return closeImage(img?.image);
       if (!img) {
-        this.wantTile = true;
+        // Not drawn (the worker is restarting, or this body's atlas isn't in hand yet): ask again after a pause.
+        ts.retryAt = performance.now() + retryMs(ts.fails++);
         return;
       }
+      ts.fails = 0;
       const old = this.tile;
       this.tile = img;
-      if (old && old.image !== img.image && typeof ImageBitmap !== "undefined" && old.image instanceof ImageBitmap) old.image.close();
-      // A tile drawn before every face was baked is replaced once the bake finishes.
-      if (img.baked < 6) this.wantTile = mapAtlas.baked > img.baked;
+      ts.tileFog = asked.fog; // fog lifted since this was asked for still counts as newer
+      if (old && old.image !== img.image) closeImage(old.image);
     });
   }
 
@@ -303,9 +310,10 @@ export class Minimap {
   }
 
   dispose() {
+    this.disposed = true;
     for (const off of this.offs) off();
-    const t = this.tile;
-    if (t && typeof ImageBitmap !== "undefined" && t.image instanceof ImageBitmap) t.image.close();
+    mapAtlas.release(this); // a tile still on its way is closed, not kept
+    closeImage(this.tile?.image);
     this.tile = null;
     this.root.remove();
   }
