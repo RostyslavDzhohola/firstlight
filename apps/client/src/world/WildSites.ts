@@ -26,7 +26,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { Terrain } from "@firstlight/shared";
 import { wildSitePlacements, wildSiteSolids, type WildSitePlacement } from "@firstlight/shared/planet/wildSites";
-import { config } from "../config.ts";
+import { config, flags } from "../config.ts";
 import { atmo } from "../render/atmosphere.ts";
 import { footGrass, siteFootprints } from "./siteGrass.ts";
 import type { ResolvedSettings } from "../render/quality.ts";
@@ -131,7 +131,7 @@ export function loadSiteGeometry(body: string, fetchUrl = `${config.assetBase}/s
           if (!m.isMesh) return;
           // Glow meshes keep their own colour (the glow material scales it to bloom).
           const g = flat(m.geometry, m.matrixWorld);
-          out.set(m.name, m.name.endsWith("_glow") ? g : liftSiteAlbedo(g));
+          out.set(m.name, m.name.endsWith("_glow") || flags.has("oldshade") ? g : liftSiteAlbedo(g));
         });
         return out;
       })

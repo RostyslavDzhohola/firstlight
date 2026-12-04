@@ -99,6 +99,8 @@ export const LOW_SUN_BOUNCE = 0.3;
  * as it was lit (a concrete wall at sRGB 34 beside a sunlit side at 118).
  */
 export const DAY_TOE = 0.45;
+/** `?oldshade` (A/B runs): the day's shade as before D-polish-7 (three's toe, bounce 0.3, no low-sun floor, site colours as built). */
+export const OLD_SHADE = flags.has("oldshade");
 /** The orbit clock while the time of day is held (photo mode, ?time, admin staging, the bench): any fixed value. */
 const HELD_ORBIT_MS = 0;
 /** The night key light never comes from lower than this (radians, 18°), so night stays readable. */
@@ -503,12 +505,12 @@ export class Environment {
     this.c1.copy(C.hemiSky).lerp(C.nightHemiSky, night);
     if (cloud > 0) this.c1.lerp(OVERCAST, cloud * 0.4);
     this.c2.copy(C.hemiGround).lerp(C.nightHemiGround, night).lerp(this.c1, night * NIGHT_BOUNCE);
-    if (!sk.keyIsMoon && sunI > 0) this.c2.add(this.c3.copy(atmo.sunColor.value).multiplyScalar(sunI * Math.max(LOW_SUN_BOUNCE, Math.sin(elev)) * DAY_BOUNCE));
+    if (!sk.keyIsMoon && sunI > 0) this.c2.add(this.c3.copy(atmo.sunColor.value).multiplyScalar(sunI * (OLD_SHADE ? Math.max(0, Math.sin(elev)) * 0.3 : Math.max(LOW_SUN_BOUNCE, Math.sin(elev)) * DAY_BOUNCE)));
     rig.setFill(this.c1, this.c2, lerp(look.hemiIntensity, look.night.hemiIntensity * NIGHT_FILL, night) * (1 + cloud * 0.15) + flash * 2.2);
     atmo.nightRim.value = night;
 
     // ---- post: exposure, the tone mapper's toe, bloom, grade
-    toneToe.value = lerp(DAY_TOE, 1, night);
+    toneToe.value = OLD_SHADE ? 1 : lerp(DAY_TOE, 1, night);
     this.ctx.renderer.toneMappingExposure = look.exposure * lerp(1, look.night.exposure * NIGHT_EXPOSURE, night) * (1 + flash * 0.45) * this.photoExposure;
     postUniforms.bloomThreshold.value = lerp(look.bloomThreshold, 0.85, night);
     postUniforms.bloomStrength.value = look.bloomStrength * (1 + 0.6 * night);
