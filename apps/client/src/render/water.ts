@@ -178,7 +178,7 @@ function build(level: number): THREE.MeshBasicNodeMaterial {
   return m;
 }
 
-/** Build the THREE.Mesh for one chunk's water patch. */
+/** Build the THREE.Mesh for one chunk's water patch (or a merged face mesh). */
 export function createWaterMesh(data: WaterMeshData, material: THREE.Material): THREE.Mesh {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
@@ -191,4 +191,40 @@ export function createWaterMesh(data: WaterMeshData, material: THREE.Material): 
   mesh.name = "water";
   (mesh as unknown as { static: boolean }).static = true;
   return mesh;
+}
+
+/**
+ * Merge multiple streamed chunks' water patches into one BufferGeometry so a cube face draws its
+ * water in one draw call instead of one per chunk (cuts ~35-40 draws on Hollowmere, ~25 on Arcadia).
+ * Returns null when `patches` has no indices.
+ */
+export function mergeWaterPatches(patches: readonly WaterMeshData[]): THREE.BufferGeometry | null {
+  let totalVerts = 0;
+  let totalIndices = 0;
+  for (let i = 0; i < patches.length; i++) {
+    const p = patches[i]!;
+    totalVerts += p.depth.length;
+    totalIndices += p.indices.length;
+  }
+  if (totalVerts === 0 || totalIndices === 0) return null;
+  const positions = new Float32Array(totalVerts * 3);
+  const depth = new Float32Array(totalVerts);
+  const indices = totalVerts > 65535 ? new Uint32Array(totalIndices) : new Uint16Array(totalIndices);
+  let vOff = 0;
+  let iOff = 0;
+  for (let i = 0; i < patches.length; i++) {
+    const p = patches[i]!;
+    positions.set(p.positions, vOff * 3);
+    depth.set(p.depth, vOff);
+    const src = p.indices;
+    for (let j = 0; j < src.length; j++) indices[iOff + j] = src[j]! + vOff;
+    vOff += p.depth.length;
+    iOff += src.length;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("depth", new THREE.BufferAttribute(depth, 1));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  geo.computeBoundingSphere();
+  return geo;
 }

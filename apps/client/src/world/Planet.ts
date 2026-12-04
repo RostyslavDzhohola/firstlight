@@ -5,7 +5,7 @@
 import * as THREE from "three/webgpu";
 import { BODIES, CHUNK_QUADS, createTerrain, gridDir, padDirs, SKY_PROFILES, type BodyDef, type BodyId, type Face, type Terrain } from "@firstlight/shared";
 import { OUTPOSTS } from "@firstlight/shared/content/padOutposts";
-import type { BakeResult, ChunkRequest, ChunkResult } from "./terrain.worker.ts";
+import type { BakeResult, ChunkRequest, ChunkResult, WaterMeshData } from "./terrain.worker.ts";
 import { applyLook, applyWorldAir, atmo, fogNodeFor, skyBackgroundNode, sunRigFor, type SunRig } from "../render/atmosphere.ts";
 import { applyCloudLook, withClouds } from "../render/clouds.ts";
 import { Landmarks } from "../render/landmarks.ts";
@@ -20,7 +20,7 @@ import { applySkyLut } from "../render/skyLut.ts";
 import { skyPlanetsFor, type SkyPlanets } from "../render/skyPlanets.ts";
 import { localFrame, type V3 } from "../render/sunFrame.ts";
 import { applyGroundLook, applyTerrainSettings, terrainMaterialFor, terrainUniforms } from "../render/terrainMaterial.ts";
-import { applyWaterLook, createWaterMesh, waterMaterialFor } from "../render/water.ts";
+import { applyWaterLook, createWaterMesh, mergeWaterPatches, waterMaterialFor } from "../render/water.ts";
 import { lavaChannelMesh, lavaMaterialFor } from "../render/lava.ts";
 import type { WorldBuild } from "../game/worldReady.ts";
 import { SiteTown } from "./SiteTown.ts";
@@ -46,7 +46,7 @@ interface LoadedChunk {
   /** The bake attribute includes sun visibility (Low tier). */
   sunBaked: boolean;
   rebaking: boolean;
-  water: THREE.Mesh | null;
+  waterData: WaterMeshData | null;
   pending: boolean;
   grass: GrassChunk | null;
   /** Unit centre direction, angular radius (rad) and max radius from the planet centre. */
@@ -96,6 +96,9 @@ export class Planet {
   /** The Crucible Hearth's lava channel (Scoria), or null. */
   private readonly lavaChannel: THREE.Mesh | null;
   private readonly waterDummy: THREE.Mesh;
+  /** Streamed chunks' water patches merged into one mesh per cube face (cuts ~35-40 draws on Hollowmere). */
+  private readonly waterFaces: (THREE.Mesh | null)[] = [null, null, null, null, null, null];
+  private readonly waterFaceDirty: boolean[] = [false, false, false, false, false, false];
   private settings: ResolvedSettings;
   private lastStream = 0;
   private readonly unsubscribe: () => void;
@@ -240,7 +243,7 @@ export class Planet {
     const wm = this.liquidFor(s);
     if (wm !== this.waterMaterial) {
       this.waterMaterial = wm;
-      for (const c of this.loaded.values()) if (c.water) c.water.material = wm;
+      for (const m of this.waterFaces) if (m) m.material = wm;
       this.waterDummy.material = wm;
     }
     this.waterGroup.visible = s.on.water || !!this.body.lava;
@@ -265,6 +268,7 @@ export class Planet {
     localFrame(ux, uy, uz, this.east, this.north);
     this.grass.setWind(this.wind.set(this.east[0] * 0.8 + this.north[0] * 0.6, this.east[1] * 0.8 + this.north[1] * 0.6, this.east[2] * 0.8 + this.north[2] * 0.6).normalize());
     this.cullHorizon(camera.position);
+    this.rebuildDirtyWaterFaces();
     this.grass.update(camera.position, this.grassChunkList, now, this.eager ? EAGER_GRASS_MS : undefined);
     this.props.update(camera.position, now);
     this.landmarks.update(camera);
@@ -313,7 +317,6 @@ export class Planet {
       const thetaT = Math.acos(Math.min(1, rMin / c.topR));
       const visible = ang - c.angle <= thetaC + thetaT;
       c.mesh.visible = visible;
-      if (c.water) c.water.visible = visible;
       if (visible) {
         vis++;
         if (c.grass) this.grassChunkList.push(c.grass);
@@ -322,14 +325,39 @@ export class Planet {
     this.visibleChunks = vis;
   }
 
+  /** Rebuild any cube face whose loaded chunks' water patches changed since the last frame. */
+  private rebuildDirtyWaterFaces() {
+    for (let f = 0; f < 6; f++) {
+      if (!this.waterFaceDirty[f]) continue;
+      this.waterFaceDirty[f] = false;
+      const old = this.waterFaces[f];
+      if (old) {
+        this.waterGroup.remove(old);
+        old.geometry.dispose();
+        this.waterFaces[f] = null;
+      }
+      const patches: WaterMeshData[] = [];
+      for (const c of this.loaded.values()) if (c.face === f && c.waterData) patches.push(c.waterData);
+      const geo = mergeWaterPatches(patches);
+      if (!geo) continue;
+      const mesh = new THREE.Mesh(geo, this.waterMaterial);
+      mesh.matrixAutoUpdate = false;
+      mesh.renderOrder = 2;
+      mesh.name = `water:face${f}`;
+      (mesh as unknown as { static: boolean }).static = true;
+      this.waterGroup.add(mesh);
+      this.waterFaces[f] = mesh;
+    }
+  }
+
   private unload(c: LoadedChunk) {
     if (c.mesh) {
       this.group.remove(c.mesh);
       c.mesh.geometry.dispose();
     }
-    if (c.water) {
-      this.waterGroup.remove(c.water);
-      c.water.geometry.dispose();
+    if (c.waterData) {
+      c.waterData = null;
+      this.waterFaceDirty[c.face] = true;
     }
     this.grass.dropChunk(c.key);
     this.props.removeChunk(c.key);
@@ -369,7 +397,7 @@ export class Planet {
   private request(info: ChunkInfo) {
     const key = info.key;
     this.loaded.set(key, {
-      key, face: info.face, cx: info.cx, cy: info.cy, mesh: null, water: null, pending: true, grass: null,
+      key, face: info.face, cx: info.cx, cy: info.cy, mesh: null, waterData: null, pending: true, grass: null,
       sunBaked: false, rebaking: false, dir: new THREE.Vector3(...info.dir), angle: 0, topR: this.body.radius,
     });
     const req: ChunkRequest = {
@@ -439,10 +467,8 @@ export class Planet {
     entry.topR = R + r.maxHeight + 2;
 
     if (r.water) {
-      const wm = createWaterMesh(r.water, this.waterMaterial);
-      wm.name = `water:${key}`;
-      this.waterGroup.add(wm);
-      entry.water = wm;
+      entry.waterData = r.water;
+      this.waterFaceDirty[r.face] = true;
     }
     entry.grass = { key, face: r.face, cx: r.cx, cy: r.cy, positions: r.positions, grass: r.grass, center, radius: r.boundRadius };
     this.grass.chunksChanged();
@@ -454,7 +480,7 @@ export class Planet {
     let chunks = 0, water = 0;
     for (const c of this.loaded.values()) {
       if (c.mesh) chunks++;
-      if (c.water) water++;
+      if (c.waterData) water++;
     }
     return { chunks, visibleChunks: this.visibleChunks, water, grassBlades: this.grass.blades, props: this.props.instances };
   }
@@ -468,6 +494,15 @@ export class Planet {
     this.unsubscribe();
     for (const w of this.workers) w.terminate();
     for (const c of [...this.loaded.values()]) this.unload(c);
+    for (let f = 0; f < 6; f++) {
+      const m = this.waterFaces[f];
+      if (m) {
+        this.waterGroup.remove(m);
+        m.geometry.dispose();
+        this.waterFaces[f] = null;
+      }
+      this.waterFaceDirty[f] = false;
+    }
     this.grass.dispose();
     this.landmarks.dispose();
     this.lavaChannel?.geometry.dispose();
