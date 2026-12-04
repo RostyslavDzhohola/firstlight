@@ -109,7 +109,7 @@ export interface FramePathDeps {
   /** Draw a frame (the post pipeline). */
   draw: () => void;
   ladder: { onChange: (() => void) | null; sample(now: number, frameMs: number, gpuSamples: readonly number[] | null, targetMs: number): void };
-  gpu: { frame(): void; takeSamples(): number[] };
+  gpu: { frame(): void; takeSamples(): number[]; takeLadderSamples?(): number[] };
   /** The tier's GPU frame budget, for the ladder. */
   targetMs: () => number;
   /** Where the window's resize events come from (fullscreen changes resize the window too). */
@@ -140,7 +140,7 @@ export function createFramePath(d: FramePathDeps): FramePath {
     drawWith: (fn) => size.draw(fn),
     afterFrame(now, frameMs) {
       d.gpu.frame();
-      d.ladder.sample(now, frameMs, d.gpu.takeSamples(), d.targetMs());
+      d.ladder.sample(now, frameMs, d.gpu.takeLadderSamples ? d.gpu.takeLadderSamples() : d.gpu.takeSamples(), d.targetMs());
     },
   };
   d.ladder.onChange = () => path.resize();

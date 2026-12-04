@@ -53,6 +53,9 @@ export class GpuTimer {
   private freshBusy: number[] = [];
   /** WebGPU: waiting for three's timestamp pool (made on the first timed pass) to read its frames' busy time. */
   private watchBusy: boolean;
+  private watchBusyFrames = 0;
+  /** True once WebGPU pass-union busy samples are active (used by the resolution ladder). */
+  private useBusy = false;
 
   constructor(private readonly renderer: TimestampSource) {
     const b = renderer.backend as { trackTimestamp?: boolean; disjoint?: unknown; isWebGPUBackend?: boolean };
@@ -76,7 +79,9 @@ export class GpuTimer {
       const pool = (this.renderer.backend as { timestampQueryPool?: { render?: unknown } }).timestampQueryPool?.render;
       if (pool) {
         this.watchBusy = false;
-        installPassUnion(pool as TimestampPool, (ms) => this.busy(ms));
+        this.useBusy = installPassUnion(pool as TimestampPool, (ms) => this.busy(ms));
+      } else if (++this.watchBusyFrames >= 10) {
+        this.watchBusy = false;
       }
     }
     if (!this.available || this.pending) return;
@@ -133,6 +138,23 @@ export class GpuTimer {
     this.recentBusy.length = 0;
     return this.takeBusySamples();
   }
+
+  /**
+   * Samples for the resolution ladder (#87, #49): WebGPU pass-union busy time once active so
+   * tile-based GPUs (Apple M-series) keep a real GPU timer instead of marking three's overlapping
+   * pass sum untrusted; falls back to three's sum on WebGL2 or without the timestamp pool.
+   */
+  takeLadderSamples(): number[] {
+    if (this.useBusy) {
+      this.fresh.length = 0;
+      return this.takeBusySamples();
+    }
+    if (this.watchBusy) {
+      this.fresh.length = 0;
+      return [];
+    }
+    return this.takeSamples();
+  }
 }
 
 /** Emulate the animation loop's per-frame bookkeeping for frames rendered manually (probe, warm-up). */
@@ -167,6 +189,14 @@ const VSYNC_SLACK_MS = 0.3;
 /** Untrusted timer: steady windows in a row before a trial up-step, and steady windows that keep it. */
 const TRIAL_STEADY_WINDOWS = 4;
 const TRIAL_PROBATION_WINDOWS = 2;
+/**
+ * Share of frames in a 2 s window above the slow cutoff (max(20 ms, 1.25× vsync)) that counts as
+ * struggling (#87): on a 60 Hz vsync display, intervals quantise to 16.7 / 33.3 ms so 41–55 fps
+ * keeps the median pinned at 16.7 ms while 15–45% of frames miss refresh. Single spikes (< 5%) are ignored.
+ */
+const SLOW_FRAME_SHARE_GPU = 0.15;
+const SLOW_FRAME_SHARE_RAF = 0.18;
+const STEADY_MAX_SLOW_SHARE = 0.05;
 
 /**
  * Runtime resolution ladder over ≥ 2 s windows (a window stays open until it has at least
@@ -310,9 +340,13 @@ export class ResolutionLadder {
       this.gpuUntrusted = true; // e.g. overlapping passes on tile-based GPUs: fall back to frame times
     }
     if (this.gpuUntrusted) gpuP50 = null;
-    this.clearWindow(now);
     this.vsyncMs = Math.min(this.vsyncMs, rafP50);
-    const steady = rafP50 <= this.vsyncMs * (1 + VSYNC_TOLERANCE) + VSYNC_SLACK_MS;
+    const slowCutoff = Math.max(20, this.vsyncMs * 1.25);
+    let slowCount = 0;
+    for (let i = 0; i < this.frames.length; i++) if (this.frames[i]! > slowCutoff) slowCount++;
+    const slowShare = slowCount / this.frames.length;
+    this.clearWindow(now);
+    const steady = rafP50 <= this.vsyncMs * (1 + VSYNC_TOLERANCE) + VSYNC_SLACK_MS && slowShare < STEADY_MAX_SLOW_SHARE;
     if (this.probation > 0) {
       // After a trial up-step: kept only while the windows stay at vsync.
       this.slow = this.steady = 0;
@@ -326,10 +360,10 @@ export class ResolutionLadder {
     let isSlow: boolean;
     let isFast: boolean;
     if (gpuP50 !== null) {
-      isSlow = gpuP50 > targetMs * 1.15 && rafP50 > 17.5;
-      isFast = gpuP50 < targetMs * 0.6;
+      isSlow = gpuP50 > targetMs * 1.15 && (rafP50 > 17.5 || slowShare >= SLOW_FRAME_SHARE_GPU);
+      isFast = gpuP50 < targetMs * 0.6 && slowShare < STEADY_MAX_SLOW_SHARE;
     } else {
-      isSlow = rafP50 > 20;
+      isSlow = rafP50 > 20 || slowShare >= SLOW_FRAME_SHARE_RAF;
       isFast = false;
     }
     if (isSlow) {

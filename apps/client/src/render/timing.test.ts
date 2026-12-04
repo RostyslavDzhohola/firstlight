@@ -113,6 +113,39 @@ describe("GpuTimer", () => {
     expect(t.drainBusy()).toEqual([]);
   });
 
+  it("takeLadderSamples feeds WebGPU pass-union busy time instead of three's overlapping sum (#87)", async () => {
+    const r = fakeRenderer();
+    const t = new GpuTimer(r);
+    r.push(52); // overlapping pass sum before pool exists
+    t.frame();
+    await flush();
+    expect(t.takeLadderSamples(), "holds back the overlapping sum while waiting for the timestamp pool").toEqual([]);
+    const times = new BigUint64Array([0n, 4_000_000n, 2_000_000n, 9_000_000n]); // sum 11 ms, busy 9 ms
+    const pool = {
+      queryOffsets: new Map([["1:f1", 0], ["2:f1", 2]]),
+      resultBuffer: { getMappedRange: () => times.buffer as ArrayBuffer },
+      async _resolveQueries(this: { queryOffsets: Map<string, number>; resultBuffer: { getMappedRange(): ArrayBuffer } }) {
+        this.queryOffsets.clear();
+        this.resultBuffer.getMappedRange();
+        return 52;
+      },
+    };
+    (r.backend as { timestampQueryPool?: unknown }).timestampQueryPool = { render: pool };
+    t.frame();
+    await pool._resolveQueries();
+    await flush();
+    const samples = t.takeLadderSamples();
+    expect(samples).toHaveLength(1);
+    expect(samples[0]).toBeCloseTo(9, 6);
+    // WebGL2 uses three's samples directly.
+    const gl = fakeRenderer({ webgpu: false });
+    const tgl = new GpuTimer(gl);
+    gl.push(11);
+    tgl.frame();
+    await flush();
+    expect(tgl.takeLadderSamples()).toEqual([11]);
+  });
+
   it("beginManualFrame advances the frame tag", () => {
     const r = fakeRenderer();
     beginManualFrame(r);
@@ -233,6 +266,42 @@ describe("resolution ladder", () => {
     const l = new ResolutionLadder();
     l.enabled = false;
     feed(l, 1000, 30, 40, null);
+    expect(l.index).toBe(0);
+  });
+
+  it("steps down on vsync-quantised 45 fps chop even when median stays at 16.7 ms (#87)", () => {
+    // 67% 16.7 ms + 33% 33.3 ms (~45 fps): median is 16.7 ms, yet every 3rd frame misses vsync.
+    const l = new ResolutionLadder();
+    let t = 1000;
+    for (let i = 0; i < 600; i++) {
+      const ms = i % 3 === 0 ? 33.3 : 16.7;
+      t += ms;
+      l.sample(t, ms, null, 12);
+    }
+    expect(l.index, "steps down despite median staying 16.7 ms").toBeGreaterThan(0);
+
+    // Same with a trusted GPU timer over budget (15 ms > 12 * 1.15) and 25% 33.3 ms frames.
+    const lg = new ResolutionLadder();
+    lg.hasGpuTimer = true;
+    t = 1000;
+    for (let i = 0; i < 600; i++) {
+      const ms = i % 4 === 0 ? 33.3 : 16.7;
+      t += ms;
+      lg.sample(t, ms, [15], 12);
+    }
+    expect(lg.gpuUntrusted).toBe(false);
+    expect(lg.index).toBeGreaterThan(0);
+  });
+
+  it("ignores isolated single-frame spikes without stepping down", () => {
+    const l = new ResolutionLadder();
+    let t = 1000;
+    // 1 spike of 55 ms every 60 frames (~1.7% slow share): stays at rung 0.
+    for (let i = 0; i < 1800; i++) {
+      const ms = i % 60 === 30 ? 55 : 16.7;
+      t += ms;
+      l.sample(t, ms, null, 12);
+    }
     expect(l.index).toBe(0);
   });
 });
@@ -503,6 +572,19 @@ describe("trial up-steps with an untrusted GPU timer (D-view-4)", () => {
     expect(l.gpuUntrusted).toBe(false);
     expect(l.index).toBe(after);
     expect(l.trials.taken).toBe(0);
+  });
+
+  it("reverts a trial up-step that produces 25% missed vsyncs even when median stays 16.7 ms", () => {
+    const { l, clock, ups, downs } = untrustedAt(1);
+    let n = 0;
+    run(l, clock, 120, (rung) => {
+      n++;
+      return rung === 0 && n % 4 === 0 ? 33.3 : 16.7;
+    });
+    expect(ups.length).toBeGreaterThanOrEqual(1);
+    expect(downs).toHaveLength(ups.length);
+    expect(l.index).toBe(1);
+    expect(l.trials.reverted).toBe(ups.length);
   });
 });
 
