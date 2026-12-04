@@ -3,10 +3,15 @@
 // Crypt from inside, looking up at its roof. Skipped unless LIGHTSTILLS_OUT is set; files are
 // $LIGHTSTILLS_OUT/light-<shot>-<tag>.png (LIGHTSTILLS_TAG, default "after"; LIGHTSTILLS_BODIES=a,b
 // limits the bodies; LIGHTSTILLS_TIME, default 0.40, is the time of day; LIGHTSTILLS_TIER, default medium;
-// LIGHTSTILLS_OLD=1 adds ?oldshade, the shade as it was before D-polish-7, for A/B):
+// LIGHTSTILLS_OLD=1 adds ?oldshade, the shade as it was before D-polish-7, for A/B;
+// LIGHTSTILLS_REBUILD=1: at each body's first shot, after the still, change the tier and back, enter
+// photo mode (a still, `-photo`), leave it and take the shot again (`-rebuilt`): the post pipeline has
+// then been rebuilt four times in the session, and every later still on that body is after that.
+// Each body also writes light-<body>-<tag>-session.json: the backend, the tier, the tone mapper's toe
+// and whatever the page logged as an error or a shader warning):
 //   LIGHTSTILLS_OUT=/tmp/ls LIGHTSTILLS_TAG=before pnpm exec playwright test -c e2e/playwright.config.ts --project webgl --grep @lightstills
 
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createTerrain, type BodyId, type Terrain } from "@firstlight/shared";
 import { outpostAnchor, POLE_ANCHOR, siteDir } from "@firstlight/shared/planet/sites";
@@ -19,6 +24,7 @@ const TAG = process.env.LIGHTSTILLS_TAG ?? "after";
 const ONLY = (process.env.LIGHTSTILLS_BODIES ?? "").split(",").filter(Boolean);
 const TIME = process.env.LIGHTSTILLS_TIME ?? "0.40";
 const TIER = process.env.LIGHTSTILLS_TIER ?? "medium";
+const REBUILD = !!process.env.LIGHTSTILLS_REBUILD;
 const OLD: Record<string, true> = process.env.LIGHTSTILLS_OLD ? { oldshade: true } : {};
 /** The day film: $LIGHTFILM_OUT/<shot>/NNNN.jpg, one frame per step of the time of day at each shot marked `film`. */
 const FILM = process.env.LIGHTFILM_OUT ?? "";
@@ -63,6 +69,15 @@ const SHOTS: Partial<Record<BodyId, Shot[]>> = {
     { name: "portus-east-s", from: [30, 0.5], at: [26.9, -6.2, 4] },
     { name: "portus-wall", from: [-30, -10], at: [-39.8, -19, 4] },
   ],
+  lumen: [
+    { name: "observatory-front", site: "stillwater_observatory", from: [4, 19], at: [0, 0, 2.5] },
+    { name: "observatory-corner", site: "stillwater_observatory", from: [17, -15], at: [0, 0, 2.5] },
+  ],
+  scoria: [
+    { name: "foundry-front", site: "dead_foundry", from: [5, 24], at: [0, 0, 3] },
+    { name: "foundry-corner", site: "dead_foundry", from: [22, -19], at: [0, 0, 3] },
+    { name: "spireshrine", site: "spire_shrine", from: [10, 15], at: [0, 0, 3] },
+  ],
 };
 
 /** A planet-space point of a shot: [a, b] on the ground, or `y` metres over it. */
@@ -87,6 +102,18 @@ for (const [body, shots] of Object.entries(SHOTS) as [BodyId, Shot[]][]) {
     test.setTimeout(15 * 60_000);
     if (OUT) mkdirSync(OUT, { recursive: true });
     const t = createTerrain(body);
+    const logged: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error" || /THREE|TSL|shader|WGSL|GLSL/i.test(m.text())) logged.push(`${m.type()}: ${m.text().slice(0, 400)}`);
+    });
+    page.on("pageerror", (e) => logged.push(`pageerror: ${e.message.slice(0, 400)}`));
+    type GameHandle = { ctx: { webgpu: boolean; tier: string; camera: unknown; setTier(t: string, o: { persist: boolean }): void }; photo: { enter(c: unknown): void; exit(c: unknown): void } };
+    const session = () => page.evaluate(() => {
+      const g = (window as unknown as { __game: GameHandle & { env: { night: number } } }).__game;
+      return { backend: g.ctx.webgpu ? "webgpu" : "webgl2", tier: g.ctx.tier, night: g.env.night };
+    });
+    const rebuilds: string[] = [];
+    let rebuilt = !REBUILD;
     await player.joinAsDevAdmin({ starter: "Unit 7", body, extra: { tier: TIER, time: TIME, weather: "clear", nohints: true, ...OLD } });
     await player.waitInWorld(240_000, body);
     await player.lock();
@@ -121,6 +148,29 @@ for (const [body, shots] of Object.entries(SHOTS) as [BodyId, Shot[]][]) {
       }, [at[0], at[1], at[2], s.up ?? -10] as const);
       await page.waitForTimeout(1400);
       if (OUT) await page.screenshot({ path: path.join(OUT, `light-${s.name}-${TAG}.png`) });
+      if (OUT && !rebuilt) {
+        rebuilt = true;
+        const other = TIER === "medium" ? "high" : "medium";
+        for (const tier of [other, TIER]) {
+          await page.evaluate((tier) => (window as unknown as { __game: GameHandle }).__game.ctx.setTier(tier, { persist: false }), tier);
+          await page.waitForTimeout(2500);
+          rebuilds.push(`tier ${(await session()).tier}`);
+        }
+        await page.evaluate(() => {
+          const g = (window as unknown as { __game: GameHandle }).__game;
+          g.photo.enter(g.ctx.camera);
+        });
+        await page.waitForTimeout(2500);
+        rebuilds.push("photo on");
+        await page.screenshot({ path: path.join(OUT, `light-${s.name}-${TAG}-photo.png`) });
+        await page.evaluate(() => {
+          const g = (window as unknown as { __game: GameHandle }).__game;
+          g.photo.exit(g.ctx.camera);
+        });
+        await page.waitForTimeout(2500);
+        rebuilds.push("photo off");
+        await page.screenshot({ path: path.join(OUT, `light-${s.name}-${TAG}-rebuilt.png`) });
+      }
       if (!FILM) continue;
       // The day at this spot, stop-motion: the time of day steps, the camera stays.
       const dir = path.join(FILM, s.name);
@@ -135,5 +185,6 @@ for (const [body, shots] of Object.entries(SHOTS) as [BodyId, Shot[]][]) {
       }
       await setTime(Number(TIME));
     }
+    if (OUT) writeFileSync(path.join(OUT, `light-${body}-${TAG}-session.json`), JSON.stringify({ ...(await session()), rebuilds, logged }, null, 1));
   });
 }
