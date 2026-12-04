@@ -4,6 +4,35 @@
 **Resume protocol:** SPEC §0. Read this file, check running tasks, continue at the first unchecked item.
 **Paused 2026-10-14 20:10 CDT by the owner:** their open requests (blinking, weapons, creeps, dodge delay, email-first sign-in, voice/radio removal, 3D characters, ElevenLabs SFX, pad outposts) are in the workspace handoff `../HANDOFF.md` (outside the repo). Start there.
 
+**The 2026-12-04 night run (branch `night3/integration` on `expanse/integration` 23bdd3a5; protocol 8,
+props 8, no new migration; NOT deployed):** four lanes, each built, reviewed by GPT-6.2 Sol and Gemini 4
+Neon (twice for perf and eco), fixed and merged by the lead (Claude Opus 5.5). Briefs, reports and
+reviews: `../fl-go-state/dec04/`.
+- **Smooth on a Retina Mac (#87, #66, #49; D-perf-6..12):** a per-tier cap on the 3D buffer's pixels
+  (the HUD stays at native resolution), a resolution ladder fed the GPU's real pass-union time with
+  refresh-aware missed-frame detection, GTAO's denoise as a separable bilateral blur at AO resolution,
+  per-frame allocation cuts (grass, site grass, GPU timer), water batched in 2×2 tiles. Paired runs at
+  1728×1117, DPR 2: High on WebGPU 27–30 → 60 fps on Portus, Arcadia and Hollowmere; WebGL2 High
+  44–54 → 60; Medium 60 on both before and after.
+- **A map worth opening (#71; D-map-5..11):** a printed chart (height tints per planet, hillshade,
+  contours, inked shores, one marker family, names that never overlap, one per region), fog of war per
+  character and planet kept on the device (a guest's fog follows a save into the account), the minimap
+  drawn from the same ground, touch drag and pinch, a Close button, a worker that recovers.
+- **Shade that reads (D-polish-12..14, D-light-1..4):** a softer tone-mapper toe by day, more day
+  bounce with a low-sun floor, Hollowmere's sunlit fill, site colours lifted for lit surfaces only;
+  shaded walls went from sRGB ~41 to ~119 (Shelter Seventeen) and 8 to 31 (Hollowmere chapel); the
+  Weeping Crypt roof seam closed; the three walk-in halls built of coursed stone.
+- **A living ecosystem (#15; D-eco-1..3):** open-world Woolbacks, Hopbits and Dusk Wolves are regional
+  populations per copy: wolves hunt herds (a carcass stays 8 s), herds graze and move, hunting depletes a
+  region and it recovers over ~30 min by births and walk-ins from out of view; crowds raise grazer supply
+  only; dens with no prey in reach keep the respawn timer. First-hour supply 94 kills/h solo and 104 for
+  ten hunters (respawn timers: 42 and 96). Authored, camp, boss, site and quest spawns unchanged.
+- **Checked on the merged branch:** `pnpm typecheck` clean; `pnpm balance` 918/918; Vitest 3,470
+  passed, 0 failed; `pnpm e2e:gate` 93/93 (WebGL2 47, WebGPU 46) on a quiet machine. The independent quiet-machine High run at
+  1728×1117 DPR 2: WebGPU 29–32 → 60 fps (GPU 29–30 → 9–10 ms), WebGL2 51–56 → 60. Server load: 40 bots on Arcadia for 120 s, two back-to-back pairs on a quiet machine, 0 failures. Worst-window tick p95 was 2.7 and 5.1 ms on base and 6.8 and 7.1 ms here. The median-window p95 was 2.4 / 4.1 ms on base and 4.4 / 2.7 ms here, so the order flips between pairs and is noise. The slowest tick was 11–15 ms on base and 17–18 ms here, against a 50 ms tick. One run ended at RSS 369 MB against 308 MB, which is worth watching.
+- **Before a deploy:** the Arcadia, Hollowmere and Meridian site GLBs changed (upload with the client);
+  everything from the 2026-11-23 entry below still applies.
+
 **The 2026-11-23 expansion run and the 2026-12-01 online-readiness loop (branch `expanse/integration`,
 protocol 8, props 8, migration 15; NOT deployed):** the story chains and their cast, world events, open
 races, the duel ring in Portus, regions and wildlife, twenty Blender-built wild sites on five planets (the
