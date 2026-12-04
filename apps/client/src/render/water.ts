@@ -178,7 +178,7 @@ function build(level: number): THREE.MeshBasicNodeMaterial {
   return m;
 }
 
-/** Build the THREE.Mesh for one chunk's water patch (or a merged face mesh). */
+/** Build the THREE.Mesh for one chunk's water patch (also used by the warm-up dummy). */
 export function createWaterMesh(data: WaterMeshData, material: THREE.Material): THREE.Mesh {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
@@ -194,8 +194,7 @@ export function createWaterMesh(data: WaterMeshData, material: THREE.Material): 
 }
 
 /**
- * Merge multiple streamed chunks' water patches into one BufferGeometry so a cube face draws its
- * water in one draw call instead of one per chunk (cuts ~35-40 draws on Hollowmere, ~25 on Arcadia).
+ * Merge streamed chunks' water patches into one BufferGeometry with patch indices in input order.
  * Returns null when `patches` has no indices.
  */
 export function mergeWaterPatches(patches: readonly WaterMeshData[]): THREE.BufferGeometry | null {
