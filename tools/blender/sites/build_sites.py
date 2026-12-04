@@ -111,16 +111,17 @@ class Kit:
                 loop[col] = (c[0] * k, c[1] * k, c[2] * k, 1.0)
         return out
 
-    def _weathered(self, face, c):
+    def _weathered(self, face, c, rng=None):
+        rng = rng or self.rng
         if not self.wear:
             return c
         moss, thresh, chance = self.wear
         n = face.normal
         ctr = face.calc_center_median()
         nz = noise.noise(Vector((ctr.x * 0.35, ctr.y * 0.35, ctr.z * 0.35)))
-        if n.z > thresh and self.rng.random() < chance + 0.3 * nz:
+        if n.z > thresh and rng.random() < chance + 0.3 * nz:
             m = PAL[moss]
-            t = 0.55 + 0.4 * self.rng.random()
+            t = 0.55 + 0.4 * rng.random()
             return tuple(c[i] * (1 - t) + m[i] * t for i in range(3))
         # Streaks on walls: a darker band where water runs.
         if abs(n.z) < 0.3 and nz > 0.25:
@@ -138,6 +139,81 @@ class Kit:
         vs = [m @ v for v in vs]
         faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
         return self._add(vs, faces, color, glow, wear, amt, drape)
+
+    def masonry(self, ctr, size, color, course=0.7, block=1.4, amt=0.05, was=None):
+        """An upright wall (an axis-aligned box: centre, size) whose four sides are coursed stone: rows
+        `course` high of blocks `block` long (`was`: the size of the plain box it replaces, if another), every other row shifted half a block, each block its own
+        shade (D-polish-9). The sides are grids with shared vertices, half a block a cell, so no edge
+        ends on another's middle and nothing shows through; the top is a strip cut like the long sides."""
+        cx, cy, cz = ctr
+        sx, sy, sz = size
+        z0, z1 = cz - sz / 2, cz + sz / 2
+        # The prefab's own random stream moves on exactly as the plain box this replaces moved it (so
+        # every later part keeps its place and shade); the stones draw from a stream of their own.
+        scratch = Kit("scratch", 0, wear=self.wear)
+        scratch.rng = self.rng
+        scratch.box(ctr, was or size, color)
+        scratch.bm.free(); scratch.gbm.free(); scratch.fbm.free()
+        rng = random.Random(int(abs(cx * 131 + cy * 71 + cz * 17) * 1000) + len(self.bm.faces))
+        # Row edges: one tall row for what stands under the ground, then the courses.
+        zg = 0.0 if z0 < -0.2 < z1 - 0.2 else z0
+        nc = max(1, int(math.ceil((z1 - zg) / course - 1e-6)))
+        zs = ([z0] if zg > z0 else []) + [zg + (z1 - zg) * j / nc for j in range(nc + 1)]
+        rows = len(zs) - 1
+        base = PAL[color] if isinstance(color, str) else color
+        shade = {}
+        def cols_for(length):
+            return 1 if length <= block * 0.75 else max(2, int(math.ceil(length / (block / 2) - 1e-6)))
+        def paint(face, key):
+            # A block is one shade over all its faces: value only, never hue (real masonry of one
+            # quarry differs in lightness; a tinted stone reads as paint).
+            if key not in shade:
+                c = jitter_col(base, rng, amt)
+                # Now and then a stone a shade off the rest: quarried elsewhere, or patched.
+                if rng.random() < 0.12:
+                    k = 0.93 if rng.random() < 0.6 else 1.05
+                    c = tuple(x * k for x in c)
+                c = tuple(min(1.0, x) for x in c)
+                # Weathering once a block (a streak half as deep as a plain wall's: the courses already break the face up).
+                w = self._weathered(face, c, rng)
+                if abs(face.normal.z) < 0.3:
+                    w = tuple(0.5 * (a + b) for a, b in zip(c, w))
+                shade[key] = w
+            c = shade[key]
+            for loop in face.loops:
+                k = 0.72 + 0.28 * min(1.0, max(0.0, (loop.vert.co.z + 0.2) / 1.6))
+                loop[self.col] = (c[0] * k, c[1] * k, c[2] * k, 1.0)
+        # Sides: (origin corner, horizontal direction, length, outward normal).
+        hx, hy = sx / 2, sy / 2
+        sides = [
+            ((cx - hx, cy - hy), (1, 0), sx, Vector((0, -1, 0))), ((cx + hx, cy - hy), (0, 1), sy, Vector((1, 0, 0))),
+            ((cx + hx, cy + hy), (-1, 0), sx, Vector((0, 1, 0))), ((cx - hx, cy + hy), (0, -1), sy, Vector((-1, 0, 0))),
+        ]
+        for si, ((ox, oy), (dx, dy), length, nrm) in enumerate(sides):
+            n = cols_for(length)
+            grid = [[self.bm.verts.new((ox + dx * length * i / n, oy + dy * length * i / n, zs[j])) for i in range(n + 1)] for j in range(rows + 1)]
+            for j in range(rows):
+                for i in range(n):
+                    f = self.bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+                    f.normal_update()
+                    if f.normal.dot(nrm) < 0:
+                        f.normal_flip()
+                    paint(f, (si, j, (i + (j % 2)) // 2 if n > 1 else 0))
+        # Top and bottom, cut along the longer side like its grid.
+        along_x = sx >= sy
+        n = cols_for(sx if along_x else sy)
+        for (z, up) in ((z1, 1), (z0, -1)):
+            for i in range(n):
+                a, b = i / n, (i + 1) / n
+                if along_x:
+                    q = [(cx - hx + sx * a, cy - hy), (cx - hx + sx * b, cy - hy), (cx - hx + sx * b, cy + hy), (cx - hx + sx * a, cy + hy)]
+                else:
+                    q = [(cx - hx, cy - hy + sy * a), (cx + hx, cy - hy + sy * a), (cx + hx, cy - hy + sy * b), (cx - hx, cy - hy + sy * b)]
+                f = self.bm.faces.new([self.bm.verts.new((x, y, z)) for (x, y) in q])
+                f.normal_update()
+                if f.normal.z * up < 0:
+                    f.normal_flip()
+                paint(f, ("cap", up, i // 2))
 
     def cyl(self, ctr, r, h, color, segs=10, r2=None, rz=0.0, rx=0.0, ry=0.0, glow=False, wear=True, cap=True, drape=False):
         """Cylinder (frustum with r2) standing on ctr (base centre)."""
@@ -922,7 +998,7 @@ def m_hull():
 # Seven more sites: two per planet and one on Lumen. Three are halls you walk into (one shared builder,
 # each planet's materials), one a round observatory you walk into on Lumen.
 
-def hall(name, seed, wall, wall2, floor, roof, beam, glow, wear, W=10.0, D=14.0, h=4.2, chest_pal=("chest_wood", "chest_band"), broken=0.0, floor2=None, flat=False):
+def hall(name, seed, wall, wall2, floor, roof, beam, glow, wear, W=10.0, D=14.0, h=4.2, chest_pal=("chest_wood", "chest_band"), broken=0.0, floor2=None, flat=False, stone=(0.7, 1.4, 0.05)):
     """A hall you walk into: walls with a door in the front (south, -Y), buttresses, a pitched roof on
     beams, two rows of pillars down the nave with lamps, and the chest against the back wall. `broken`
     (0..1) leaves holes in the roof. Solids: every wall, buttress and pillar, the roof slab above."""
@@ -931,10 +1007,12 @@ def hall(name, seed, wall, wall2, floor, roof, beam, glow, wear, W=10.0, D=14.0,
     hw, hd, t, door = W / 2, D / 2, 0.6, 1.5
     # Back and side walls (down to 2 m under the ground: the base is the median ground, so a slope
     # dips up to a metre and a half under it), with buttresses.
-    k.box((0, hd, (h - 2.0) / 2), (W + t, t, h + 2.0), wall)
+    # `stone` = (course height, block length, shade spread): the walls are coursed (Kit.masonry).
+    k.masonry((0, hd, (h - 2.0) / 2), (W + t, t, h + 2.0), wall, *stone)
     k.sbox(0, hd, (W + t) / 2, t / 2, -2.0, h)
     for sx in (-1, 1):
-        k.box((sx * hw, 0, (h - 2.0) / 2), (t, D, h + 2.0), wall)
+        # Between the back and front walls, not through them: coplanar faces of two shades would flicker.
+        k.masonry((sx * hw, 0, (h - 2.0) / 2), (t, D - t, h + 2.0), wall, *stone, was=(t, D, h + 2.0))
         k.sbox(sx * hw, 0, t / 2, D / 2, -2.0, h)
         for yy in (-hd + 1.2, 0.0, hd - 1.2):
             k.box((sx * (hw + 0.55), yy, (h - 2.6) / 2), (0.9, 1.0, h + 1.4), wall2, taper=0.8)
@@ -943,10 +1021,10 @@ def hall(name, seed, wall, wall2, floor, roof, beam, glow, wear, W=10.0, D=14.0,
     seg = hw - door
     for sx in (-1, 1):
         cx = sx * (door + seg / 2)
-        k.box((cx, -hd, (h - 2.0) / 2), (seg + t, t, h + 2.0), wall)
+        k.masonry((cx, -hd, (h - 2.0) / 2), (seg + t, t, h + 2.0), wall, *stone)
         k.sbox(cx, -hd, (seg + t) / 2, t / 2, -2.0, h)
         k.box((sx * door, -hd - 0.4, 0.95), (0.32, 0.32, 3.9), beam)
-    k.box((0, -hd, 2.7 + (h - 2.7) / 2), (2 * door + 0.2, t, h - 2.7), wall)
+    k.box((0, -hd, 2.7 + (h - 2.7) / 2), (2 * door - t, t, h - 2.7), wall)
     k.sbox(0, -hd, door + 0.1, t / 2, 2.7, h)
     k.box((0, -hd - 0.4, 2.95), (2 * door + 0.8, 0.36, 0.32), beam)
     # The floor: slabs over the whole nave and a threshold out of the door, draped on the ground.
@@ -976,6 +1054,10 @@ def hall(name, seed, wall, wall2, floor, roof, beam, glow, wear, W=10.0, D=14.0,
                     continue
                 y = -hd - 0.3 + (D + 0.6) * (i + 0.5) / n
                 k.box((sx * hw / 2, y, h + pitch / 2 + 0.1), (span, (D + 0.6) / n - 0.05, 0.28), roof, ry=sx * ang, wear=False, amt=0.12)
+            if not broken:
+                # A whole roof is closed (D-polish-8): one deck under each slope's panels, inside their
+                # thickness, so the 5 cm joints between them show a dark board from inside, not the sky.
+                k.box((sx * hw / 2, 0, h + pitch / 2 + 0.1), (span - 0.02, D + 0.6, 0.16), beam, ry=sx * ang, wear=False, amt=0.03)
         for i in range(4):
             y = -hd + D * (i + 0.5) / 4
             k.box((0, y, h + 0.1), (W + 0.4, 0.3, 0.3), beam)
@@ -1107,7 +1189,7 @@ def h_crypt():
     pinnacles on every buttress and the gable's corners, a lower back gable, and leaning gravestones
     in the grass either side of the door. All of it outside or above the hall's solids."""
     W, D, h, pitch = 9.0, 13.0, 3.8, 1.8
-    k = hall("h_crypt", 722, "slate", "slate_lt", "slate_lt", "slate", "blackoak", "fen", ("moss_dk", 0.35, 0.7), W=W, D=D, h=h, chest_pal=("blackoak", "iron"), broken=0.0, floor2="bone")
+    k = hall("h_crypt", 722, "slate", "slate_lt", "slate_lt", "slate", "blackoak", "fen", ("moss_dk", 0.35, 0.7), W=W, D=D, h=h, chest_pal=("blackoak", "iron"), broken=0.0, floor2="bone", stone=(0.6, 1.2, 0.065))
     rng = k.rng
     hw, hd = W / 2, D / 2
     # The gables: the front one stands well over the roof's ridge (h + pitch), the back one just over it.
@@ -1256,7 +1338,7 @@ def m_shelter():
     blast door jammed open. Inside: plated floor, record cabinets down the aisles, a desk by the chest
     (rework, lane sitefix 2026-11-23)."""
     k = hall("m_shelter", 832, "concrete", "concrete_dk", "concrete_dk", "concrete", "steel_dk", "amber", ("sand_dk", 0.5, 0.35),
-             W=10.0, D=14.0, h=4.0, chest_pal=("steel_dk", "hazard"), floor2="steel_dk", flat=True)
+             W=10.0, D=14.0, h=4.0, chest_pal=("steel_dk", "hazard"), floor2="steel_dk", flat=True, stone=(1.3, 2.6, 0.025))
     rng = k.rng
     hw, hd, h = 5.0, 7.0, 4.0
     # The blast door, jammed half-open to one side of the doorway: thick, with bolts and a wheel.

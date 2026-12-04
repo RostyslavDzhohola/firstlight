@@ -39,6 +39,12 @@ export interface BodyLook {
   hemiSky: number;
   hemiGround: number;
   hemiIntensity: number;
+  /**
+   * The fill's ground colour and intensity while the sun is the key light, where they differ from the
+   * two above (D-polish-7): they fade out with the sun's key, so the dusk-to-night blend starts from
+   * hemiGround and hemiIntensity and the night's light does not depend on these.
+   */
+  sunFill?: { ground: number; intensity: number };
   // Fog: density(h) = fogDensity * exp(-fogFalloff * (h - 0)) plus a uniform haze term.
   fogDensity: number;
   fogFalloff: number;
@@ -146,7 +152,8 @@ export const LOOKS: Record<BodyId, BodyLook> = {
   hollowmere: {
     zenith: 0x1a1240, mid: 0x5b3c8e, horizon: 0xc77dc8, ground: 0x7a5a90, glow: 0xff9ad0, glowStrength: 0.9, mie: 0.8,
     sun: 0xffb0d8, sunIntensity: 1.8, sunDisc: 16, sunSizeDeg: 1.6, sunElev: 0.12, sunAz: 2.2,
-    hemiSky: 0x8a6ad0, hemiGround: 0x2a2030, hemiIntensity: 1.3,
+    // Its sun is low all day and its fog scatters it: by day the fill lights from all round (ground near the sky colour).
+    hemiSky: 0x8a6ad0, hemiGround: 0x2a2030, hemiIntensity: 1.3, sunFill: { ground: 0x7c62b8, intensity: 1.5 },
     fogDensity: 0.009, fogFalloff: 0.09, fogStart: 25, haze: 0.0016, inscatter: 0.9,
     waterShallow: 0x2f8a80, waterDeep: 0x101a30, foam: 0x9effd8,
     grassRoot: 0x2a3324, grassTip: 0x6e7a4a, grassHeight: 0.5,

@@ -5,7 +5,8 @@
 // Prefab frame (like the outposts'): x right, z front (the front faces south at yaw 0), y up from the base.
 // Solids are TownSolids ([shape 0 box | 1 cylinder, cx, cz, hx, hz, y0, y1, yaw°]); `chest`, `guards` are
 // [x, z] spots; `lookout` is [x, z, y]; `foot` is how far the solids reach from the origin (m); `radius`
-// and `height` bound the mesh; `tris` = [LOD0, LOD1, glow] (the draped floor counted in both LODs).
+// and `height` bound the mesh; `tris` = [LOD0, LOD1, glow] as built in Blender (the draped floor counted in both
+// LODs): the shipped GLB's meshopt pass welds a few more away, so its LOD1 can hold up to 2% fewer.
 // `floors` ([shape 0 box | 1 disc, cx, cz, hx, hz, yaw°]) are the paved floors the client drapes on the
 // ground (the GLB's `<name>_floor` node); no grass grows on them.
 
@@ -26,7 +27,7 @@ export interface WildSitePrefab {
   lookout: readonly [number, number, number];
 }
 
-export const WILD_SITE_PREFABS_VERSION = "9f699574a86b9924";
+export const WILD_SITE_PREFABS_VERSION = "4cb3650ea6bd4a6d";
 
 export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
   {
@@ -248,7 +249,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "a_tollhall", tris: [2080, 1434, 84], height: 6.33, radius: 9.02, foot: 12.31,
+    name: "a_tollhall", tris: [4336, 2134, 84], height: 6.33, radius: 9.02, foot: 12.31,
     chest: [0, -5.6], lookout: [0, 0, 6],
     guards: [[0, -1.5], [-1.3, 2.5], [1.3, -3.5], [-3, 10], [3, 10.5]],
     solids: [
@@ -293,7 +294,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "h_crypt", tris: [2524, 1522, 128], height: 8.95, radius: 8.65, foot: 11.31,
+    name: "h_crypt", tris: [5168, 2336, 128], height: 8.95, radius: 8.65, foot: 11.31,
     chest: [0, -5.1], lookout: [0, 0, 5.6],
     guards: [[0, -1.5], [-1.3, 2.5], [1.3, -3.5], [-3, 9.5], [3, 10]],
     solids: [
@@ -334,7 +335,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     floors: [[0, 0, 0, 8, 6, 0]],
   },
   {
-    name: "m_shelter", tris: [3132, 2062, 108], height: 11, radius: 10.56, foot: 12.31,
+    name: "m_shelter", tris: [4108, 2342, 108], height: 11, radius: 10.56, foot: 12.31,
     chest: [0, -5.6], lookout: [0, 0, 5.8],
     guards: [[0, -1.5], [-1.3, 2.5], [1.3, -3.5], [-3, 10], [3, 10.5]],
     solids: [

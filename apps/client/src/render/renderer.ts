@@ -18,6 +18,7 @@ import { frameCounterDraw, frameCounterTick } from "./frameCounter.ts";
 import { installLeanShadows, type ShadowNodesRenderer } from "./leanShadow.ts";
 import { installShadowPass } from "./shadowPass.ts";
 import { traceGlCalls } from "./glTrace.ts";
+import { installToneMapping } from "./toneMap.ts";
 
 export { TIERS, FEATURES, type Tier, type Feature, type ResolvedSettings };
 
@@ -148,6 +149,8 @@ export async function createRenderer(container: HTMLElement, opts: { onStage?: (
   const tm = flags.get("tonemap");
   renderer.toneMapping = tm === "agx" ? THREE.AgXToneMapping : tm === "aces" ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
+  // Neutral with its toe as a uniform (render/toneMap.ts): the environment softens it by day.
+  installToneMapping(renderer);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   container.appendChild(renderer.domElement);
