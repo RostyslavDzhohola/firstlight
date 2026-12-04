@@ -50,7 +50,7 @@ class MapClient implements ClientSystem {
     this.minimap = new Minimap(game, game.hud.minimapSlot);
     // Stills and journeys: is the ground baked, and lift this body's fog.
     const win = window as unknown as { __fl?: unknown; __flMap?: unknown };
-    if (win.__fl) win.__flMap = { ready: () => mapAtlas.baked === 6, revealAll: () => mapFog.revealAll(this.game.bodyId), share: () => mapFog.share(this.game.bodyId) };
+    if (win.__fl) win.__flMap = { ready: () => mapAtlas.baked === 6, revealAll: () => mapFog.revealAll(this.game.bodyId), share: () => mapFog.share(this.game.bodyId) }; // the open map adds its own (ui/map.ts)
   }
 
   /** Lift the fog round you, and round the pads and wild sites this character already knows. */

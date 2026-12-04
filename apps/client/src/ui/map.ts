@@ -228,6 +228,7 @@ export class MapPanel extends Panel {
     this.offFog = mapAtlas.onFog((b) => {
       if (b === this.game.bodyId) this.requested.version = -1;
     });
+    this.installTestHook();
     const loop = () => {
       if (!this.isOpen) return;
       this.frame();
@@ -270,6 +271,35 @@ export class MapPanel extends Panel {
     this.returnFocus = null;
     super.close(relock);
     if (back?.isConnected && (!held || held === document.body || this.overlay.contains(held))) back.focus({ preventScroll: true });
+  }
+
+  /**
+   * Journeys and stills only (window.__fl exists only under ?e2e): what the open map shows, and a way
+   * to put a marker under the pointer. Joins the map client's `__flMap` (game/MapClient.ts).
+   */
+  private installTestHook() {
+    const win = window as unknown as { __fl?: unknown; __flMap?: Record<string, unknown> };
+    if (!win.__fl) return;
+    const shownNow = (m: MapMarker) => {
+      const body = this.game.bodyId, def = BODIES[body];
+      return !!this.v && markerShown(m, metresPerPixel(this.v, def.radius), def.padLayout === "none", (d) => mapFog.seen(body, d));
+    };
+    Object.assign((win.__flMap ??= {}), {
+      /** Every static marker, and whether it is on the map at this zoom and through the fog. */
+      markers: () => (this.markers ?? []).map((m) => ({ id: m.id, kind: m.kind, label: m.label, shown: shownNow(m) })),
+      /** Centre the open map on a marker; returns where that is in the page (client pixels), or null. */
+      centreOn: (id: string) => {
+        const m = (this.markers ?? []).find((k) => k.id === id);
+        if (!m || !this.v || !this.isOpen) return null;
+        this.setView(mapView(m.dir, this.v.rot, this.v.ppr, this.w, this.h));
+        const r = this.canvas.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      },
+      /** The view: its centre (a unit direction) and ground metres per pixel. */
+      view: () => (this.v ? { c: [...this.v.c], mpp: metresPerPixel(this.v, BODIES[this.game.bodyId].radius) } : null),
+      /** Is the ground image on screen drawn from the whole atlas for this body? */
+      drawn: () => !!this.img && this.img.body === this.game.bodyId && this.img.baked === 6,
+    });
   }
 
   /** The body is being left (QuestClient.dispose): close for good. */
