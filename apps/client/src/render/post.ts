@@ -7,8 +7,8 @@
 
 import * as THREE from "three/webgpu";
 import {
-  abs, cameraFar, cameraNear, cdl, convertToTexture, float, Fn, fract, hue, If, interleavedGradientNoise, luminance, max, mix, mrt, output, pass,
-  perspectiveDepthToViewZ, property, renderGroup, renderOutput, rtt, screenCoordinate, smoothstep, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity,
+  abs, cdl, convertToTexture, float, Fn, fract, hue, If, interleavedGradientNoise, luminance, max, mix, mrt, output, pass,
+  perspectiveDepthToViewZ, property, renderGroup, renderOutput, rtt, screenCoordinate, select, smoothstep, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity,
 } from "three/tsl";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { fxaa } from "three/addons/tsl/display/FXAANode.js";
@@ -140,19 +140,22 @@ const BILATERAL_TAPS: readonly [number, number][] = [
 
 /**
  * One axis (horizontal or vertical) of a 7-tap depth-aware bilateral blur for single-channel AO (#66).
- * Uses linear view-space depth from `perspectiveDepthToViewZ` (no inverse-projection or normal
- * reconstruction) with a Lorentzian depth edge-stop so silhouettes and doorways stay crisp.
+ * Uses linear view-space depth from `perspectiveDepthToViewZ` with the scene camera's near/far
+ * (RTTNode renders with an orthographic QuadMesh camera, so `cameraNear`/`cameraFar` would be 0/1
+ * and produce NaN at sky pixels) and a Lorentzian depth edge-stop so silhouettes stay crisp.
  */
-function bilateralAoAxis(srcTex: any, depthTex: any, horizontal: boolean): any {
+function bilateralAoAxis(srcTex: any, depthTex: any, near: number, far: number, horizontal: boolean): any {
+  const cNear = float(near);
+  const cFar = float(far);
   return Fn(() => {
     const uvNode = uv();
     const centerAo = srcTex.sample(uvNode).r.toVar();
     const centerDepth = depthTex.sample(uvNode).x.toVar();
     const outVal = property("float");
-    If(centerDepth.greaterThanEqual(1.0), () => {
+    If(centerDepth.greaterThanEqual(0.9999), () => {
       outVal.assign(float(1.0));
     }).Else(() => {
-      const z0 = perspectiveDepthToViewZ(centerDepth, cameraNear, cameraFar).abs().toConst();
+      const z0 = perspectiveDepthToViewZ(centerDepth, cNear, cFar).abs().toConst();
       const invSigmaZ = float(1.0).div(max(z0.mul(0.035), float(0.08))).toConst();
       const invRes = vec2(1.0).div(vec2(textureSize(srcTex) as any)).toConst();
       const step = (horizontal ? vec2(invRes.x, 0.0) : vec2(0.0, invRes.y)).toConst();
@@ -162,9 +165,10 @@ function bilateralAoAxis(srcTex: any, depthTex: any, horizontal: boolean): any {
         const suv = uvNode.add(step.mul(k));
         const sAo = srcTex.sample(suv).r;
         const sD = depthTex.sample(suv).x;
-        const sZ = perspectiveDepthToViewZ(sD, cameraNear, cameraFar).abs();
+        const sZ = perspectiveDepthToViewZ(sD, cNear, cFar).abs();
         const dz = abs(sZ.sub(z0)).mul(invSigmaZ);
-        const w = float(ws).div(float(1.0).add(dz.mul(dz)));
+        const geo = select(sD.lessThan(0.9999), float(ws), float(0.0));
+        const w = geo.div(float(1.0).add(dz.mul(dz)));
         sum.addAssign(sAo.mul(w));
         wSum.addAssign(w);
       }
@@ -198,9 +202,12 @@ export function buildPost(scene: THREE.Scene, camera: THREE.Camera, s: ResolvedS
     const mode = aoOverride?.denoise ?? AO_DENOISE;
     if (!s.on.traa && mode !== "off") {
       if (mode === "bilateral") {
+        const cam = camera as THREE.PerspectiveCamera;
+        const near = cam.near || 0.3;
+        const far = cam.far || 6000;
         const rtOpts = { resolutionScale: aoNode.resolutionScale, depthBuffer: false, format: THREE.RedFormat, type: THREE.UnsignedByteType } as any;
-        const passH = rtt(bilateralAoAxis(aoNode.getTextureNode(), depth, true), null, null, rtOpts);
-        const passV = rtt(bilateralAoAxis(passH, depth, false), null, null, rtOpts);
+        const passH = rtt(bilateralAoAxis(aoNode.getTextureNode(), depth, near, far, true), null, null, rtOpts);
+        const passV = rtt(bilateralAoAxis(passH, depth, near, far, false), null, null, rtOpts);
         disposables.push(passH, passV);
         occ = (passV as any).r;
       } else {
