@@ -7,8 +7,8 @@
 
 import * as THREE from "three/webgpu";
 import {
-  cdl, convertToTexture, float, rtt, fract, hue, interleavedGradientNoise, luminance, mix, mrt, output, pass, renderOutput,
-  screenCoordinate, smoothstep, time, uniform, vec2, vec3, vec4, velocity, renderGroup,
+  abs, cameraFar, cameraNear, cdl, convertToTexture, float, Fn, fract, hue, If, interleavedGradientNoise, luminance, max, mix, mrt, output, pass,
+  perspectiveDepthToViewZ, property, renderGroup, renderOutput, rtt, screenCoordinate, smoothstep, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity,
 } from "three/tsl";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { fxaa } from "three/addons/tsl/display/FXAANode.js";
@@ -114,11 +114,14 @@ export interface PostBuild {
 }
 
 /**
- * Where GTAO's denoise runs when TRAA is off (#66): "full" inline in the full-resolution composite
- * (three's way: 16 taps, each rebuilding a normal from depth, per screen pixel), "ao" into a target at
- * the AO's own resolution and upsampled, "off" raw GTAO (bench only: it is noisy).
+ * Where GTAO's denoise runs when TRAA is off (#66):
+ * - "bilateral" (shipped): 2-pass separable 7-tap depth-aware bilateral blur into R8Unorm targets at
+ *   the AO's own resolution (no per-tap normal reconstruction, sampled bilinearly once by bloom & composite).
+ * - "ao": three's 16-tap DenoiseNode into a target at the AO's resolution.
+ * - "full": three's 16-tap DenoiseNode inline in the full-resolution composite (old default).
+ * - "off": raw GTAO (bench only: it is noisy).
  */
-export type AoDenoise = "full" | "ao" | "off";
+export type AoDenoise = "full" | "ao" | "bilateral" | "off";
 
 /** Bench-only GTAO override (`?bench=passes`, #52, #66): sample count, resolution scale, denoise. */
 export interface AoOverride {
@@ -127,8 +130,49 @@ export interface AoOverride {
   denoise?: AoDenoise;
 }
 
-/** The denoise the tiers ship with (D-metrics-6). */
-export const AO_DENOISE: AoDenoise = "full";
+/** The denoise the tiers ship with (#66). */
+export const AO_DENOISE: AoDenoise = "bilateral";
+
+/** Spatial weights for one axis of the 7-tap separable bilateral AO denoise (center weight 1.0). */
+const BILATERAL_TAPS: readonly [number, number][] = [
+  [-3, 0.22], [-2, 0.5], [-1, 0.85], [1, 0.85], [2, 0.5], [3, 0.22],
+];
+
+/**
+ * One axis (horizontal or vertical) of a 7-tap depth-aware bilateral blur for single-channel AO (#66).
+ * Uses linear view-space depth from `perspectiveDepthToViewZ` (no inverse-projection or normal
+ * reconstruction) with a Lorentzian depth edge-stop so silhouettes and doorways stay crisp.
+ */
+function bilateralAoAxis(srcTex: any, depthTex: any, horizontal: boolean): any {
+  return Fn(() => {
+    const uvNode = uv();
+    const centerAo = srcTex.sample(uvNode).r.toVar();
+    const centerDepth = depthTex.sample(uvNode).x.toVar();
+    const outVal = property("float");
+    If(centerDepth.greaterThanEqual(1.0), () => {
+      outVal.assign(float(1.0));
+    }).Else(() => {
+      const z0 = perspectiveDepthToViewZ(centerDepth, cameraNear, cameraFar).abs().toConst();
+      const invSigmaZ = float(1.0).div(max(z0.mul(0.035), float(0.08))).toConst();
+      const invRes = vec2(1.0).div(vec2(textureSize(srcTex) as any)).toConst();
+      const step = (horizontal ? vec2(invRes.x, 0.0) : vec2(0.0, invRes.y)).toConst();
+      const sum = centerAo.toVar();
+      const wSum = float(1.0).toVar();
+      for (const [k, ws] of BILATERAL_TAPS) {
+        const suv = uvNode.add(step.mul(k));
+        const sAo = srcTex.sample(suv).r;
+        const sD = depthTex.sample(suv).x;
+        const sZ = perspectiveDepthToViewZ(sD, cameraNear, cameraFar).abs();
+        const dz = abs(sZ.sub(z0)).mul(invSigmaZ);
+        const w = float(ws).div(float(1.0).add(dz.mul(dz)));
+        sum.addAssign(sAo.mul(w));
+        wSum.addAssign(w);
+      }
+      outVal.assign(sum.div(wSum));
+    });
+    return vec4(outVal, outVal, outVal, 1.0);
+  })();
+}
 
 /** Build the pipeline's output node for the given settings. */
 export function buildPost(scene: THREE.Scene, camera: THREE.Camera, s: ResolvedSettings, photo = false, aoOverride: AoOverride | null = null): PostBuild {
@@ -153,14 +197,22 @@ export function buildPost(scene: THREE.Scene, camera: THREE.Camera, s: ResolvedS
     let occ: any = aoNode.getTextureNode().r;
     const mode = aoOverride?.denoise ?? AO_DENOISE;
     if (!s.on.traa && mode !== "off") {
-      const dn = denoise(aoNode.getTextureNode(), depth, null as unknown as THREE.Node, camera);
-      disposables.push(dn);
-      if (mode === "ao") {
-        // Denoise once per AO texel, not per screen pixel: a target at the AO's scale, sampled bilinearly.
-        const t = rtt(dn as any, null, null, { resolutionScale: aoNode.resolutionScale } as any);
-        disposables.push(t);
-        occ = (t as any).r;
-      } else occ = (dn as any).r;
+      if (mode === "bilateral") {
+        const rtOpts = { resolutionScale: aoNode.resolutionScale, depthBuffer: false, format: THREE.RedFormat, type: THREE.UnsignedByteType } as any;
+        const passH = rtt(bilateralAoAxis(aoNode.getTextureNode(), depth, true), null, null, rtOpts);
+        const passV = rtt(bilateralAoAxis(passH, depth, false), null, null, rtOpts);
+        disposables.push(passH, passV);
+        occ = (passV as any).r;
+      } else {
+        const dn = denoise(aoNode.getTextureNode(), depth, null as unknown as THREE.Node, camera);
+        disposables.push(dn);
+        if (mode === "ao") {
+          // Denoise once per AO texel, not per screen pixel: an R8 target at the AO's scale, sampled bilinearly.
+          const t = rtt(dn as any, null, null, { resolutionScale: aoNode.resolutionScale, depthBuffer: false, format: THREE.RedFormat, type: THREE.UnsignedByteType } as any);
+          disposables.push(t);
+          occ = (t as any).r;
+        } else occ = (dn as any).r;
+      }
     }
     color = vec4(color.rgb.mul(mix(float(1), occ, postUniforms.aoStrength)), color.a);
   }
