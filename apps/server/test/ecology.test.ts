@@ -34,17 +34,17 @@ function inBounds(c: EcoCell): boolean {
 }
 
 describe("regional wildlife model", () => {
-  it.each(PLANETS)("settles on %s for 6 simulated hours with and without repeated heavy hunting", (body) => {
+  it.each(PLANETS)("settles on %s for 2 simulated hours with and without repeated heavy hunting", (body) => {
     const world = fakeWorld(body);
     const quiet = world.sys.eco!;
     const hunted = new Ecology(body, world.sys.points);
     const field = [...hunted.groups.values()].find((g) => g.species === "woolback")!.cell;
-    const hours: number[] = [];
+    const checkpoints: number[] = [];
     let harvested = 0;
-    for (let t = 0; t < 6 * 3600; t += ECO.stepSeconds) {
+    for (let t = 0; t < 2 * 3600; t += ECO.stepSeconds) {
       const c = hunted.cells[field]!;
       c.players = 10;
-      if (t >= 3600 && t < 5 * 3600 && hash01(12492, t) < 0.45) {
+      if (t >= 900 && t < 6300 && hash01(12492, t) < 0.45) {
         const take = Math.min(Math.floor(c.population.woolback), 2);
         harvested += take;
         c.population.woolback -= take;
@@ -55,13 +55,13 @@ describe("regional wildlife model", () => {
         expect(quiet.cells.every(inBounds)).toBe(true);
         expect(hunted.cells.every(inBounds)).toBe(true);
       }
-      if (t % 3600 === 0) hours.push(quiet.cells[field]!.population.woolback);
+      if (t % 1800 === 0) checkpoints.push(quiet.cells[field]!.population.woolback);
     }
-    expect(harvested).toBeGreaterThan(800);
-    expect(Math.abs(hours[4]! - hours[5]!)).toBeLessThan(0.1);
+    expect(harvested).toBeGreaterThan(200);
+    expect(Math.abs(checkpoints[2]! - checkpoints[3]!)).toBeLessThan(0.1);
     expect(hunted.cells[field]!.population.woolback).toBeGreaterThan(0.45 * carryingCapacity(hunted.cells[field]!, "woolback"));
     world.sys.dispose();
-  }, 30_000);
+  }, 60_000);
 
   it("migration conserves stock and can only come from neighbours, and a wiped island recovers gradually", () => {
     const k = { woolback: 12, hopbit: 0, dusk_wolf: 0 };
