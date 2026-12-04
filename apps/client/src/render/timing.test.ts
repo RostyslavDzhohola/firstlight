@@ -371,6 +371,38 @@ describe("resolution ladder", () => {
     }
   });
 
+  it.each(["sum", "union"] as const)("recovers after 120 → 60 Hz with trusted %s timing", (source) => {
+    const ladder = new ResolutionLadder();
+    ladder.hasGpuTimer = true;
+    let t = 1000;
+    function play(seconds: number, hz: number, gpu: number | null, mixed = false) {
+      const end = t + seconds * 1000;
+      for (let i = 0; t < end; i++) {
+        const ms = (1000 / hz) * (mixed && i % 5 === 0 ? 2 : 1);
+        t += ms;
+        ladder.sample(t, ms, gpu === null ? null : [gpu], 12, source);
+      }
+    }
+    play(8, 120, 5);
+    play(4.5, 30, 22);
+    expect(ladder.index).toBe(1);
+
+    play(20, 60, 5);
+    expect(ladder.index).toBe(1); // Hold-off still applies after learning the new cadence.
+    play(18, 60, 5);
+    expect(ladder.index).toBe(0);
+
+    play(4.5, 30, 22);
+    expect(ladder.index).toBe(1);
+    play(40, 50, null);
+    expect(ladder.index).toBe(1); // Presentation intervals alone cannot establish a slower cadence.
+    play(40, 50, 5, true);
+    play(10, 50, 5);
+    expect(ladder.index).toBe(1); // Mixed cadence cannot count toward the steady windows.
+    play(10, 50, 5);
+    expect(ladder.index).toBe(0);
+  });
+
   it("holds a steady 50 Hz stream even with a trusted over-budget GPU timer", () => {
     const ladder = new ResolutionLadder();
     ladder.hasGpuTimer = true;

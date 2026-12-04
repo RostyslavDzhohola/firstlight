@@ -62,6 +62,35 @@ function build(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE
   return { vertex: b.vertexShader, fragment: b.fragmentShader, uniforms: new Set((b.uniforms.fragment as { node: unknown }[]).map((u) => u.node)) };
 }
 
+function expectBilateralTaps(fragment: string, webgpu: boolean) {
+  const samples = webgpu
+    ? /textureSampleLevel\(\s*\w+,\s*\w+,\s*(\w+),\s*0\.0\s*\)/g
+    : /textureLod\(\s*nodeUniform\d+,\s*(\w+),\s*0\.0\s*\)/g;
+  const gathers = webgpu
+    ? /textureGather\(\s*\w+,\s*\w+,\s*(\w+)\s*\)/g
+    : /tsl_textureGather\(\s*0,\s*nodeUniform\d+,\s*(\w+),/g;
+  // GLSL's generated Y-flip copies the input into temporaries. Trace the unflipped
+  // assignment back to the original tap so its coordinate can be compared to the gather.
+  const input = (coord: string): string => {
+    const alias = fragment.match(new RegExp(`\\b${coord} = (\\w+);`))?.[1];
+    return alias ? input(alias) : coord;
+  };
+  const tapCoords = [...fragment.matchAll(samples)].map(([, coord]) => input(coord!));
+  expect(tapCoords).toEqual([...fragment.matchAll(gathers)].map(([, coord]) => input(coord!)));
+  expect(tapCoords).toHaveLength(7);
+  expect(tapCoords[0]).toMatch(/^nodeVarying\d+$/);
+  expect(new Set(tapCoords).size).toBe(7);
+  for (const [i, offset] of [-3, -2, -1, 1, 2, 3].entries()) {
+    expect(fragment).toMatch(new RegExp(`\\b${tapCoords[i + 1]} = clamp\\( \\( ${tapCoords[0]} \\+ .*\\( ${offset}\\.0 \\)`));
+  }
+}
+
+function expectGatherSamplers(wgsl: string) {
+  for (const [, sampler] of wgsl.matchAll(/textureGather\(\s*\w+,\s*(\w+),/g)) {
+    expect(wgsl).toContain(`var ${sampler} : sampler;`);
+  }
+}
+
 /**
  * Derivatives (dpdx/dpdy/fwidth) inside if/else/loops are undefined in divergent quads (three turns
  * the WGSL uniformity error off on Chrome/Safari, so it would compile but shimmer). Returns offending lines.
@@ -385,6 +414,10 @@ for (const backendName of ["webgpu", "webgl2"] as const) {
       expectClean(outputShader);
       expect(outputShader.fragment).toMatch(/if\s*\(.*<\s*1\.0\s*\)/);
       expect(outputShader.fragment).toMatch(/<=\s*3\.0/);
+      const gatherCalls = backendName === "webgpu" ? /\btextureGather\(/g : /\btsl_textureGather\(\s*0,/g;
+      expect(outputShader.fragment.match(gatherCalls)).toHaveLength(4);
+      expect(outputShader.fragment).toMatch(backendName === "webgpu" ? /\btextureLoad\(/ : /\btexelFetch\(/);
+      if (backendName === "webgpu") expectGatherSamplers(outputShader.fragment);
       const disposed: THREE.RenderTarget[] = [];
       expect(post.aoBlurPasses).toHaveLength(2);
       const frame = { renderer: { getDrawingBufferSize: (v: THREE.Vector2) => v.set(1802, 1165) } } as unknown as THREE.NodeFrame;
@@ -401,11 +434,10 @@ for (const backendName of ["webgpu", "webgl2"] as const) {
         target.addEventListener("dispose", () => disposed.push(target));
         const shader = build(renderer, scene, inner.camera, inner);
         expectClean(shader);
+        expectBilateralTaps(shader.fragment, backendName === "webgpu");
         if (backendName === "webgpu") {
-          expect(shader.fragment).toContain("textureSampleLevel(");
           expect(shader.fragment).not.toMatch(/\btextureSample\(/);
-        } else {
-          expect(shader.fragment).toContain("textureLod(");
+          expectGatherSamplers(shader.fragment);
         }
       }
       post.dispose();

@@ -222,7 +222,7 @@ const UP_HOLD_INITIAL = 30_000;
 const UP_HOLD_MAX = 480_000;
 /**
  * "At vsync" (D-view-4): a window's frame-time median within 5% + 0.3 ms of the display's frame
- * interval, estimated from repeatable fast frames (rAF can't run faster than the display).
+ * interval, estimated from repeatable fast frames or stable slower frames with GPU headroom.
  */
 const VSYNC_TOLERANCE = 0.05;
 const VSYNC_SLACK_MS = 0.3;
@@ -234,12 +234,13 @@ const MISSED_REFRESH_SHARE = 0.08;
 const STEADY_MAX_MISS_SHARE = 0.05;
 /** A consistently slow start can hide the refresh cadence. Still catch it below about 45 fps. */
 const SLOW_START_MS = 22;
+const SLOWER_CADENCE_WINDOWS = 3;
 
 /**
  * Runtime resolution ladder over ≥ 2 s windows (a window stays open until it has at least
  * 5 frames, so it keeps adapting at very low frame rates).
  * - With a GPU timer: slow = GPU p50 over 1.15× the tier budget while frames also miss refresh.
- *   Fast = GPU p50 under 0.6× the budget. Steps up after 4 fast windows.
+ *   Fast = GPU p50 under 0.6× the budget at the learned cadence. Steps up after 4 fast windows.
  * - Without one, rAF time is vsync-limited and can't show headroom. It only steps down.
  * - With an untrusted one (gpuPlausible failed: the M1), it steps down the same way, and makes a
  *   trial up-step after the hold-off and 4 windows at vsync (median within 5% + 0.3 ms of the
@@ -282,9 +283,9 @@ export class ResolutionLadder {
   /** Steady windows in a row (untrusted timer), and windows a trial up-step still has to pass. */
   private steady = 0;
   private probation = 0;
-  /** The fastest refresh cadence observed in consecutive windows. */
+  /** The learned presentation interval. */
   private vsyncMs = Infinity;
-  private fasterCandidateMs = Infinity;
+  private cadenceCandidate: { ms: number; windows: number } | null = null;
   /** Trial up-steps this session (untrusted timer): taken, kept after probation, reverted. */
   readonly trials = { taken: 0, kept: 0, reverted: 0 };
   onChange: (() => void) | null = null;
@@ -306,6 +307,7 @@ export class ResolutionLadder {
     if (on === this.isSuspended) return;
     this.isSuspended = on;
     this.slow = this.fast = this.steady = 0;
+    this.cadenceCandidate = null;
     this.clearWindow(0);
     if (on) {
       this.heldIndex = this.index;
@@ -320,7 +322,7 @@ export class ResolutionLadder {
 
   resetMeasurement() {
     this.slow = this.fast = this.steady = 0;
-    this.fasterCandidateMs = Infinity;
+    this.cadenceCandidate = null;
     this.graceFromNext = true;
     this.clearWindow(0);
   }
@@ -338,6 +340,7 @@ export class ResolutionLadder {
     this.upHold = UP_HOLD_INITIAL;
     this.lastUpAt = -Infinity;
     this.slow = this.fast = this.steady = this.probation = 0;
+    this.cadenceCandidate = null;
     this.clearWindow(0);
   }
 
@@ -367,6 +370,7 @@ export class ResolutionLadder {
       this.index = next;
       this.heldIndex = next; // an explicit step under the menu is the rung to come back to
       this.slow = this.fast = this.steady = this.probation = 0;
+      this.cadenceCandidate = null;
       this.cooldownUntil = now + 3000;
       this.clearWindow(now);
       this.onChange?.();
@@ -392,15 +396,30 @@ export class ResolutionLadder {
       return;
     }
     const sorted = this.frames.sort((a, b) => a - b);
-    const rafP50 = sorted[Math.round(0.5 * (sorted.length - 1))]!;
-    const candidate = sorted[Math.round(0.25 * (sorted.length - 1))]!;
+    const interval = (p: number) => sorted[Math.round(p * (sorted.length - 1))]!;
+    const rafP50 = interval(0.5);
+    const untrustedSum = source === "sum" && this.gpuUntrusted;
+    let gpuP50 = this.hasGpuTimer && !untrustedSum && this.gpu.length >= 3 ? percentile(this.gpu, 0.5) : null;
+    if (source === "sum" && gpuP50 !== null && !gpuPlausible(gpuP50, rafP50)) {
+      this.gpuUntrusted = true;
+      gpuP50 = null;
+    }
+    const hasHeadroom = gpuP50 !== null && gpuP50 < targetMs * 0.6;
+    const candidate = interval(0.25);
     const tolerance = candidate * VSYNC_TOLERANCE + VSYNC_SLACK_MS;
-    if (candidate + tolerance < this.vsyncMs) {
-      if (Math.abs(candidate - this.fasterCandidateMs) <= tolerance) {
+    const faster = candidate + tolerance < this.vsyncMs;
+    // A refresh-rate switch can lengthen presentation intervals even with a cheap GPU frame.
+    // Require a tightly clustered playable cadence and trusted headroom throughout the streak.
+    const slower = candidate - tolerance > this.vsyncMs && hasHeadroom && rafP50 <= SLOW_START_MS
+      && interval(0.05) >= candidate - tolerance && interval(0.95) <= candidate + tolerance;
+    if (faster || slower) {
+      if (this.cadenceCandidate === null || Math.abs(candidate - this.cadenceCandidate.ms) > tolerance) {
+        this.cadenceCandidate = { ms: candidate, windows: 1 };
+      } else if (++this.cadenceCandidate.windows >= (faster ? 2 : SLOWER_CADENCE_WINDOWS)) {
         this.vsyncMs = candidate;
-        this.fasterCandidateMs = Infinity;
-      } else this.fasterCandidateMs = candidate;
-    } else this.fasterCandidateMs = Infinity;
+        this.cadenceCandidate = null;
+      }
+    } else this.cadenceCandidate = null;
     const cadence = Number.isFinite(this.vsyncMs) ? this.vsyncMs : candidate;
     const missedCutoff = cadence * 1.25;
     let missed = 0;
@@ -409,12 +428,6 @@ export class ResolutionLadder {
     // A stable lower cadence at ~50–60 fps (e.g. 60 on 120 Hz) is playable. A mix of on-time and
     // late frames detects judder even when the median alone shows the higher cadence.
     const struggling = rafP50 > SLOW_START_MS || (missedShare >= MISSED_REFRESH_SHARE && missedShare <= 0.95);
-    const untrustedSum = source === "sum" && this.gpuUntrusted;
-    let gpuP50 = this.hasGpuTimer && !untrustedSum && this.gpu.length >= 3 ? percentile(this.gpu, 0.5) : null;
-    if (source === "sum" && gpuP50 !== null && !gpuPlausible(gpuP50, rafP50)) {
-      this.gpuUntrusted = true;
-      gpuP50 = null;
-    }
     this.clearWindow(now);
     const steady = !struggling && rafP50 <= cadence * (1 + VSYNC_TOLERANCE) + VSYNC_SLACK_MS && missedShare < STEADY_MAX_MISS_SHARE;
     if (this.probation > 0) {
@@ -427,15 +440,8 @@ export class ResolutionLadder {
       } else if (--this.probation === 0) this.trials.kept++;
       return;
     }
-    let isSlow: boolean;
-    let isFast: boolean;
-    if (gpuP50 !== null) {
-      isSlow = gpuP50 > targetMs * 1.15 && struggling;
-      isFast = gpuP50 < targetMs * 0.6 && steady;
-    } else {
-      isSlow = struggling;
-      isFast = false;
-    }
+    const isSlow = struggling && (gpuP50 === null || gpuP50 > targetMs * 1.15);
+    const isFast = hasHeadroom && steady;
     if (isSlow) {
       this.fast = this.steady = 0;
       if (++this.slow >= 2) {
@@ -462,6 +468,7 @@ export class ResolutionLadder {
 
   private stepUp(now: number) {
     this.index--;
+    this.cadenceCandidate = null;
     this.lastUpAt = now;
     this.cooldownUntil = now + 4000;
     this.onChange?.();
@@ -470,6 +477,7 @@ export class ResolutionLadder {
   /** `failedTrial`: a trial up-step's probation failed (however long a menu paused it). */
   private stepDown(now: number, failedTrial = false) {
     this.index++;
+    this.cadenceCandidate = null;
     this.cooldownUntil = now + 3000;
     // An up-step that didn't hold: back off twice as long next time.
     if (failedTrial || now - this.lastUpAt < this.upHold) this.upHold = Math.min(UP_HOLD_MAX, this.upHold * 2);

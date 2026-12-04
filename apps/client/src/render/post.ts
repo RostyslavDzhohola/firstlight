@@ -7,7 +7,7 @@
 
 import * as THREE from "three/webgpu";
 import {
-  abs, cdl, convertToTexture, float, floor, Fn, fract, hue, If, interleavedGradientNoise, luminance, max, mix, mrt, nodeObject, orthographicDepthToViewZ,
+  abs, cdl, convertToTexture, float, floor, Fn, fract, hue, If, interleavedGradientNoise, ivec2, luminance, max, min, mix, mrt, nodeObject, orthographicDepthToViewZ,
   output, pass, perspectiveDepthToViewZ, reference, renderGroup, renderOutput, rtt, screenCoordinate, select, smoothstep, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity,
 } from "three/tsl";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
@@ -175,23 +175,50 @@ function aoDepthWeight(delta: THREE.Node<"float">) {
   return float(1).div(delta.mul(delta).add(1));
 }
 
+function sampleLevelZero(src: THREE.TextureNode, at: THREE.Node<"vec2">) {
+  // In r186, PassTextureNode.clone() drops the UV when .level() clones a sampled node again.
+  const sampled = src.sample(at);
+  sampled.levelNode = float(0);
+  return sampled;
+}
+
+function sampleSceneDepth(depth: THREE.TextureNode, at: THREE.Node<"vec2">) {
+  const size = vec2(textureSize(depth) as unknown as THREE.Node<"uvec2">).toConst();
+  const pixel = ivec2(floor(at.mul(size)).clamp(vec2(0), size.sub(1)));
+  return depth.load(pixel).r;
+}
+
+/** Match GTAONode.setup: a reduced-resolution texel belongs to the nearest of its four depths. */
+function aoDepthFootprint(depth: THREE.TextureNode, scale: number) {
+  return (at: THREE.Node<"vec2">) => {
+    if (scale >= 1) return sampleSceneDepth(depth, at);
+    const gather = depth.gather().sample(at);
+    // r186 otherwise shares the samplerless binding of an exact depth read in the resolve.
+    gather.getUniformHash = () => gather.value.uuid + ":ao-gather";
+    const g = gather.toConst();
+    return min(min(g.x, g.y), min(g.z, g.w));
+  };
+}
+
 /** A seven-tap bilateral blur on one axis, with no implicit derivatives in the depth branch. */
-function bilateralAoAxis(src: THREE.TextureNode, depth: THREE.TextureNode, viewDepth: ReturnType<typeof aoViewDepth>, horizontal: boolean) {
+function bilateralAoAxis(src: THREE.TextureNode, texelDepth: ReturnType<typeof aoDepthFootprint>, viewDepth: ReturnType<typeof aoViewDepth>, horizontal: boolean) {
   return Fn(() => {
     const at = uv();
-    const d0 = depth.sample(at).level(float(0)).r.toVar();
+    const d0 = texelDepth(at).toConst();
     const result = float(1).toVar();
     If(d0.lessThan(float(1)), () => {
       const z0 = viewDepth(d0).toConst();
       const invRes = vec2(1).div(vec2(textureSize(src) as unknown as THREE.Node<"uvec2">)).toConst();
+      const first = invRes.mul(0.5).toConst();
       const step = (horizontal ? vec2(invRes.x, 0) : vec2(0, invRes.y)).toConst();
-      const sum = src.sample(at).level(float(0)).r.toVar();
+      const sum = sampleLevelZero(src, at).r.toVar();
       const weights = float(1).toVar();
       for (const [offset, spatial] of BILATERAL_TAPS) {
-        const tap = at.add(step.mul(offset));
-        const d = depth.sample(tap).level(float(0)).r.toConst();
+        // Clamp to the AO texel center before reading either texture, including at odd sizes.
+        const tap = at.add(step.mul(offset)).clamp(first, first.oneMinus()).toConst();
+        const d = texelDepth(tap).toConst();
         const w = select(d.lessThan(float(1)), aoDepthWeight(aoDepthDelta(z0, viewDepth(d))).mul(spatial), 0).toConst();
-        sum.addAssign(src.sample(tap).level(float(0)).r.mul(w));
+        sum.addAssign(sampleLevelZero(src, tap).r.mul(w));
         weights.addAssign(w);
       }
       result.assign(sum.div(weights));
@@ -200,31 +227,31 @@ function bilateralAoAxis(src: THREE.TextureNode, depth: THREE.TextureNode, viewD
   })();
 }
 
-/** Bilinear footprint at actual AO texel centers, with full-res depth at the destination and taps. */
-function resolveBilateralAo(src: THREE.TextureNode, depth: THREE.TextureNode, viewDepth: ReturnType<typeof aoViewDepth>) {
+/** Bilinear footprint at actual AO texel centers, with exact scene depth at the destination. */
+function resolveBilateralAo(src: THREE.TextureNode, depth: THREE.TextureNode, texelDepth: ReturnType<typeof aoDepthFootprint>, viewDepth: ReturnType<typeof aoViewDepth>) {
   return Fn(() => {
     const at = uv();
-    const d0 = depth.sample(at).level(float(0)).r.toVar();
+    const d0 = sampleSceneDepth(depth, at).toConst();
     const result = float(1).toVar();
     If(d0.lessThan(float(1)), () => {
       const z0 = viewDepth(d0).toConst();
       const size = vec2(textureSize(src) as unknown as THREE.Node<"uvec2">).toConst();
       const grid = at.mul(size).sub(0.5).toConst();
-      const base = floor(grid).add(0.5).toConst();
+      const base = floor(grid).toConst();
       const f = fract(grid).toConst();
       const sum = float(0).toVar();
       const weights = float(0).toVar();
       for (const y of [0, 1]) {
         for (const x of [0, 1]) {
-          const tap = base.add(vec2(x, y)).div(size);
-          const d = depth.sample(tap).level(float(0)).r.toConst();
+          const tap = base.add(vec2(x, y)).clamp(vec2(0), size.sub(1)).add(0.5).div(size).toConst();
+          const d = texelDepth(tap).toConst();
           const spatial = (x ? f.x : f.x.oneMinus()).mul(y ? f.y : f.y.oneMinus());
           const delta = aoDepthDelta(z0, viewDepth(d)).toConst();
           // A thin foreground surface can miss every low-resolution tap. In that case keep AO
           // neutral instead of normalizing the tiny weights of unrelated surfaces back up to one.
           const sameSurface = d.lessThan(float(1)).and(delta.lessThanEqual(float(3)));
           const w = select(sameSurface, spatial.mul(aoDepthWeight(delta)), 0).toConst();
-          sum.addAssign(src.sample(tap).level(float(0)).r.mul(w));
+          sum.addAssign(sampleLevelZero(src, tap).r.mul(w));
           weights.addAssign(w);
         }
       }
@@ -260,11 +287,12 @@ export function buildPost(scene: THREE.Scene, camera: THREE.Camera, s: ResolvedS
     if (!s.on.traa && mode !== "off") {
       if (mode === "bilateral") {
         const viewDepth = aoViewDepth(camera);
-        const passH = nodeObject(new AoBlurTarget(bilateralAoAxis(aoNode.getTextureNode(), depth, viewDepth, true), aoNode.resolutionScale));
-        const passV = nodeObject(new AoBlurTarget(bilateralAoAxis(passH, depth, viewDepth, false), aoNode.resolutionScale));
+        const texelDepth = aoDepthFootprint(depth, aoNode.resolutionScale);
+        const passH = nodeObject(new AoBlurTarget(bilateralAoAxis(aoNode.getTextureNode(), texelDepth, viewDepth, true), aoNode.resolutionScale));
+        const passV = nodeObject(new AoBlurTarget(bilateralAoAxis(passH, texelDepth, viewDepth, false), aoNode.resolutionScale));
         disposables.push(passH, passV);
         aoBlurPasses.push(passH, passV);
-        occ = resolveBilateralAo(passV, depth, viewDepth);
+        occ = resolveBilateralAo(passV, depth, texelDepth, viewDepth);
       } else {
         const dn = denoise(aoNode.getTextureNode(), depth, null as unknown as THREE.Node, camera);
         disposables.push(dn);
