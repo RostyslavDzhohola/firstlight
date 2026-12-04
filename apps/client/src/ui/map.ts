@@ -43,6 +43,8 @@ const unit = (x: number, y: number, z: number): V3 => {
  * up close, portals and undiscovered pads' names at mid zoom, region names while a region
  * is wide enough to carry one. Pads, places, peaks, lakes, lairs, missions and the waypoint show always.
  */
+/** Marker kinds the fog hides until you have been near them (D-map-6). */
+const FOGGED: ReadonlySet<string> = new Set(["place", "town", "peak", "lake", "lair"]);
 const areaName = (k: LabelKind) => k === "region" || k === "water" || k === "lava";
 const ZOOM = { people: 1.1, places: 3.2, newPads: 3.6, regions: 1.7, regionsNear: 0.3 };
 
@@ -641,7 +643,7 @@ export class MapPanel extends Panel {
     let best: Hit | null = null, bestD = 13;
     for (const m of this.markers ?? []) {
       const s = project(v, m.dir, this.p);
-      if (s.z <= 0) continue;
+      if (s.z <= 0 || (FOGGED.has(m.kind) && !mapFog.seen(this.game.bodyId, m.dir))) continue; // a name under the veil stays unknown
       const d = Math.hypot(s.x - x, s.y - y);
       if (d < bestD) {
         bestD = d;
