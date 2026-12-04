@@ -71,12 +71,12 @@ const SHOTS: Partial<Record<BodyId, Shot[]>> = {
   ],
   lumen: [
     { name: "observatory-front", site: "stillwater_observatory", from: [4, 19], at: [0, 0, 2.5] },
-    { name: "observatory-corner", site: "stillwater_observatory", from: [17, -15], at: [0, 0, 2.5] },
+    { name: "observatory-corner", site: "stillwater_observatory", from: [-14, 13], at: [0, 0, 2.5] },
   ],
   scoria: [
-    { name: "foundry-front", site: "dead_foundry", from: [5, 24], at: [0, 0, 3] },
-    { name: "foundry-corner", site: "dead_foundry", from: [22, -19], at: [0, 0, 3] },
-    { name: "spireshrine", site: "spire_shrine", from: [10, 15], at: [0, 0, 3] },
+    { name: "foundry-front", site: "dead_foundry", from: [3, 17], at: [0, 0, 3] },
+    { name: "foundry-corner", site: "dead_foundry", from: [-15, 13], at: [0, 0, 3] },
+    { name: "spireshrine", site: "spire_shrine", from: [8, 13], at: [0, 0, 3] },
   ],
 };
 
@@ -160,6 +160,7 @@ for (const [body, shots] of Object.entries(SHOTS) as [BodyId, Shot[]][]) {
           const g = (window as unknown as { __game: GameHandle }).__game;
           g.photo.enter(g.ctx.camera);
         });
+        await quiet(stand);
         await page.waitForTimeout(2500);
         rebuilds.push("photo on");
         await page.screenshot({ path: path.join(OUT, `light-${s.name}-${TAG}-photo.png`) });
@@ -167,6 +168,7 @@ for (const [body, shots] of Object.entries(SHOTS) as [BodyId, Shot[]][]) {
           const g = (window as unknown as { __game: GameHandle }).__game;
           g.photo.exit(g.ctx.camera);
         });
+        await quiet(stand);
         await page.waitForTimeout(2500);
         rebuilds.push("photo off");
         await page.screenshot({ path: path.join(OUT, `light-${s.name}-${TAG}-rebuilt.png`) });
