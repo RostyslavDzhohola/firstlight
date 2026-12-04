@@ -162,7 +162,7 @@ export function openSettings(game: Game, host: HTMLElement, back: () => void, es
     const rsIn = range(rs, "fl-rs", 50, 100, 1, Math.round(Math.min(1, scale) * 100));
     rsIn.addEventListener("input", () => (rsOut.textContent = `${rsIn.value}%`));
     rsIn.addEventListener("change", () => {
-      ctx.setRenderScale(Number(rsIn.value) / 100);
+      ctx.setRenderScale(Number(rsIn.value) / 100, "settings");
       flashSaved();
     });
     el("div", "fl-setting__hint", rs, `Tier default ${Math.round(s.renderScale * 100)}%. Drops automatically to 79 / 62 / 50% if frames get slow.`);

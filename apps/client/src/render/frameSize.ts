@@ -33,11 +33,13 @@ export interface PixelRatioInput {
   dpr: number;
   dprCap: number;
   renderScale: number;
-  /** Tier internal pixel cap (ignored when `userOverride` is true, or <= 0). */
+  /** Tier internal pixel cap (ignored for explicit URL/F3 overrides, or <= 0). */
   maxPixels: number;
   ladderScale: number;
-  /** True when the user or URL explicitly chose a render scale (`?scale=` or F3). */
-  userOverride?: boolean;
+  /** Absolute scale selected by URL or F3. */
+  explicitScale?: number;
+  /** Absolute scale selected on the capped Settings slider. */
+  settingsScale?: number;
 }
 
 /**
@@ -48,12 +50,14 @@ export interface PixelRatioInput {
  */
 export function effectivePixelRatio(i: PixelRatioInput): number {
   const dpr = i.dpr > 0 ? i.dpr : 1;
-  let base = Math.min(dpr, Math.min(dpr, i.dprCap) * i.renderScale);
-  if (!i.userOverride && i.maxPixels > 0 && i.width > 0 && i.height > 0) {
-    const capPr = Math.sqrt(i.maxPixels / (i.width * i.height));
-    if (capPr < base) base = capPr;
-  }
-  return Math.min(dpr, base * i.ladderScale);
+  const tierDpr = Math.min(dpr, i.dprCap);
+  if (i.explicitScale !== undefined) return Math.min(dpr, tierDpr * i.explicitScale * i.ladderScale);
+  const cap = i.maxPixels > 0 && i.width > 0 && i.height > 0
+    ? Math.min(dpr, Math.sqrt(i.maxPixels / (i.width * i.height)))
+    : dpr;
+  const baseline = Math.min(cap, tierDpr * i.renderScale);
+  const slider = (i.settingsScale ?? i.renderScale) / i.renderScale;
+  return Math.min(cap, baseline * slider) * i.ladderScale;
 }
 
 export class FrameSize {
@@ -85,15 +89,16 @@ export class FrameSize {
   apply(): void {
     if (!this.pending) return;
     const { width, height, pixelRatio } = this.wanted();
-    if (!(width > 0 && height > 0 && pixelRatio > 0)) return; // minimised: keep it pending
+    const w = Math.floor(width * pixelRatio);
+    const h = Math.floor(height * pixelRatio);
+    // Half-resolution post targets need at least one pixel on each axis. Keep the resize pending.
+    if (!(w >= 2 && h >= 2)) return;
     this.pending = false;
     const aspect = width / height;
     if (this.camera.aspect !== aspect) {
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
-    const w = Math.floor(width * pixelRatio);
-    const h = Math.floor(height * pixelRatio);
     if (this.applied && this.applied.w === w && this.applied.h === h) return;
     this.target.setDrawingBufferSize(width, height, pixelRatio);
     this.applied = { w, h };

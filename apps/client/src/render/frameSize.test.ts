@@ -156,12 +156,15 @@ describe("drawing-buffer size owner (D-view-3)", () => {
     expect(h.log.slice(-2)).toEqual(["size 960x540", "probe"]);
   });
 
-  it("waits while the window has no area (minimised) instead of sizing to zero", () => {
+  it("waits while either drawing-buffer axis is too small for half-resolution post targets", () => {
     const h = harness();
     h.render();
     h.resizeWindow(0, 0);
     h.render();
-    h.resizeWindow(1280, 720);
+    h.resizeWindow(1, 1);
+    h.render();
+    h.resizeWindow(1024, 1);
+    h.render();
     h.resizeWindow(1024, 600);
     h.render();
     expect(h.log.filter((e) => e.startsWith("size"))).toEqual(["size 1024x600"]);
@@ -222,9 +225,30 @@ describe("effectivePixelRatio per-tier pixel cap (#87, #49)", () => {
     for (let i = 1; i < sizes.length; i++) expect(sizes[i]!).toBeLessThan(sizes[i - 1]! * 0.75);
   });
 
-  it("respects an explicit user or URL scale override without capping", () => {
-    const spec = TIER_TABLE.medium;
-    const pr = effectivePixelRatio({ width: 1728, height: 1117, dpr: 2, dprCap: spec.dprCap, renderScale: 1.0, maxPixels: spec.maxPixels, ladderScale: 1, userOverride: true });
-    expect(pr).toBeCloseTo(1.25, 6);
+  it("keeps the Settings slider monotonic and applies reductions below the capped tier default", () => {
+    for (const tier of ["medium", "high", "ultra"] as const) {
+      const spec = TIER_TABLE[tier];
+      const input = { width: 1728, height: 1117, dpr: 2, ...spec, ladderScale: 1 };
+      let previous = 0;
+      for (let percent = 50; percent <= 100; percent++) {
+        const ratio = effectivePixelRatio({ ...input, settingsScale: percent / 100 });
+        expect(ratio).toBeGreaterThanOrEqual(previous);
+        if (percent / 100 <= spec.renderScale) expect(ratio).toBeGreaterThan(previous);
+        expect(px(input.width, input.height, ratio)).toBeLessThanOrEqual(spec.maxPixels);
+        previous = ratio;
+      }
+    }
+  });
+
+  it("preserves explicit URL and F3 scales with the native DPR clamp last", () => {
+    const spec = TIER_TABLE.high;
+    for (const dpr of [1, 1.33, 2]) {
+      for (const explicitScale of [0.67, 1, 2]) {
+        for (const ladderScale of [1, 0.79, 0.5]) {
+          const pr = effectivePixelRatio({ width: 1728, height: 1117, dpr, ...spec, ladderScale, explicitScale, settingsScale: 0.5 });
+          expect(pr).toBe(Math.min(dpr, Math.min(dpr, spec.dprCap) * explicitScale * ladderScale));
+        }
+      }
+    }
   });
 });

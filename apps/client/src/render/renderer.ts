@@ -69,8 +69,8 @@ export interface RenderCtx {
    * only; never saved. An empty set and null restore the normal settings.
    */
   setBenchOverrides(o: { off: ReadonlySet<Feature>; ao: AoOverride | null }): void;
-  /** User render scale on top of the tier (null = tier default). */
-  setRenderScale(s: number | null): void;
+  /** User render scale (null = tier default). F3 can choose an absolute scale outside the cap. */
+  setRenderScale(s: number | null, source?: "settings" | "f3"): void;
   setGrade(g: GradeParams): void;
   /** Photo mode: add depth of field to the post pipeline (rebuilds it). */
   setPhotoPost(on: boolean): void;
@@ -298,8 +298,8 @@ export async function createRenderer(container: HTMLElement, opts: { onStage?: (
       aoOverride = o.ao;
       apply();
     },
-    setRenderScale(s) {
-      stored = { ...stored, renderScale: s };
+    setRenderScale(s, source = "f3") {
+      stored = { ...stored, renderScale: s, capRenderScale: source === "settings" && s !== null ? true : undefined };
       saveStored(stored);
       apply();
     },
@@ -320,16 +320,17 @@ export async function createRenderer(container: HTMLElement, opts: { onStage?: (
       return () => listeners.delete(cb);
     },
     pixelRatio() {
-      const scale = forcedScale ?? settings.userScale ?? settings.renderScale;
+      const explicitScale = forcedScale ?? (stored.capRenderScale ? null : settings.userScale);
       return effectivePixelRatio({
         width: innerWidth,
         height: innerHeight,
         dpr: devicePixelRatio || 1,
         dprCap: settings.dprCap,
-        renderScale: scale,
+        renderScale: settings.renderScale,
         maxPixels: settings.maxPixels,
         ladderScale: ladder.scale,
-        userOverride: forcedScale !== null || settings.userScale !== null,
+        explicitScale: explicitScale ?? undefined,
+        settingsScale: stored.capRenderScale ? settings.userScale ?? undefined : undefined,
       });
     },
     resize() {

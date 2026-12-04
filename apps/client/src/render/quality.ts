@@ -239,6 +239,8 @@ export interface StoredGfx {
   /** Extras the probe measured headroom for (D-framerate-3), valid with autoTier. Null: none recorded. */
   autoExtras: Extra[] | null;
   renderScale: number | null;
+  /** Scale came from the capped Settings slider. Older saves and F3 are absolute overrides. */
+  capRenderScale?: true;
   features: Partial<Record<Feature, boolean>>;
 }
 
@@ -265,6 +267,7 @@ export function parseStored(raw: string | null): StoredGfx {
       autoGpu: typeof s.autoGpu === "string" ? s.autoGpu : null,
       autoExtras: Array.isArray(s.autoExtras) ? [...new Set(s.autoExtras.filter(isExtra))] : null,
       renderScale: typeof s.renderScale === "number" && s.renderScale >= 0.25 && s.renderScale <= 2 ? s.renderScale : null,
+      ...(s.capRenderScale === true ? { capRenderScale: true as const } : {}),
       features,
     };
   } catch {
