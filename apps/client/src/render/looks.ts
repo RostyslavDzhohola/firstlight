@@ -146,7 +146,7 @@ export const LOOKS: Record<BodyId, BodyLook> = {
   hollowmere: {
     zenith: 0x1a1240, mid: 0x5b3c8e, horizon: 0xc77dc8, ground: 0x7a5a90, glow: 0xff9ad0, glowStrength: 0.9, mie: 0.8,
     sun: 0xffb0d8, sunIntensity: 1.8, sunDisc: 16, sunSizeDeg: 1.6, sunElev: 0.12, sunAz: 2.2,
-    hemiSky: 0x8a6ad0, hemiGround: 0x584878, hemiIntensity: 1.3,
+    hemiSky: 0x8a6ad0, hemiGround: 0x7c62b8, hemiIntensity: 1.5,
     fogDensity: 0.009, fogFalloff: 0.09, fogStart: 25, haze: 0.0016, inscatter: 0.9,
     waterShallow: 0x2f8a80, waterDeep: 0x101a30, foam: 0x9effd8,
     grassRoot: 0x2a3324, grassTip: 0x6e7a4a, grassHeight: 0.5,

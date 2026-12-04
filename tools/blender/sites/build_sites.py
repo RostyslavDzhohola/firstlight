@@ -976,6 +976,10 @@ def hall(name, seed, wall, wall2, floor, roof, beam, glow, wear, W=10.0, D=14.0,
                     continue
                 y = -hd - 0.3 + (D + 0.6) * (i + 0.5) / n
                 k.box((sx * hw / 2, y, h + pitch / 2 + 0.1), (span, (D + 0.6) / n - 0.05, 0.28), roof, ry=sx * ang, wear=False, amt=0.12)
+            if not broken:
+                # A whole roof is closed (D-polish-8): one deck under each slope's panels, inside their
+                # thickness, so the 5 cm joints between them show a dark board from inside, not the sky.
+                k.box((sx * hw / 2, 0, h + pitch / 2 + 0.1), (span - 0.02, D + 0.6, 0.16), beam, ry=sx * ang, wear=False, amt=0.03)
         for i in range(4):
             y = -hd + D * (i + 0.5) / 4
             k.box((0, y, h + 0.1), (W + 0.4, 0.3, 0.3), beam)
