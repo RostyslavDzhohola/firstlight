@@ -90,6 +90,7 @@ export class MapPanel extends Panel {
 
   private readonly onDown = (e: PointerEvent) => {
     if (!this.v || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (e.pointerType === "mouse") this.pointers.clear(); // one mouse: a press whose release never reached us can't turn the next into a pinch
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try {
       this.canvas.setPointerCapture(e.pointerId); // the drag goes on outside the canvas, and ends wherever the pointer lifts
