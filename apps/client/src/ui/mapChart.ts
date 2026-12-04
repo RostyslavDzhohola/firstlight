@@ -128,11 +128,12 @@ export function padIcon(ctx: Ctx, x: number, y: number, state: "home" | "known" 
   if (state === "home") {
     // A little house: this pad has the outpost.
     ctx.beginPath();
-    ctx.moveTo(x - 4, y + 3.5);
-    ctx.lineTo(x - 4, y - 0.5);
-    ctx.lineTo(x, y - 4.5);
-    ctx.lineTo(x + 4, y - 0.5);
-    ctx.lineTo(x + 4, y + 3.5);
+    const k = r / 8; // drawn for the map's 8 px pad; the minimap's is smaller
+    ctx.moveTo(x - 4 * k, y + 3.5 * k);
+    ctx.lineTo(x - 4 * k, y - 0.5 * k);
+    ctx.lineTo(x, y - 4.5 * k);
+    ctx.lineTo(x + 4 * k, y - 0.5 * k);
+    ctx.lineTo(x + 4 * k, y + 3.5 * k);
     ctx.closePath();
     ctx.fillStyle = CHART_CSS.ink;
     ctx.fill();
@@ -338,8 +339,12 @@ export function drawGlobeRim(ctx: Ctx, cx: number, cy: number, r: number) {
   ctx.stroke();
 }
 
-/** The rose's radius and how far its centre sits from the top and right edges. */
-export const ROSE = { r: 24, inset: 44 };
+/**
+ * The rose's radius, how far its centre sits from the top and right edges, and the half-width of the
+ * square names keep out of: the "N" rides round the ring at r + 16, so it stays inside both the panel
+ * and that square whichever way the map is turned.
+ */
+export const ROSE = { r: 24, inset: 52, clear: 48 };
 
 /** The compass rose: eight points, north in brass, turned with the map. */
 export function drawRose(ctx: Ctx, x: number, y: number, rot: number, r = ROSE.r) {

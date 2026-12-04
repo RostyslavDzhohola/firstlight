@@ -30,6 +30,43 @@ export interface MapMarker {
   area?: number;
 }
 
+/**
+ * What is named at which zoom, in ground metres per pixel (D-map-5): the outpost's people and shops
+ * up close, portals and undiscovered pads' names at mid zoom, region names while a region is wide
+ * enough to carry one. Pads, places, peaks, lakes, lairs, missions and the waypoint show always.
+ */
+export const MAP_ZOOM = { people: 1.1, places: 3.2, newPads: 3.6, regions: 1.7, regionsNear: 0.3 } as const;
+/** Marker kinds the fog hides until you have been near them (D-map-6). */
+export const FOGGED_KINDS: ReadonlySet<MarkerKind> = new Set(["place", "town", "peak", "lake", "lair"]);
+
+/**
+ * Is `m` on the map at `mpp` metres per pixel? `hub` is Portus, where everything shows at every zoom
+ * and there is no fog; `seen` says whether the player has been near a direction. The map draws,
+ * hovers and clicks by this one rule, so a marker that isn't drawn can't be hit either.
+ */
+export function markerShown(m: Pick<MapMarker, "kind" | "dir">, mpp: number, hub: boolean, seen: (dir: V3) => boolean): boolean {
+  if (FOGGED_KINDS.has(m.kind)) return seen(m.dir);
+  if (hub) return true;
+  if (m.kind === "guide" || m.kind === "shop") return mpp <= MAP_ZOOM.people;
+  if (m.kind === "portal") return mpp <= MAP_ZOOM.places;
+  return true;
+}
+
+/** The marker nearest (x, y) within `reach` pixels, among those `at` puts on the near side (z > 0) and `shown` allows. */
+export function hitMarker<M extends Pick<MapMarker, "kind" | "dir">>(markers: readonly M[], at: (m: M) => { x: number; y: number; z: number }, x: number, y: number, shown: (m: M) => boolean, reach = 13): M | null {
+  let best: M | null = null, bestD = reach;
+  for (const m of markers) {
+    if (!shown(m)) continue;
+    const s = at(m);
+    if (s.z <= 0) continue;
+    const d = Math.hypot(s.x - x, s.y - y);
+    if (d < bestD) {
+      bestD = d;
+      best = m;
+    }
+  }
+  return best;
+}
 
 /** Portus landmarks in the town frame (east, north metres), from the town layout. */
 const PORTUS_SPOTS: readonly [string, number, number][] = [

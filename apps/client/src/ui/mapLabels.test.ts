@@ -75,3 +75,24 @@ it("keeps names off the chart's furniture (the rose, the scale bar)", () => {
   expect(p!.left + p!.width <= rose.left - 4 || p!.top >= rose.top + rose.height + 4).toBe(true);
   expect(layoutMapLabels([{ id: "r", x: 440, y: 45, width: 60, height: 20, priority: 0, area: true }], 480, 480, [], [rose])).toEqual([]);
 });
+
+it("shows a grouped name once: on the first of its places, in rank order, that has room", () => {
+  // Four patches of one region and three of another, as the map hands them over (rank = distance from the middle).
+  const patch = (id: string, group: string, x: number, y: number, rank: number) => ({ id, group, rank, x, y, width: 120, height: 14, priority: 0, area: true });
+  const labels = [
+    patch("region:7", "region:ashwood", 700, 120, 320),
+    patch("region:2", "region:ashwood", 410, 300, 15),
+    patch("region:9", "region:ashwood", 120, 480, 330),
+    patch("region:4", "region:ashwood", 640, 520, 300),
+    patch("region:1", "region:glowcap", 420, 310, 25), // nearest the middle, but ashwood's name is there
+    patch("region:5", "region:glowcap", 200, 200, 220),
+    patch("region:8", "region:glowcap", 760, 400, 370),
+    { id: "lake:fen", x: 300, y: 420, width: 90, height: 14, priority: 1, area: true }, // ungrouped names are untouched
+  ];
+  const placed = layoutMapLabels(labels, 800, 600, []);
+  expect(placed.map((p) => p.id).sort()).toEqual(["lake:fen", "region:2", "region:5"]);
+  expect(placed.filter((p) => p.group === "region:ashwood")).toHaveLength(1);
+  expect(placed.filter((p) => p.group === "region:glowcap")).toHaveLength(1);
+  // Nothing to fall back to: the name is left out rather than laid over another.
+  expect(layoutMapLabels(labels.filter((l) => l.id !== "region:5" && l.id !== "region:8"), 800, 600, []).map((p) => p.id).sort()).toEqual(["lake:fen", "region:2"]);
+});

@@ -70,7 +70,9 @@
 .fl-map__view { position: relative; flex: 0 1 auto; margin: 0 auto; width: min(1040px, calc(90vw - 40px)); height: min(700px, calc(86vh - 170px)); min-width: 280px; min-height: 160px; border-radius: var(--r-2); overflow: hidden; background: radial-gradient(120% 120% at 50% 40%, #16202b, #0a0e13 70%); }
 /* The chart's frame: a brass double rule over the canvas's edge. */
 .fl-map__view::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(243, 174, 91, .55), inset 0 0 0 4px rgba(11, 15, 20, .82), inset 0 0 0 5px rgba(243, 174, 91, .28); }
-.fl-map canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+/* touch-action: the canvas takes one-finger drags and two-finger pinches itself (ui/map.ts). */
+.fl-map canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.fl-map__close { font-size: 1.25em; line-height: 1; }
 .fl-map canvas.drag { cursor: grabbing; }
 /* The waypoint's DOM marker sits exactly on the drawn diamond (transparent: the canvas draws it). */
 .fl-map__wp { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; pointer-events: none; }

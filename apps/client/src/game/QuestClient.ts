@@ -314,6 +314,7 @@ export class QuestClient implements ClientSystem {
     this.offTrack();
     this.trackSync.dispose();
     Panel.current?.close(false);
+    this.map.dispose();
     this.console.close();
     this.world.dispose();
     this.tracker.dispose();

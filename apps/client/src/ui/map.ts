@@ -2,9 +2,11 @@
 // relief, and the Portus town plan) comes from the map atlas worker (ui/mapAtlas.ts); on top go the
 // named places, peaks and lakes, pads (discovered or not), portals, the mission guide, boss lairs,
 // mission targets, your party, your waypoint and you. Drag to pan, wheel or +/- to zoom, north-up
-// or your-heading-up (ui/mapView.ts: the compass's north, so the map and the compass agree).
-// Click to drop a waypoint (F over a point too); right-click clears it. Clicking a discovered pad
-// while standing on a pad fast-travels, as before.
+// or your-heading-up (ui/mapView.ts: the compass's north, so the map and the compass agree). On a
+// touch screen one finger drags and two pinch (pointer events, captured by the canvas).
+// Click or tap to drop a waypoint (F over a point too); right-click clears it. Clicking a discovered
+// pad while standing on a pad fast-travels, as before. While closed the panel holds nothing: its
+// ground image is freed and its requests to the atlas worker are let go (mapAtlas.release).
 
 import { BODIES, safePadAt, type BodyId } from "@firstlight/shared";
 import type { Game } from "../game/Game.ts";
@@ -17,9 +19,9 @@ import { drawGlobeRim, drawGraticule, drawLabel, drawRose, drawScaleBar, fmtDist
 import { CHART_CSS } from "./mapChartStyle.ts";
 import { mapFog } from "./mapFog.ts";
 import { layoutMapLabels, type MapLabel } from "./mapLabels.ts";
-import { mapAtlas, type ViewImage } from "./mapAtlas.ts";
+import { closeImage, mapAtlas, retryMs, type ViewImage } from "./mapAtlas.ts";
 import { atlasResolution } from "./mapRaster.ts";
-import { currentMapGuides, missionTargets, staticMarkers, type MapMarker } from "./mapMarkers.ts";
+import { currentMapGuides, hitMarker, MAP_ZOOM as ZOOM, markerShown, missionTargets, staticMarkers, type MapMarker } from "./mapMarkers.ts";
 import { guideTargets } from "../game/onboardingTargets.ts";
 import { mapView, metresPerPixel, placeUnder, pointerToCanvas, project, resizeView, screenAngle, unproject, zoomView, type MapView, type Projected } from "./mapView.ts";
 import { diamond, star } from "./minimapMarkers.ts";
@@ -38,15 +40,7 @@ const unit = (x: number, y: number, z: number): V3 => {
   const l = Math.hypot(x, y, z) || 1;
   return [x / l, y / l, z / l];
 };
-/**
- * What is named at which zoom, in ground metres per pixel (D-map-5): the outpost's people and shops
- * up close, portals and undiscovered pads' names at mid zoom, region names while a region
- * is wide enough to carry one. Pads, places, peaks, lakes, lairs, missions and the waypoint show always.
- */
-/** Marker kinds the fog hides until you have been near them (D-map-6). */
-const FOGGED: ReadonlySet<string> = new Set(["place", "town", "peak", "lake", "lair"]);
 const areaName = (k: LabelKind) => k === "region" || k === "water" || k === "lava";
-const ZOOM = { people: 1.1, places: 3.2, newPads: 3.6, regions: 1.7, regionsNear: 0.3 };
 
 interface Hit {
   marker?: MapMarker;
@@ -76,7 +70,15 @@ export class MapPanel extends Panel {
   private changedAt = 0;
   private drawnAt = 0;
   private dirty = true;
-  private drag: { x: number; y: number; start: MapView; grabbed: V3 | null; moved: boolean } | null = null;
+  /** Pointers down on the canvas (client coordinates): one drags, two pinch. */
+  private readonly pointers = new Map<number, { x: number; y: number }>();
+  private drag: { id: number; x: number; y: number; start: MapView; grabbed: V3 | null; moved: boolean } | null = null;
+  private pinch: { dist: number } | null = null;
+  private readonly observer: ResizeObserver | null;
+  private returnFocus: HTMLElement | null = null;
+  private retryAt = 0;
+  private fails = 0;
+  private disposed = false;
   private hover: { x: number; y: number } | null = null;
   private raf = 0;
   private wpPos = "";
@@ -86,23 +88,65 @@ export class MapPanel extends Panel {
   private readonly zoomByBody = new Map<string, number>();
   private readonly p: Projected = { x: 0, y: 0, z: 0 };
 
-  private readonly onUp = (e: MouseEvent) => {
-    if (!this.drag || e.button !== 0) return;
-    const d = this.drag;
-    this.drag = null;
-    this.canvas.classList.remove("drag");
-    if (!d.moved) this.click(e);
+  private readonly onDown = (e: PointerEvent) => {
+    if (!this.v || (e.pointerType === "mouse" && e.button !== 0)) return;
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try {
+      this.canvas.setPointerCapture(e.pointerId); // the drag goes on outside the canvas, and ends wherever the pointer lifts
+    } catch {
+      // a pointer that is already gone
+    }
+    if (this.pointers.size === 1) this.grab(e.pointerId, e.clientX, e.clientY, false);
+    else if (this.pointers.size === 2) {
+      // A second finger: pinch from here; whatever the first was doing is no longer a tap.
+      this.drag = null;
+      this.pinch = { dist: this.spread() };
+    }
+    this.hover = null;
+    e.preventDefault();
   };
-  private readonly onMove = (e: MouseEvent) => {
+  private readonly onMove = (e: PointerEvent) => {
     if (!this.isOpen) return;
+    const at = this.pointers.get(e.pointerId);
+    if (at) {
+      at.x = e.clientX;
+      at.y = e.clientY;
+    }
     const { x, y } = this.local(e);
+    if (this.pinch && this.pointers.size >= 2) {
+      const dist = this.spread();
+      if (dist > 8 && this.pinch.dist > 8) {
+        const [a, b] = [...this.pointers.values()];
+        const mid = this.local({ clientX: (a!.x + b!.x) / 2, clientY: (a!.y + b!.y) / 2 });
+        this.zoom(dist / this.pinch.dist, mid.x, mid.y);
+      }
+      this.pinch.dist = dist;
+      return;
+    }
     if (this.drag) {
-      if (Math.abs(e.clientX - this.drag.x) + Math.abs(e.clientY - this.drag.y) > 3) this.drag.moved = true;
+      if (e.pointerId !== this.drag.id) return;
+      if (Math.abs(e.clientX - this.drag.x) + Math.abs(e.clientY - this.drag.y) > (e.pointerType === "mouse" ? 3 : 8)) this.drag.moved = true;
       if (this.drag.moved && this.drag.grabbed) this.setView(placeUnder(this.drag.start, this.drag.grabbed, x, y));
       return;
     }
-    this.hover = x >= 0 && y >= 0 && x <= this.w && y <= this.h ? { x, y } : null;
+    // Hovering is a mouse's: a finger has left the screen by the time it would show.
+    this.hover = e.pointerType === "mouse" && x >= 0 && y >= 0 && x <= this.w && y <= this.h ? { x, y } : null;
     this.dirty = true;
+  };
+  private readonly onUp = (e: PointerEvent) => {
+    if (!this.pointers.delete(e.pointerId)) return;
+    const d = this.drag;
+    if (this.pinch) {
+      this.pinch = null;
+      // One finger left on the glass: it carries on as a drag, never as a tap.
+      const rest = [...this.pointers.entries()][0];
+      if (rest) this.grab(rest[0], rest[1].x, rest[1].y, true);
+      return;
+    }
+    if (!d || d.id !== e.pointerId) return;
+    this.drag = null;
+    this.canvas.classList.remove("drag");
+    if (!d.moved && e.type === "pointerup") this.click(e); // a cancelled pointer (the browser took the gesture) clicks nothing
   };
   private readonly onKeys = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement) return;
@@ -117,20 +161,19 @@ export class MapPanel extends Panel {
   constructor(game: Game) {
     super(game, "fl-q fl-map");
     this.box.dataset.e2e = "world-map";
-    if (typeof ResizeObserver !== "undefined") {
-      new ResizeObserver((entries) => {
-        const r = entries[entries.length - 1]?.contentRect;
-        if (r && this.isOpen) this.fit(r.width, r.height);
-      }).observe(this.view);
-    }
-    this.wpEl.dataset.e2e = "map-waypoint";
-    this.wpEl.hidden = true;
-    this.canvas.addEventListener("mousedown", (e) => {
-      if (e.button !== 0 || !this.v) return;
-      const { x, y } = this.local(e);
-      this.drag = { x: e.clientX, y: e.clientY, start: this.v, grabbed: unproject(this.v, x, y), moved: false };
-      this.canvas.classList.add("drag");
+    // Watching only while open (open / close): a closed panel is not kept alive by its observer.
+    this.observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
+      const r = entries[entries.length - 1]?.contentRect;
+      if (r && this.isOpen) this.fit(r.width, r.height);
     });
+    this.wpEl.dataset.e2e = "map-waypoint";
+    this.wpEl.setAttribute("role", "img");
+    this.wpEl.setAttribute("aria-label", "Your waypoint");
+    this.wpEl.hidden = true;
+    this.canvas.addEventListener("pointerdown", this.onDown);
+    this.canvas.addEventListener("pointermove", this.onMove);
+    this.canvas.addEventListener("pointerup", this.onUp);
+    this.canvas.addEventListener("pointercancel", this.onUp);
     this.canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       const { x, y } = this.local(e);
@@ -144,14 +187,32 @@ export class MapPanel extends Panel {
         this.dirty = true;
       }
     });
-    this.canvas.addEventListener("mouseleave", () => {
+    this.canvas.addEventListener("pointerleave", () => {
       this.hover = null;
       this.dirty = true;
     });
   }
 
+  /** Start dragging with pointer `id` at client (cx, cy); `moved` when it is already past being a tap. */
+  private grab(id: number, cx: number, cy: number, moved: boolean) {
+    if (!this.v) return;
+    const { x, y } = this.local({ clientX: cx, clientY: cy });
+    this.drag = { id, x: cx, y: cy, start: this.v, grabbed: unproject(this.v, x, y), moved };
+    this.canvas.classList.add("drag");
+  }
+
+  /** Distance (px) between the first two pointers down. */
+  private spread(): number {
+    const [a, b] = [...this.pointers.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
+
   open() {
+    if (this.disposed) return;
+    const active = document.activeElement;
+    this.returnFocus = active instanceof HTMLElement && active !== document.body ? active : null;
     super.open();
+    this.observer?.observe(this.view);
     const box = this.view.getBoundingClientRect(); // laid out now; the observer follows resizes
     this.fit(box.width, box.height);
     const body = this.game.bodyId;
@@ -162,8 +223,6 @@ export class MapPanel extends Panel {
     const ppr = this.zoomByBody.get(body) ?? (R * Math.min(this.w, this.h)) / 2 / range;
     this.v = mapView(unit(p.x, p.y, p.z), uiSettings.get().mapPlayerUp ? this.heading() : 0, this.clampPpr(ppr), this.w, this.h);
     this.changed();
-    window.addEventListener("mouseup", this.onUp);
-    window.addEventListener("mousemove", this.onMove);
     window.addEventListener("keydown", this.onKeys);
     // New ground seen while the map is open: draw the view again without its veil there.
     this.offFog = mapAtlas.onFog((b) => {
@@ -178,16 +237,46 @@ export class MapPanel extends Panel {
   }
 
   close(relock = true) {
+    if (!this.isOpen) return;
     cancelAnimationFrame(this.raf);
-    window.removeEventListener("mouseup", this.onUp);
-    window.removeEventListener("mousemove", this.onMove);
     window.removeEventListener("keydown", this.onKeys);
+    this.observer?.disconnect();
     this.offFog?.();
     this.offFog = null;
+    // Nothing of a closed map stays: requests on their way are let go (a late image is closed, not
+    // kept) and the ground image is freed. Opening again asks afresh, on this body or the next.
+    mapAtlas.release(this);
+    closeImage(this.img?.image);
+    this.img = null;
+    this.requested = { version: -1, scale: 0 };
+    this.retryAt = 0;
+    this.fails = 0;
+    for (const id of this.pointers.keys()) {
+      try {
+        this.canvas.releasePointerCapture(id);
+      } catch {
+        // already released
+      }
+    }
+    this.pointers.clear();
+    this.pinch = null;
     this.drag = null;
+    this.canvas.classList.remove("drag");
     this.hover = null;
     if (this.v) this.zoomByBody.set(this.game.bodyId, this.v.ppr);
+    // Focus goes back where it was before the map opened, if the map (or nothing) holds it now.
+    const held = document.activeElement;
+    const back = this.returnFocus;
+    this.returnFocus = null;
     super.close(relock);
+    if (back?.isConnected && (!held || held === document.body || this.overlay.contains(held))) back.focus({ preventScroll: true });
+  }
+
+  /** The body is being left (QuestClient.dispose): close for good. */
+  dispose() {
+    this.close(false);
+    this.disposed = true;
+    this.observer?.disconnect();
   }
 
   render() {
@@ -199,10 +288,11 @@ export class MapPanel extends Panel {
     title.appendChild(this.chartedEl);
     this.charted = -1;
     const tools = el("div", "fl-map__tools", head);
-    const btn = (text: string, title: string, fn: () => void, e = el("button", "fl-btn fl-btn--sm fl-btn--ghost") as HTMLButtonElement) => {
+    const btn = (text: string, title: string, fn: () => void, e = el("button", "fl-btn fl-btn--sm fl-btn--ghost") as HTMLButtonElement, name = "") => {
       e.type = "button";
       e.textContent = text;
       e.title = title;
+      if (name) e.setAttribute("aria-label", name); // a glyph alone says nothing to a screen reader
       e.onclick = () => {
         fn();
         e.blur();
@@ -210,8 +300,8 @@ export class MapPanel extends Panel {
       tools.appendChild(e);
       return e;
     };
-    btn("−", "Zoom out (−)", () => this.zoom(1 / 1.5));
-    btn("+", "Zoom in (+)", () => this.zoom(1.5));
+    btn("−", "Zoom out (−)", () => this.zoom(1 / 1.5), undefined, "Zoom out");
+    btn("+", "Zoom in (+)", () => this.zoom(1.5), undefined, "Zoom in");
     btn("Centre on me", "Centre on you (C)", () => this.centre());
     btn("", "Turn the map", () => this.toggleTurn(), this.turnBtn);
     btn("Clear waypoint", "Clear the waypoint (right-click the map)", () => {
@@ -219,6 +309,10 @@ export class MapPanel extends Panel {
       this.say("Waypoint cleared");
       this.dirty = true;
     }, this.clearBtn);
+    // A way out you can see and tap: on a phone the backdrop round the panel is a few pixels wide.
+    const shut = btn("×", "Close the map (M)", () => this.close(), undefined, "Close the map");
+    shut.classList.add("fl-map__close");
+    shut.dataset.e2e = "map-close";
     this.syncButtons();
 
     // The view box takes its size from CSS (and may shrink to fit the panel); fit() follows it.
@@ -231,9 +325,9 @@ export class MapPanel extends Panel {
     const hint = (text: string) => `<span class="how">${text}</span>`;
     legend.innerHTML =
       def.padLayout === "none"
-        ? key("portal", "portal to a planet") + key("guide", "missions") + key("shop", "shop") + key("wp", "waypoint") + hint("click: set a waypoint · right-click: clear · drag: pan · wheel: zoom · M: close")
+        ? key("portal", "portal to a planet") + key("guide", "missions") + key("shop", "shop") + key("wp", "waypoint") + hint("click: set a waypoint · right-click: clear · drag: pan · wheel or pinch: zoom · M: close")
         : key("pad home", "outpost") + key("pad on", "discovered pad") + key("pad", "undiscovered") + key("guide", "missions") + key("lair", "boss lair") + key("star", "mission") + key("wp", "waypoint") + key("veil", "not yet seen") +
-          hint("click: waypoint · right-click: clear · click a pad while on one: travel · drag · wheel · M");
+          hint("click: waypoint · right-click: clear · click a pad while on one: travel · drag · wheel or pinch · M");
   }
 
   /** Match the canvas and the projection to the size the view box is shown at. */
@@ -255,7 +349,7 @@ export class MapPanel extends Panel {
 
   // ------------------------------------------------------------------------------------------ view
 
-  private local(e: MouseEvent): { x: number; y: number } {
+  private local(e: { clientX: number; clientY: number }): { x: number; y: number } {
     return pointerToCanvas(e.clientX, e.clientY, this.canvas.getBoundingClientRect(), this.w, this.h);
   }
 
@@ -327,14 +421,21 @@ export class MapPanel extends Panel {
     // Terrain: half resolution while the view moves, full once it settles.
     const moving = now - this.changedAt < 180 || !!this.drag?.moved;
     const scale = moving ? 0.5 : 1;
-    if (this.requested.version !== this.version || this.requested.scale < scale) {
+    if ((this.requested.version !== this.version || this.requested.scale < scale) && now >= this.retryAt) {
       this.requested = { version: this.version, scale };
       const req = { c: v.c, rot: v.rot, ppr: v.ppr * scale, w: Math.round(this.w * scale), h: Math.round(this.h * scale), limb: v.ppr < 0.8 * Math.min(this.w, this.h) };
-      mapAtlas.render("map", this.game.bodyId, req, (img) => {
-        if (!img) return;
+      mapAtlas.render("map", this, this.game.bodyId, req, (img) => {
+        if (!this.isOpen) return closeImage(img?.image);
+        if (!img) {
+          // Not drawn (the worker is restarting, or the atlas isn't in hand yet): ask again after a pause.
+          this.requested.version = -1;
+          this.retryAt = performance.now() + retryMs(this.fails++);
+          return;
+        }
+        this.fails = 0;
         const old = this.img;
         this.img = img;
-        if (old && typeof ImageBitmap !== "undefined" && old.image instanceof ImageBitmap) old.image.close();
+        if (old && old.image !== img.image) closeImage(old.image);
         this.dirty = true;
         if (img.baked < 6) this.requested.version = -1; // ask again as more faces bake
       });
@@ -363,15 +464,12 @@ export class MapPanel extends Panel {
       drawGlobeRim(ctx, W / 2, H / 2, v.ppr);
     }
 
-    // What to name at this zoom (D-map-5): the outpost's people and the regions only once there's room for them.
-    const near = mpp <= ZOOM.people || def.padLayout === "none";
-    const mid = mpp <= ZOOM.places || def.padLayout === "none";
     const labels: (MapLabel & { text: string; kind: LabelKind; tint?: string })[] = [];
     const marks: { x: number; y: number; radius: number }[] = [];
-    const label = (id: string, text: string, s: { x: number; y: number }, kind: LabelKind, priority: number, radius = 8, tint?: string) => {
+    const label = (id: string, text: string, s: { x: number; y: number }, kind: LabelKind, priority: number, radius = 8, tint?: string, group?: { group: string; rank: number }) => {
       const style = LABELS[kind];
       const box = measureLabel(ctx, text, style, compact);
-      labels.push({ id, text: box.text, x: s.x, y: s.y, kind, priority, width: box.width, height: box.height, ...(tint ? { tint } : {}), ...(areaName(kind) ? { area: true } : {}) });
+      labels.push({ id, text: box.text, x: s.x, y: s.y, kind, priority, width: box.width, height: box.height, ...(tint ? { tint } : {}), ...(areaName(kind) ? { area: true } : {}), ...group });
       if (!areaName(kind)) marks.push({ x: s.x, y: s.y, radius });
     };
     const visible = (s: Projected, pad = 10) => s.z > 0.05 && s.x > -pad && s.y > -pad && s.x < W + pad && s.y < H + pad;
@@ -381,13 +479,14 @@ export class MapPanel extends Panel {
     const here = def.padLayout === "none" ? -1 : safePadAt(def, pos.x, pos.y, pos.z);
     const seen = (d: readonly number[]) => mapFog.seen(body, d);
 
-    // Region names across the ground they cover, where you've been.
+    // Region names, where you've been: each name once per view, on the patch of it nearest the
+    // middle that has room (a region kind covers many patches; naming every one was clutter).
     if (mpp <= ZOOM.regions && mpp >= ZOOM.regionsNear) {
       const kinds = REGION_KINDS[body];
       regionCells(body).forEach((cell, i) => {
         const s = project(v, cell.dir, this.p);
         if (s.z <= 0.3 || !visible(s, 0) || !seen(cell.dir)) return;
-        label(`region:${i}`, kinds[cell.kind]!.name, { x: s.x, y: s.y }, "region", 0);
+        label(`region:${i}`, kinds[cell.kind]!.name, { x: s.x, y: s.y }, "region", 0, 8, undefined, { group: `region:${cell.kind}`, rank: Math.hypot(s.x - W / 2, s.y - H / 2) });
       });
     }
 
@@ -411,37 +510,34 @@ export class MapPanel extends Panel {
     }
     ctx.restore();
 
+    // What shows at this zoom and through the fog is markerShown's to say (the hover and the click ask it too).
+    const hub = def.padLayout === "none";
     for (const m of this.markers ?? []) {
       const s = project(v, m.dir, { x: 0, y: 0, z: 0 });
-      if (!visible(s)) continue;
+      if (!visible(s) || !markerShown(m, mpp, hub, seen)) continue;
       switch (m.kind) {
         case "place":
         case "town":
-          if (!seen(m.dir)) break;
           placeDot(ctx, s.x, s.y);
           label(m.id, m.label, s, "place", 1, 5);
           break;
         case "peak":
-          if (!seen(m.dir)) break;
           peakIcon(ctx, s.x, s.y);
           label(m.id, m.label, s, "peak", 1, 9);
           break;
         case "lake":
-          if (seen(m.dir)) label(m.id, m.label, s, def.lava ? "lava" : "water", 1);
+          label(m.id, m.label, s, def.lava ? "lava" : "water", 1);
           break;
         case "lair":
-          if (!seen(m.dir)) break;
           lairIcon(ctx, s.x, s.y);
           label(m.id, m.label, s, "lair", 2, 10);
           break;
         case "guide":
         case "shop":
-          if (!near) break;
           personIcon(ctx, s.x, s.y, m.kind === "guide" ? "!" : "coin");
           label(m.id, m.label, s, "guide", 2, 9);
           break;
         case "portal":
-          if (!mid) break;
           portalIcon(ctx, s.x, s.y);
           label(m.id, m.label, s, "portal", 3, 10);
           break;
@@ -527,7 +623,7 @@ export class MapPanel extends Panel {
     // The rose and the scale bar first: names keep clear of them.
     const roseAt = { x: W - ROSE.inset, y: ROSE.inset + 12 };
     const bar = drawScaleBar(ctx, 18, H - 20, mpp, compact ? 96 : 140);
-    const keepOut = [bar, { left: roseAt.x - ROSE.r - 8, top: roseAt.y - ROSE.r - 24, width: 2 * ROSE.r + 16, height: 2 * ROSE.r + 34 }];
+    const keepOut = [bar, { left: roseAt.x - ROSE.clear, top: roseAt.y - ROSE.clear, width: 2 * ROSE.clear, height: 2 * ROSE.clear }];
 
     // Names: thin leaders first, then the text.
     const byId = new Map(labels.map((l) => [l.id, l]));
@@ -640,17 +736,13 @@ export class MapPanel extends Panel {
   private hitAt(x: number, y: number): Hit | null {
     const v = this.v;
     if (!v) return null;
-    let best: Hit | null = null, bestD = 13;
-    for (const m of this.markers ?? []) {
-      const s = project(v, m.dir, this.p);
-      if (s.z <= 0 || (FOGGED.has(m.kind) && !mapFog.seen(this.game.bodyId, m.dir))) continue; // a name under the veil stays unknown
-      const d = Math.hypot(s.x - x, s.y - y);
-      if (d < bestD) {
-        bestD = d;
-        best = { marker: m, label: m.label, dir: m.dir };
-      }
-    }
-    return best;
+    // Only what is drawn can be hit: a name under the veil stays unknown, and a guide or portal the
+    // zoom has hidden doesn't take the click meant for the pad it stands by.
+    const body = this.game.bodyId;
+    const def = BODIES[body];
+    const mpp = metresPerPixel(v, def.radius);
+    const m = hitMarker(this.markers ?? [], (k) => project(v, k.dir, this.p), x, y, (k) => markerShown(k, mpp, def.padLayout === "none", (d) => mapFog.seen(body, d)));
+    return m ? { marker: m, label: m.label, dir: m.dir } : null;
   }
 
   private say(text: string) {
@@ -658,7 +750,7 @@ export class MapPanel extends Panel {
     this.stickyUntil = performance.now() + 2600;
   }
 
-  private click(ev: MouseEvent) {
+  private click(ev: { clientX: number; clientY: number }) {
     const { x, y } = this.local(ev);
     const hit = this.hitAt(x, y);
     const m = hit?.marker;
