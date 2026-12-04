@@ -222,7 +222,7 @@ const UP_HOLD_INITIAL = 30_000;
 const UP_HOLD_MAX = 480_000;
 /**
  * "At vsync" (D-view-4): a window's frame-time median within 5% + 0.3 ms of the display's frame
- * interval, measured as the lowest window 10th percentile seen (rAF can't run faster than the display).
+ * interval, estimated from repeatable fast frames (rAF can't run faster than the display).
  */
 const VSYNC_TOLERANCE = 0.05;
 const VSYNC_SLACK_MS = 0.3;
@@ -282,8 +282,9 @@ export class ResolutionLadder {
   /** Steady windows in a row (untrusted timer), and windows a trial up-step still has to pass. */
   private steady = 0;
   private probation = 0;
-  /** The display's frame interval as measured: the lowest window 10th percentile so far. */
+  /** The fastest refresh cadence observed in consecutive windows. */
   private vsyncMs = Infinity;
+  private fasterCandidateMs = Infinity;
   /** Trial up-steps this session (untrusted timer): taken, kept after probation, reverted. */
   readonly trials = { taken: 0, kept: 0, reverted: 0 };
   onChange: (() => void) | null = null;
@@ -319,6 +320,7 @@ export class ResolutionLadder {
 
   resetMeasurement() {
     this.slow = this.fast = this.steady = 0;
+    this.fasterCandidateMs = Infinity;
     this.graceFromNext = true;
     this.clearWindow(0);
   }
@@ -391,8 +393,16 @@ export class ResolutionLadder {
     }
     const sorted = this.frames.sort((a, b) => a - b);
     const rafP50 = sorted[Math.round(0.5 * (sorted.length - 1))]!;
-    this.vsyncMs = Math.min(this.vsyncMs, sorted[Math.round(0.1 * (sorted.length - 1))]!);
-    const missedCutoff = this.vsyncMs * 1.25;
+    const candidate = sorted[Math.round(0.25 * (sorted.length - 1))]!;
+    const tolerance = candidate * VSYNC_TOLERANCE + VSYNC_SLACK_MS;
+    if (candidate + tolerance < this.vsyncMs) {
+      if (Math.abs(candidate - this.fasterCandidateMs) <= tolerance) {
+        this.vsyncMs = candidate;
+        this.fasterCandidateMs = Infinity;
+      } else this.fasterCandidateMs = candidate;
+    } else this.fasterCandidateMs = Infinity;
+    const cadence = Number.isFinite(this.vsyncMs) ? this.vsyncMs : candidate;
+    const missedCutoff = cadence * 1.25;
     let missed = 0;
     for (const ms of sorted) if (ms > missedCutoff) missed++;
     const missedShare = missed / sorted.length;
@@ -406,7 +416,7 @@ export class ResolutionLadder {
       gpuP50 = null;
     }
     this.clearWindow(now);
-    const steady = !struggling && rafP50 <= this.vsyncMs * (1 + VSYNC_TOLERANCE) + VSYNC_SLACK_MS && missedShare < STEADY_MAX_MISS_SHARE;
+    const steady = !struggling && rafP50 <= cadence * (1 + VSYNC_TOLERANCE) + VSYNC_SLACK_MS && missedShare < STEADY_MAX_MISS_SHARE;
     if (this.probation > 0) {
       // After a trial up-step: kept only while the windows stay at vsync.
       this.slow = this.steady = 0;
