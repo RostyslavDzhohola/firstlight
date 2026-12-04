@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BODIES, FACES, padDirs } from "@firstlight/shared";
 import { decodeFog, encodeFog, FOG_KEEP_PLAYERS, FOG_REVEAL, fogCell, fogField, fogResolution, fogSeen, fogShare, FogStore, newFogMask, revealAround, sampleFog } from "./mapFog.ts";
 import { offsetDir } from "./mapView.ts";
@@ -7,10 +7,32 @@ const R = BODIES.arcadia.radius;
 const n = fogResolution("arcadia");
 const pad = padDirs(BODIES.arcadia)[0]! as [number, number, number];
 
+/** A stand-in for localStorage; `full` makes every write throw (the quota is used up). */
 function memory() {
   const m = new Map<string, string>();
-  return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  const s = {
+    m,
+    full: false,
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      if (s.full) throw new Error("QuotaExceededError");
+      m.set(k, v);
+    },
+    removeItem: (k: string) => void m.delete(k),
+    get length() {
+      return m.size;
+    },
+    key: (i: number) => [...m.keys()][i] ?? null,
+  };
+  return s;
 }
+/** Timers the test fires by hand. */
+function clock() {
+  const due: { fn: () => void; ms: number }[] = [];
+  return { due, set: (fn: () => void, ms: number) => due[due.push({ fn, ms }) - 1]!, clear: (h: unknown) => void due.splice(due.indexOf(h as (typeof due)[number]), 1) };
+}
+const maskKeys = (s: ReturnType<typeof memory>) => [...s.m.keys()].filter((k) => k !== "fl.fog.players").sort();
+const far = (east: number) => offsetDir(pad, east, 0, R);
 
 describe("map fog", () => {
   it("has ~24 m cells on the planets, at most 64 per face edge, and none on Portus", () => {
@@ -108,5 +130,132 @@ describe("map fog", () => {
     fog.revealAll("hollowmere");
     expect(fog.share("hollowmere")).toBe(1);
     expect(fog.share("arcadia")).toBe(0);
+  });
+
+  it("saves the last cells before standing still, and whatever is unsaved when asked", () => {
+    const store = memory(), timers = clock();
+    const fog = new FogStore(store, 4000, timers);
+    fog.setPlayer("ann", 0);
+    fog.flush(1000);
+    fog.reveal("arcadia", pad, FOG_REVEAL, 1500); // inside the four seconds since the last save
+    expect(store.m.has("fl.fog.ann.arcadia")).toBe(false);
+    expect(timers.due.map((t) => t.ms)).toEqual([3500]);
+    fog.reveal("arcadia", far(300), FOG_REVEAL, 2000);
+    expect(timers.due).toHaveLength(1); // one trailing save, not one per step
+    timers.due.shift()!.fn(); // stood still: the timer saves
+    const again = new FogStore(store, 0);
+    again.setPlayer("ann");
+    expect(again.seen("arcadia", far(300))).toBe(true);
+    // An explicit flush (travel, the page going away) saves at once and drops the timer.
+    fog.reveal("arcadia", far(-300), FOG_REVEAL, Date.now());
+    fog.flush();
+    expect(timers.due).toHaveLength(0);
+    expect(decodeFog(store.m.get("fl.fog.ann.arcadia"), n)!.bits).toEqual(fog.get("arcadia")!.bits);
+  });
+
+  it("keeps a mask it couldn't write and writes it on a later flush", () => {
+    const store = memory();
+    const fog = new FogStore(store, 0);
+    fog.setPlayer("ann");
+    store.full = true;
+    expect(fog.reveal("arcadia", pad)).toBe(true); // the fog still works for this visit
+    expect(fog.seen("arcadia", pad)).toBe(true);
+    fog.flush();
+    expect(store.m.has("fl.fog.ann.arcadia")).toBe(false);
+    store.full = false;
+    fog.flush();
+    expect(decodeFog(store.m.get("fl.fog.ann.arcadia"), n)!.bits).toEqual(fog.get("arcadia")!.bits);
+  });
+
+  it("stays within four players' masks: offline play, a damaged index, a tab that outlived its eviction", () => {
+    const store = memory();
+    // Playing before any id is set ("local", as offline) counts as a player.
+    const offline = new FogStore(store, 0);
+    offline.reveal("arcadia", pad);
+    expect(JSON.parse(store.m.get("fl.fog.players")!)).toEqual(["local"]);
+    const walk = (id: string) => {
+      const f = new FogStore(store, 0);
+      f.setPlayer(id);
+      f.reveal("arcadia", pad);
+      return f;
+    };
+    const tabs = ["a", "b", "c", "d"].map(walk);
+    expect(maskKeys(store)).toEqual(["a", "b", "c", "d"].map((p) => `fl.fog.${p}.arcadia`)); // "local" went
+    // The index is damaged: the next player still ends with four players' masks, not five and counting.
+    for (const bad of ["{not json", "\"a string\"", "[1, 2]"]) {
+      store.m.set("fl.fog.players", bad);
+      walk("e");
+      expect(maskKeys(store)).toHaveLength(FOG_KEEP_PLAYERS);
+      expect(maskKeys(store)).toContain("fl.fog.e.arcadia");
+      expect(JSON.parse(store.m.get("fl.fog.players")!)).toHaveLength(FOG_KEEP_PLAYERS);
+      expect(JSON.parse(store.m.get("fl.fog.players")!).slice(-1)).toEqual(["e"]);
+    }
+    // Four more players come and go; tab "a" is still open and walks on: it comes back into the
+    // index (newest) and the oldest goes, so its key is never an unlisted fifth.
+    for (const id of ["f", "g", "h", "i"]) walk(id);
+    expect(maskKeys(store)).not.toContain("fl.fog.a.arcadia");
+    tabs[0]!.reveal("arcadia", far(400));
+    expect(maskKeys(store)).toEqual(["a", "g", "h", "i"].map((p) => `fl.fog.${p}.arcadia`));
+    expect(JSON.parse(store.m.get("fl.fog.players")!)).toEqual(["g", "h", "i", "a"]);
+    // A mask whose player nobody lists (left by an older build or a crash) goes at the next change of player.
+    store.m.set("fl.fog.ghost.meridian", "64:AAAA");
+    walk("j");
+    expect(maskKeys(store)).toEqual(["a", "h", "i", "j"].map((p) => `fl.fog.${p}.arcadia`));
+  });
+
+  it("carries a guest's fog into the account they saved into, and keeps other players apart", () => {
+    const store = memory();
+    const fog = new FogStore(store, 0);
+    fog.setPlayer("guest-1", 0);
+    fog.reveal("arcadia", pad);
+    fog.reveal("hollowmere", [0, 0, 1]);
+    // The account already has some fog of its own from another visit.
+    const other = new FogStore(store, 0);
+    other.setPlayer("acct", 0);
+    other.reveal("arcadia", far(600));
+    fog.setPlayer("guest-1", 0);
+    const guestShare = fog.share("arcadia");
+    // Saved: the room closes MERGED and the same browser rejoins as the account.
+    fog.expectMerge(1000);
+    fog.setPlayer("acct", 5000);
+    expect(fog.seen("arcadia", pad)).toBe(true);
+    expect(fog.seen("arcadia", far(600))).toBe(true);
+    expect(fog.seen("hollowmere", [0, 0, 1])).toBe(true);
+    expect(fog.share("arcadia")).toBeGreaterThan(guestShare);
+    expect(maskKeys(store)).toEqual(["fl.fog.acct.arcadia", "fl.fog.acct.hollowmere"]); // the guest's keys are retired
+    expect(JSON.parse(store.m.get("fl.fog.players")!)).toEqual(["acct"]);
+    // An ordinary change of player (logging out, another account) takes nothing with it.
+    fog.setPlayer("zed", 6000);
+    expect(fog.seen("arcadia", pad)).toBe(false);
+    expect(fog.share("arcadia")).toBe(0);
+    // A merge expected but too long ago is not one either.
+    fog.setPlayer("guest-2", 7000);
+    fog.reveal("arcadia", pad);
+    fog.expectMerge(7000);
+    fog.setPlayer("late", 7000 + 10 * 60_000);
+    expect(fog.seen("arcadia", pad)).toBe(false);
+    expect(maskKeys(store)).toContain("fl.fog.guest-2.arcadia");
+  });
+
+  it("keeps the charted share in step without recounting the mask", () => {
+    const fog = new FogStore(memory(), 0);
+    fog.setPlayer("ann");
+    expect(fog.share("arcadia")).toBe(0);
+    fog.reveal("arcadia", pad);
+    fog.reveal("arcadia", far(90)); // overlapping discs: shared cells count once
+    fog.reveal("arcadia", far(400));
+    expect(fog.share("arcadia")).toBe(fogShare(fog.get("arcadia")!));
+    const count = vi.fn(() => fogShare(fog.get("arcadia")!));
+    expect(fog.share("arcadia")).toBe(count());
+    // Loaded from storage, the count is the stored mask's.
+    const mask = newFogMask(n);
+    revealAround(mask, pad, FOG_REVEAL, R);
+    const store = memory();
+    store.m.set("fl.fog.bob.arcadia", encodeFog(mask));
+    const bob = new FogStore(store, 0);
+    bob.setPlayer("bob");
+    expect(bob.share("arcadia")).toBe(fogShare(mask));
+    bob.revealAll("arcadia");
+    expect(bob.share("arcadia")).toBe(1);
   });
 });

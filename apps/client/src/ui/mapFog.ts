@@ -3,7 +3,8 @@
 // localStorage per player and per body, revealed in a disc round the player as they move. The map
 // atlas worker turns the mask into a soft veil when it draws a view (mapRaster.renderView); the map
 // hides the names of places still under it. The pure parts (mask, reveal, the padded field the
-// renderer samples, the codec) are unit-tested; FogStore is the storage and the change feed.
+// renderer samples, the codec) are unit-tested; FogStore is the storage and the change feed. Storage
+// stays bounded: FOG_KEEP_PLAYERS players' masks at most, whatever the index key holds.
 
 import { BODIES, faceOf, faceUV, FACES, type BodyId, type Face } from "@firstlight/shared";
 import type { V3 } from "../social/compassMath.ts";
@@ -12,6 +13,8 @@ import type { V3 } from "../social/compassMath.ts";
 export const FOG_CELL = 24;
 /** How far the player sees for the chart (m): the minimap's disc stays clear inside it. */
 export const FOG_REVEAL = 135;
+/** The fog is lifted again once the player has moved this far (m) since the last time (game/MapClient.ts). */
+export const FOG_STEP = 6;
 /** Players whose fog is kept on one device; the oldest is dropped (each body's mask is ≤ 4.1 KB of text). */
 export const FOG_KEEP_PLAYERS = 4;
 
@@ -97,12 +100,25 @@ export function revealAround(mask: FogMask, dir: readonly number[], reach: numbe
   return fresh;
 }
 
-/** Share of the body seen, 0..1 (cells are near enough equal in area for a progress figure). */
-export function fogShare(mask: FogMask): number {
+/** Cells seen. */
+export function fogCount(mask: FogMask): number {
   const total = 6 * mask.n * mask.n;
   let seen = 0;
   for (let k = 0; k < total; k++) seen += getBit(mask.bits, k);
-  return seen / total;
+  return seen;
+}
+
+/** Share of the body seen, 0..1 (cells are near enough equal in area for a progress figure). */
+export function fogShare(mask: FogMask): number {
+  return fogCount(mask) / (6 * mask.n * mask.n);
+}
+
+/** Add everything `from` has seen to `into` (same resolution); returns how many cells were new. */
+export function mergeFog(into: FogMask, from: FogMask): number {
+  if (into.n !== from.n) return 0;
+  const before = fogCount(into);
+  for (let i = 0; i < into.bits.length; i++) into.bits[i]! |= from.bits[i]!;
+  return fogCount(into) - before;
 }
 
 export function revealAll(mask: FogMask): void {
@@ -178,7 +194,8 @@ export function decodeFog(text: string | null | undefined, n: number): FogMask |
   }
 }
 
-type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+/** localStorage, or what stands in for it; `length` and `key` let the store find masks the index lost track of. */
+type Store = Pick<Storage, "getItem" | "setItem" | "removeItem"> & Partial<Pick<Storage, "length" | "key">>;
 
 function defaultStore(): Store | null {
   try {
@@ -188,34 +205,90 @@ function defaultStore(): Store | null {
   }
 }
 
-const INDEX_KEY = "fl.fog.players";
-const key = (player: string, body: BodyId) => `fl.fog.${player}.${body}`;
+const PREFIX = "fl.fog.";
+const INDEX_KEY = `${PREFIX}players`;
+const BODY_IDS = Object.keys(BODIES) as BodyId[];
+const key = (player: string, body: BodyId) => `${PREFIX}${player}.${body}`;
+const cleanId = (id: string) => id.replace(/[^\w-]/g, "_").slice(0, 64) || "local";
 const unit = (d: readonly number[]): V3 => {
   const l = Math.hypot(d[0]!, d[1]!, d[2]!) || 1;
   return [d[0]! / l, d[1]! / l, d[2]! / l];
 };
+/** A guest who saved becomes their account within this long of the room closing (MERGED). */
+const MERGE_WINDOW_MS = 120_000;
+
+interface Timers {
+  set(fn: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+}
+const realTimers: Timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
 
 /**
- * One player's fog on this device. Masks load on first use and save at most every `saveEveryMs`
- * (and on `flush`); `onChange` fires when a body's mask gains cells.
+ * One player's fog on this device. Masks load on first use and save at most every `saveEveryMs`,
+ * with a trailing save after the last reveal and one on `flush` (travel, the page being hidden);
+ * `onChange` fires when a body's mask gains cells.
  */
 export class FogStore {
   private readonly masks = new Map<string, FogMask | null>();
+  /** Cells seen per loaded mask, kept as cells are revealed (the map's "N% charted" reads it every draw). */
+  private readonly counts = new Map<string, number>();
   private readonly dirty = new Set<string>();
   private readonly listeners = new Set<(body: BodyId, mask: FogMask) => void>();
   private savedAt = 0;
+  private timer: unknown = null;
   private player = "local";
+  private indexed = false;
+  private mergeFrom: { id: string; until: number } | null = null;
 
-  constructor(private readonly store: Store | null = defaultStore(), private readonly saveEveryMs = 4000) {}
+  constructor(private readonly store: Store | null = defaultStore(), private readonly saveEveryMs = 4000, private readonly timers: Timers = realTimers) {}
 
   /** Whose fog this is (the account or guest id). Unsaved cells of the previous player are written first. */
-  setPlayer(id: string) {
-    const next = id.replace(/[^\w-]/g, "_").slice(0, 64) || "local";
+  setPlayer(id: string, now = Date.now()) {
+    const next = cleanId(id);
     if (next === this.player) return;
     this.flush();
+    const from = this.mergeFrom;
+    this.mergeFrom = null;
     this.player = next;
     this.masks.clear();
-    this.remember(next);
+    this.counts.clear();
+    this.indexed = false;
+    if (from && from.id !== next && now <= from.until) this.mergePlayer(from.id, next);
+    this.remember();
+  }
+
+  /**
+   * The room closed because this guest was saved into an account (close code MERGED): the next
+   * player set within two minutes is that account, and takes the guest's fog with it. Any other
+   * change of player (logging out, another account) keeps the masks apart.
+   */
+  expectMerge(now = Date.now()) {
+    this.mergeFrom = { id: this.player, until: now + MERGE_WINDOW_MS };
+  }
+
+  /** Add everything `fromId` charted to `toId`'s masks (every body), then drop `fromId`'s keys and its place in the index. */
+  mergePlayer(fromId: string, toId: string) {
+    const from = cleanId(fromId), to = cleanId(toId);
+    const s = this.store;
+    if (!s || from === to) return;
+    for (const body of BODY_IDS) {
+      const n = fogResolution(body);
+      if (!n) continue;
+      try {
+        const old = decodeFog(s.getItem(key(from, body)), n);
+        if (!old) continue;
+        const mask = decodeFog(s.getItem(key(to, body)), n) ?? newFogMask(n);
+        if (mergeFog(mask, old)) s.setItem(key(to, body), encodeFog(mask));
+        s.removeItem(key(from, body));
+      } catch {
+        // Storage full or blocked: the guest's mask stays where it is (and is evicted with its player).
+      }
+    }
+    this.forget(from);
+    if (to === this.player) {
+      this.masks.clear();
+      this.counts.clear();
+    }
   }
 
   /** The mask for `body`, or null where there is no fog (Portus). */
@@ -231,6 +304,7 @@ export class FogStore {
           mask = null;
         }
         mask ??= newFogMask(n);
+        this.counts.set(k, fogCount(mask));
       }
       this.masks.set(k, mask);
     }
@@ -240,7 +314,11 @@ export class FogStore {
   /** Reveal round a point (any length); true when something new was seen. */
   reveal(body: BodyId, pos: readonly number[], reach = FOG_REVEAL, now = Date.now()): boolean {
     const mask = this.get(body);
-    if (!mask || !revealAround(mask, unit(pos), reach, BODIES[body].radius)) return false;
+    if (!mask) return false;
+    const fresh = revealAround(mask, unit(pos), reach, BODIES[body].radius);
+    if (!fresh) return false;
+    const k = key(this.player, body);
+    this.counts.set(k, (this.counts.get(k) ?? 0) + fresh);
     this.touched(body, mask, now);
     return true;
   }
@@ -250,6 +328,7 @@ export class FogStore {
     const mask = this.get(body);
     if (!mask) return;
     revealAll(mask);
+    this.counts.set(key(this.player, body), 6 * mask.n * mask.n);
     this.touched(body, mask, Date.now());
   }
 
@@ -261,7 +340,7 @@ export class FogStore {
   /** Share of `body` charted, 0..1 (1 where there is no fog). */
   share(body: BodyId): number {
     const mask = this.get(body);
-    return mask ? fogShare(mask) : 1;
+    return mask ? (this.counts.get(key(this.player, body)) ?? 0) / (6 * mask.n * mask.n) : 1;
   }
 
   onChange(cb: (body: BodyId, mask: FogMask) => void): () => void {
@@ -269,45 +348,104 @@ export class FogStore {
     return () => this.listeners.delete(cb);
   }
 
-  flush() {
-    for (const k of this.dirty) {
+  /** Write what changed. A mask that couldn't be written (storage full or blocked) stays dirty for the next flush. */
+  flush(now = Date.now()) {
+    if (this.timer !== null) this.timers.clear(this.timer);
+    this.timer = null;
+    this.savedAt = now;
+    if (!this.dirty.size) return;
+    this.remember(); // this player may have been evicted by another tab since: back in the index before its keys return
+    for (const k of [...this.dirty]) {
       const mask = this.masks.get(k);
-      if (!mask) continue;
-      try {
-        this.store?.setItem(k, encodeFog(mask));
-      } catch {
-        // Storage full or blocked: the fog still works for this visit.
+      if (mask) {
+        try {
+          this.store?.setItem(k, encodeFog(mask));
+        } catch {
+          continue;
+        }
       }
+      this.dirty.delete(k);
     }
-    this.dirty.clear();
   }
 
   private touched(body: BodyId, mask: FogMask, now: number) {
     this.dirty.add(key(this.player, body));
-    if (now - this.savedAt >= this.saveEveryMs) {
-      this.savedAt = now;
+    const wait = this.savedAt + this.saveEveryMs - now;
+    if (wait <= 0) this.flush(now);
+    else this.timer ??= this.timers.set(() => {
+      this.timer = null;
       this.flush();
-    }
+    }, wait); // the last cells before standing still are saved too
     for (const l of this.listeners) l(body, mask);
   }
 
-  /** Keep the newest FOG_KEEP_PLAYERS players' masks; drop the rest so the storage stays bounded. */
-  private remember(player: string) {
-    if (!this.store) return;
+  /** Players with fog on this device, oldest first; null when the index is missing or damaged. */
+  private index(): string[] | null {
     try {
-      const raw: unknown = JSON.parse(this.store.getItem(INDEX_KEY) ?? "[]");
-      const list = (Array.isArray(raw) ? raw.filter((p): p is string => typeof p === "string") : []).filter((p) => p !== player);
-      list.push(player);
-      while (list.length > FOG_KEEP_PLAYERS) {
-        const old = list.shift()!;
-        for (const body of Object.keys(BODIES) as BodyId[]) this.store.removeItem(key(old, body));
-      }
-      this.store.setItem(INDEX_KEY, JSON.stringify(list));
+      const raw: unknown = JSON.parse(this.store?.getItem(INDEX_KEY) ?? "null");
+      return Array.isArray(raw) && raw.every((p) => typeof p === "string") ? [...new Set(raw as string[])] : null;
     } catch {
-      // No index: nothing is evicted this visit.
+      return null;
+    }
+  }
+
+  /** Players that own a mask key in storage, in storage order (for when the index can't say). */
+  private owners(): string[] {
+    const s = this.store;
+    const out = new Set<string>();
+    if (!s?.key || typeof s.length !== "number") return [];
+    for (let i = 0; i < s.length; i++) {
+      const k = s.key(i);
+      if (!k || !k.startsWith(PREFIX) || k === INDEX_KEY) continue;
+      const dot = k.lastIndexOf(".");
+      if (dot > PREFIX.length) out.add(k.slice(PREFIX.length, dot));
+    }
+    return [...out];
+  }
+
+  /**
+   * Put this player newest in the index and keep the newest FOG_KEEP_PLAYERS players' masks: the
+   * rest are dropped, and so is any mask whose player the index doesn't list (a damaged index, a
+   * tab that outlived its player's eviction), so the storage stays bounded.
+   */
+  private remember() {
+    const s = this.store;
+    if (!s) return;
+    try {
+      const known = this.index();
+      if (this.indexed && known?.[known.length - 1] === this.player) return;
+      const owners = this.owners();
+      // No usable index: the players found in storage stand in for it (their order is the best guess left).
+      const list = (known ?? owners).filter((p) => p !== this.player);
+      list.push(this.player);
+      const keep = new Set(list.slice(-FOG_KEEP_PLAYERS));
+      for (const p of new Set([...list, ...owners])) if (!keep.has(p)) for (const body of BODY_IDS) s.removeItem(key(p, body));
+      s.setItem(INDEX_KEY, JSON.stringify([...keep]));
+      this.indexed = true;
+    } catch {
+      // Storage blocked: nothing is written this visit, so nothing needs evicting.
+    }
+  }
+
+  private forget(player: string) {
+    const s = this.store;
+    if (!s) return;
+    try {
+      for (const body of BODY_IDS) s.removeItem(key(player, body));
+      const known = this.index();
+      if (known?.includes(player)) s.setItem(INDEX_KEY, JSON.stringify(known.filter((p) => p !== player)));
+    } catch {
+      // Storage blocked.
     }
   }
 }
 
 /** The session's fog. */
 export const mapFog = new FogStore();
+// The last cells charted before the tab closes or goes to the background are saved too.
+if (typeof addEventListener === "function") {
+  addEventListener("pagehide", () => mapFog.flush());
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") mapFog.flush();
+  });
+}
