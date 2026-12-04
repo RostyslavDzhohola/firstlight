@@ -6,6 +6,7 @@
 import * as THREE from "three/webgpu";
 import { bossTrigger, playBossLine } from "../../audio/bossLines.ts";
 import { NF, NPC_ANIM, NPC_DEFS, SHAPE_CODE, type BossEventMsg, type NpcAttackMsg, type NpcDef, type NpcShotMsg, type StatusEffect } from "@firstlight/shared/content/npcs";
+import { ECO } from "@firstlight/shared/content/ecology";
 import { NET } from "@firstlight/shared/net/protocol";
 import { flags } from "../../config.ts";
 import type { Game } from "../../game/Game.ts";
@@ -370,7 +371,7 @@ export class NpcRenderer implements ClientSystem {
         v.trailAt = now;
         this.particles.burst(v.pos, 0xbfe6ff, 5, { radius: 0.35, height: 1.2, speed: 0.5, life: 0.55 });
       }
-      if (v.dist > 150 || hidden) continue;
+      if (v.dist > ECO.arrivalSightDistance || hidden) continue;
       this.drawView(v, now, dt);
       if (v.pm.model.pool) this.pools.push(v.pos, v.up, v.pm.model.pool, this.scaleOf(v, now));
       // Health bar over NPCs being fought (bosses use the HUD bar).
@@ -499,8 +500,12 @@ export class NpcRenderer implements ClientSystem {
     if (windup) armRaise = -1.7 * wk;
     else if (anim === NPC_ANIM.STRIKE) armRaise = 0.7 * Math.max(0, 1 - (now - v.animAt) / 350);
     else if (anim === NPC_ANIM.CHANNEL) armRaise = -1.2 + Math.sin(t * 6) * 0.15;
-    const headPitch = anim === NPC_ANIM.GRAZE ? 0.35 + 0.2 * Math.sin(t * 1.3) : anim === NPC_ANIM.HOWL ? -0.65 : windup && v.def.family !== "boss" ? 0.3 * wk : Math.sin(t * 1.7) * 0.04;
-    const jaw = windup ? 0.45 * wk : anim === NPC_ANIM.HOWL ? 0.5 : 0.04 + Math.sin(t * 3) * 0.03;
+    const headPitch = carcass ? 0
+      : anim === NPC_ANIM.GRAZE ? 0.35 + 0.2 * Math.sin(t * 1.3)
+      : anim === NPC_ANIM.HOWL ? -0.65
+      : windup && v.def.family !== "boss" ? 0.3 * wk
+      : Math.sin(t * 1.7) * 0.04;
+    const jaw = carcass ? 0 : windup ? 0.45 * wk : anim === NPC_ANIM.HOWL ? 0.5 : 0.04 + Math.sin(t * 3) * 0.03;
     const flap = model.style === "hover" ? Math.sin(t * 28) * 0.7 : windup ? 1.1 * wk : 0;
 
     for (const p of pm.parts) {
