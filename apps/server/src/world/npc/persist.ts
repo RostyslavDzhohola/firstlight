@@ -4,6 +4,7 @@
 // dead until the group is cleared, as in a live room), and when each popped Golden Hopbit returns. Survivors' HP is not kept: a despawned
 // group respawns fresh in a live room too.
 
+import type { EcoSnapshot } from "./ecology.ts";
 import type { BossFight } from "./boss.ts";
 import type { NpcSystem } from "./NpcSystem.ts";
 import type { SpawnPoint } from "./spawns.ts";
@@ -30,8 +31,8 @@ export interface NpcCopyState {
    * saves have [spawn point id, return time]; -1 keeps a pre-key server from reading the id.
    */
   golden?: [number, number, string?][];
-  /** The food chain (#15): w, p, forage per region cell (ecology.ts). */
-  eco?: number[];
+  /** Per-cell wildlife ledger. Older copies saved Woolbacks, wolves and forage as a flat array. */
+  eco?: EcoSnapshot | number[];
 }
 
 function sig(p: SpawnPoint): string {
@@ -47,6 +48,7 @@ export function spawnKey(p: SpawnPoint): string {
 export function snapshotNpcCopy(sys: NpcSystem, now: number): NpcCopyState | null {
   const groups: NpcCopyState["groups"] = [];
   for (const g of sys.groups) {
+    if (sys.eco?.groups.has(g.point.id)) continue; // The ledger already records wildlife losses.
     const k = spawnKey(g.point);
     if (g.cleared) groups.push({ k, left: g.respawnLeft });
     else if (g.dead.some((d) => d)) groups.push({ k, dead: g.dead.flatMap((d, i) => (d ? [i] : [])) });
@@ -87,13 +89,25 @@ function validFight(f: unknown): f is BossFight {
 export function restoreNpcCopy(sys: NpcSystem, s: NpcCopyState | null, now: number) {
   if (!s || typeof s !== "object" || s.v !== 1) return;
   const away = num(s.at) ? Math.max(0, (now - s.at) / 1000) : 0;
-  sys.eco?.restore(s.eco, away);
+  const eco = sys.eco;
+  const ledger = eco?.restore(s.eco);
   const byKey = new Map(sys.groups.map((g) => [spawnKey(g.point), g]));
   for (const e of Array.isArray(s.groups) ? s.groups : []) {
     if (!e || typeof e !== "object" || !str(e.k)) continue;
     const g = byKey.get(e.k);
     if (!g) continue;
-    if (num(e.left)) {
+    const wildlife = eco?.groups.get(g.point.id);
+    if (wildlife) {
+      if (!ledger || (ledger === "legacy" && wildlife.species === "hopbit")) {
+        if (num(e.left)) {
+          if (e.left > away) eco!.seedLegacyLoss(wildlife, wildlife.slots);
+        } else {
+          const lost = g.dead.map(() => false);
+          restoreDead(lost, e.dead);
+          eco!.seedLegacyLoss(wildlife, lost.filter(Boolean).length);
+        }
+      }
+    } else if (num(e.left)) {
       // Nobody was near while the copy was empty: the countdown ran at full speed.
       const left = e.left - away;
       if (left > 0) {
@@ -101,8 +115,9 @@ export function restoreNpcCopy(sys: NpcSystem, s: NpcCopyState | null, now: numb
         g.respawnLeft = left;
         g.dead.fill(true);
       }
-    } else if (Array.isArray(e.dead)) for (const i of e.dead) if (num(i) && i >= 0 && i < g.dead.length) g.dead[i] = true;
+    } else restoreDead(g.dead, e.dead);
   }
+  if (away > 0) eco?.advance(away);
   // A return time without a place (older save) can't be matched to its pack: hold every Golden
   // Hopbit until the latest such time, so a popped one never comes back early.
   let unplaced = 0;
@@ -129,5 +144,11 @@ export function restoreNpcCopy(sys: NpcSystem, s: NpcCopyState | null, now: numb
   } else if (b && validFight(s.fight) && s.fight.id === b.def.id && now - s.fight.vacantSince < NPC_TUNING.bossResetMs) {
     // Empty for less than the 30 s reset: the fight resumes when the boss next spawns (boss.ts).
     b.pendingFight = s.fight;
+  }
+}
+
+function restoreDead(dead: boolean[], indices: unknown) {
+  if (Array.isArray(indices)) for (const i of indices) {
+    if (Number.isInteger(i) && i >= 0 && i < dead.length) dead[i] = true;
   }
 }

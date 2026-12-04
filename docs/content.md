@@ -841,6 +841,37 @@ fill/0.75 (max 1.5×) and stopped below fill 0.2. Calm wolves start a hunt about
 for a Woolback within 45 m; the pack runs it down (prey bolts within 14 m), gives up after 25 s, rests
 10 s after eating. Predator kills pay nobody. Counts are saved with the copy and run on while it is empty.
 
+**Wildlife populations (2026-12-04, #15, supersedes the first food-chain pass above).**
+If a herd has been hunted out, follow the wildlife into nearby fields or let it recover. Open-world
+Woolbacks and Hopbits graze, move on to fresh patches and flee from a hunting Dusk Wolf pack. Look
+for wolves howling before they chase, or a carcass that stays on the ground for eight seconds.
+A wolf kill feeds its pack and pays nobody. Player kills keep the 20%/last-hit XP split and the
+existing repeat-kill decay. Arrival groups, the first Dawnpad encounters, Clover Fields' A1 Hopbits,
+bog Woolbacks, Golden Hopbit packs, camps, guardians, bosses and scripted groups keep their original rules.
+
+| Rule | Values |
+|---|---|
+| Habitat | One resident per original member slot in existing region cells. A neighbouring cell without slots can support a two-animal refuge. Up to four new three-wolf dens per planet sit 34–42 m from an eligible herd, on dry approaches outside named areas. Planets with fewer than three eligible herds can gain five-Woolback herds near wolves. |
+| Crowds | Each additional player grants grazers +4% capacity, capped at nine additional players. Migration moves finite stock along regional edges at 1/575 of the density gap per second. Surplus disperses or declines after the crowd leaves. |
+| Forage and prey | Forage grows at f(1−f)/260 + (1−f)/2600 per second. The combined grazer population eats f × fill/550 per second using base habitat capacity for fill. Grazer births use a logistic rate of 1/330 per second at full forage. Below 25% forage, hunger scales to a maximum of 1/450 per second. |
+| Predators | Virtual wolves consume virtual prey at 1/1800 per second per wolf, half at 50% prey fill. Wolves breed at 1/360 per second toward what current prey supports, reaching full support at 65% prey fill. Excess wolves move toward fed habitat or decline at up to 1/240 per second. A live pack that stays underfed for two minutes loses calm animals when it outnumbers regional support. A successful hunt feeds the active pack for 10 s. |
+| Recovery and saves | Habitats trend back above 25% of base capacity (at least one animal, where available). Stragglers replenish the floor at up to 1/1250 of capacity per second. A wolf refuge needs prey. The world steps every 5 s, saves every 60 s and on deaths or disposal, and advances vacant copies up to 90 min in 30 s steps. |
+| Nearby groups | Wildlife still uses the spawn budget and 200 m activation. Groups wake from the ledger at a hidden home, or enter by a trail when home is visible. While a group stays active, a killed slot needs an arrival from births or migration. Waiting arrivals are limited by the region's unmaterialized population. Arrivals try 42–250 m approaches, at least 32 m from players and outside their view within the 150 m NPC draw distance. Grazers seek walkable patches 22–40 m from their original ground within their region, outside protected locations. |
+| Hunts | Calm wolves look for visible prey within 64 m, about once per 32 s per wolf. The lead wolf howls before the chase. Prey flees at 14 m. The chase times out at 25 s, and a successful pack feeds for 10 s. |
+| Hunting supply | The balance model measures three representative Arcadia fields during their first hour of hunting, using legacy nearby supply as the minimum. Woolbacks use the measured 42 kills/h solo and 96 kills/h for ten hunters. For five Hopbits or four Dusk Wolves, a clear every 240 s gives ceilings of 75 and 60 per hour. Hours 3–6 must sustain at least the supply of the same field with neighbourhood migration disabled. Actual kills depend on approach routes and player behaviour. |
+
+Each wolf den draws food from its home region and neighbouring region centres within 300 m of
+the den. Neighbour weights fall linearly with distance. Virtual kills debit those fields, and
+a region reserves at least one wolf for each fed den before allocating surplus wolves. A den
+with no reachable grazer habitat uses the original respawn timer.
+
+Each 500 ms scan checks at most 18 walk-in candidates across the room. Blocked searches resume
+at the next bearing, with turns rotating across slots and groups. Entry visibility samples
+first-person and third-person viewpoints through the same 150 m draw cutoff. Walk-in and grazing
+routes keep clear of camps, wild sites and arenas. An intercepted animal leashes from the
+encounter when it is on a trail or more than 20 m from home. Its return allows time for the longer
+walk. If blocked beyond that time, it resumes the trail on foot.
+
 **Granny Gust (#2; roaming mini-boss, Hollowmere, Whisper Fen; `apps/server/src/world/npc/granny.ts`).**
 Level 9, HP1 620, beast tier, 140 coins, weapon drop 1/2 (T2). Sight 45 m all round; roams at 3.2 m/s
 within 110 m of her spot; chases at 10.5 m/s (a sprint is 9). **Gale Dash**: charge, 0.9 s tell (a line

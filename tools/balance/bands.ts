@@ -16,6 +16,9 @@ import { WISHFALL } from "../../packages/shared/src/content/spells.ts";
 import { WILD_SITES } from "../../packages/shared/src/content/wildSites.ts";
 import { WORLD_EVENT_KINDS, WORLD_EVENT_MINUTES, worldEventKinds, worldEventXp } from "../../packages/shared/src/content/worldEvents.ts";
 
+import { ECO_SPECIES } from "../../packages/shared/src/content/ecology.ts";
+import { huntingSupply } from "./ecology.ts";
+
 export interface Check {
   id: string;
   what: string;
@@ -89,6 +92,15 @@ export function checks(): Check[] {
 function allChecks(): Check[] {
   const out: Check[] = [];
   const add = (c: Check) => out.push(c);
+
+  for (const species of ECO_SPECIES) {
+    const { solo, crowd, legacySolo, legacyCrowd, floor } = huntingSupply(species);
+    for (const [hunters, rate, legacy] of [[1, solo[0]!, legacySolo], [10, crowd[0]!, legacyCrowd]] as const) {
+      add({ id: `eco.supply.${species}.${hunters}`, what: `${species} first-hour supply (${hunters} hunting)`, value: fmt(rate, 0), band: `≥ ${legacy}`, ok: rate >= legacy, source: "content §3.9, nearby legacy respawn" });
+    }
+    const late = Math.min(...crowd.slice(2));
+    add({ id: `eco.floor.${species}`, what: `${species} crowd supply/h in hours 3–6`, value: fmt(late, 0), band: `≥ ${floor}`, ok: floor > 0 && late >= floor, source: "content §3.9, local population floor" });
+  }
 
   // --- weapons: sustained DPS against the tier median
   const rows = weaponTable().filter((r) => r.family !== "fists");

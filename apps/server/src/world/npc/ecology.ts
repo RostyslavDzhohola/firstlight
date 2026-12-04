@@ -1,268 +1,430 @@
-// The food chain, first version (#15): forage → Woolbacks → Dusk Wolves. Each region cell of a planet
-// (planet/regions.ts) keeps three numbers: its forage (0..1), its Woolbacks and its Dusk Wolves. Cells
-// nobody is near run as numbers only (logistic grazers eating forage, a Holling type II predator that
-// breeds toward what its prey can feed, a floor that
-// wanderers refill and a ceiling, a slow pull toward the planet's mean); cells with real herds and
-// packs awake hand the hunting to the real wolves (brain.ts `hunt`) and count real deaths. The herds
-// and packs near players follow their cell: a herd spawns as many members as its cell's fill, a live
-// herd gains members as its cell breeds, and a cleared herd or pack walks back in from nearby once its
-// cell has animals to spare, never on a fixed timer at the spot it died. Camps, bosses, beasts, eggs
-// and every other group keep their timers. Numbers: content/ecology.ts and docs/content.md.
+// A room owns its own forage and wildlife ledger. Live animals are part of the population;
+// births and incoming migrants supply vacancies. Only virtual prey can be killed by the model.
 
-import { ECO, ECO_GRAZER, ECO_PREDATOR } from "@firstlight/shared/content/ecology";
-import { NPC_DEFS, NPC_RULES } from "@firstlight/shared/content/npcs";
-import { regionCells, regionHit } from "@firstlight/shared/planet/regions";
-import type { BodyId } from "@firstlight/shared";
+import { ECO, ECO_GRAZERS, ECO_PREDATOR, ECO_SPECIES, type EcoSpecies } from "@firstlight/shared/content/ecology";
+import { NPC_DEFS } from "@firstlight/shared/content/npcs";
+import { regionCells, regionHit, regionNeighbours } from "@firstlight/shared/planet/regions";
+import { BODIES, type BodyId } from "@firstlight/shared/planet/bodies";
 
-export type EcoRole = "grazer" | "predator";
+type Counts = Record<EcoSpecies, number>;
+
+// Old snapshots allowed two animals per slot with up to 2.8× crowd capacity and a 20% surplus.
+const LEGACY_POPULATION_LIMIT = 2 * 2.8 * 1.2;
+const WOLF_FORAGE_DISTANCE = 300;
+const ARRIVAL_EPSILON = 1e-6;
+
+const counts = (woolback = 0, hopbit = 0, dusk_wolf = 0): Counts => ({ woolback, hopbit, dusk_wolf });
 
 export interface EcoCell {
-  /** Capacity: Woolbacks and Dusk Wolves the cell supports with nobody in it. */
-  k: number;
-  kp: number;
-  /** Populations (fractional: a count the model moves smoothly) and forage 0..1. */
-  w: number;
-  p: number;
-  f: number;
-  /** Real herds or packs are awake here: the model leaves the hunting to them. */
-  live: boolean;
-  /** Players in the cell beyond the first (raises the capacity, ECO.crowdStep). */
-  crowd: number;
+  capacity: Counts;
+  population: Counts;
+  arrivals: Counts;
+  live: Counts;
+  forage: number;
+  players: number;
+  underfedSeconds: number;
 }
 
-export interface EcoTotals {
-  w: number;
-  p: number;
-  k: number;
-  kp: number;
-  f: number;
-  cells: number;
+export function newCell(capacity: Counts): EcoCell {
+  return {
+    capacity,
+    population: counts(capacity.woolback, capacity.hopbit, capacity.dusk_wolf),
+    arrivals: counts(),
+    live: counts(),
+    forage: 0.65,
+    players: 0,
+    underfedSeconds: 0,
+  };
 }
 
-/** Fresh cells at the settled level the model starts from. */
-export function newCell(k: number, kp: number): EcoCell {
-  return { k, kp, w: 0.8 * k, p: 0.8 * kp, f: 0.6, live: false, crowd: 0 };
+export function carryingCapacity(cell: EcoCell, species: EcoSpecies): number {
+  if (species === ECO_PREDATOR) return cell.capacity[species];
+  const crowd = Math.min(ECO.crowdMax, Math.max(0, cell.players - 1));
+  return cell.capacity[species] * (1 + ECO.crowdStep * crowd);
 }
 
-/** The capacity a cell has with `crowd` extra players in it. */
-export function crowdK(c: EcoCell): number {
-  return c.k * (1 + ECO.crowdStep * Math.min(ECO.crowdMax, c.crowd));
+interface MigrationRoute {
+  left: number;
+  right: number;
+  species: EcoSpecies;
 }
 
-/**
- * Advance every cell by `dt` seconds (call with dt ≤ ECO.stepSeconds; longer spans in a loop). Pure
- * arithmetic on the cells; exported for the simulation test.
- */
-export function stepCells(cells: EcoCell[], dt: number) {
-  let sw = 0, sk = 0, sp = 0, skp = 0;
-  for (const c of cells) {
-    sw += c.w; sk += crowdK(c); sp += c.p; skp += c.kp;
+export function migrationRoutes(cells: readonly EcoCell[], neighbours: readonly (readonly number[])[]): MigrationRoute[] {
+  const routes: MigrationRoute[] = [];
+  for (let i = 0; i < cells.length; i++) {
+    for (const j of neighbours[i] ?? []) {
+      if (j <= i) continue;
+      for (const species of ECO_SPECIES) {
+        if (cells[i]!.capacity[species] && cells[j]!.capacity[species]) routes.push({ left: i, right: j, species });
+      }
+    }
   }
-  const mw = sk > 0 ? sw / sk : 0, mp = skp > 0 ? sp / skp : 0;
-  for (const c of cells) {
-    const k = crowdK(c), kp = c.kp;
-    const x = c.w / k;
-    c.f += dt * (ECO.forageRegrow * c.f * (1 - c.f) + ECO.forageSeed * (1 - c.f) - ECO.graze * x * c.f);
-    c.f = Math.min(1, Math.max(0, c.f));
-    const kills = c.live ? 0 : (ECO.attack * c.p * x) / (x + ECO.halfFill);
-    const births = ECO.birth * c.w * c.f * Math.max(0, 1 - x);
-    const hunger = (ECO.starve * c.w * Math.max(0, ECO.hungerForage - c.f)) / ECO.hungerForage;
-    c.w += dt * (births - hunger - kills + ECO.migrate * (mw * k - c.w));
-    const fed = Math.max(0.05, kp * Math.min(1, x / ECO.fedFill));
-    c.p += dt * (ECO.predBreed * c.p * (1 - c.p / fed) + ECO.convert * kills + ECO.migrate * (mp * kp - c.p));
-    // Wanderers refill a cell below the floor; nothing grows past the ceiling.
-    if (c.w < ECO.floor * k) c.w = Math.min(ECO.floor * k, Math.max(0, c.w) + dt * ECO.wanderIn * k);
-    if (c.p < ECO.floor * kp) c.p = Math.min(ECO.floor * kp, Math.max(0, c.p) + dt * ECO.wanderIn * kp);
-    c.w = Math.min(c.w, ECO.ceiling * k);
-    c.p = Math.min(c.p, ECO.ceiling * kp);
+  return routes;
+}
+
+function preyFill(c: EcoCell): number {
+  const capacity = c.capacity.woolback + c.capacity.hopbit;
+  return capacity ? (c.population.woolback + c.population.hopbit) / capacity : 0;
+}
+
+interface ForagingPack {
+  slots: number;
+  prey: { cell: number; weight: number }[];
+  capacity: number;
+  support: number;
+}
+
+function habitatFloor(k: number): number {
+  return Math.min(k, Math.max(1, k * ECO.floor));
+}
+
+function packFloor(pack: ForagingPack): number {
+  return Math.min(Math.floor(pack.support + ARRIVAL_EPSILON), Math.floor(habitatFloor(pack.slots)));
+}
+
+function updateFood(pack: ForagingPack, cells: readonly EcoCell[]): number {
+  let prey = 0;
+  for (const range of pack.prey) {
+    const p = cells[range.cell]!.population;
+    prey += range.weight * (p.woolback + p.hopbit);
+  }
+  pack.support = pack.slots * Math.min(1, prey / (pack.capacity * ECO.fedFill));
+  return prey;
+}
+
+export function stepCells(
+  cells: readonly EcoCell[], routes: readonly MigrationRoute[], dt: number,
+  dens?: readonly (readonly ForagingPack[] | undefined)[],
+) {
+  const food = new Float64Array(cells.length);
+  const wolfFloor = new Float64Array(cells.length);
+  const eatenHere = new Float64Array(cells.length);
+  for (const [i, c] of cells.entries()) {
+    if (!c.capacity.dusk_wolf) continue;
+    const hunts = Math.max(0, c.population.dusk_wolf - c.live.dusk_wolf);
+    const packs = dens?.[i];
+    if (!packs) {
+      const fill = preyFill(c);
+      food[i] = c.capacity.dusk_wolf * Math.min(1, fill / ECO.fedFill);
+      wolfFloor[i] = Math.min(habitatFloor(c.capacity.dusk_wolf), food[i]!);
+      eatenHere[i]! += dt * ECO.attack * hunts * fill / (fill + ECO.halfFill);
+      continue;
+    }
+    for (const pack of packs) {
+      const prey = updateFood(pack, cells);
+      food[i]! += pack.support;
+      wolfFloor[i]! += packFloor(pack);
+      if (!prey || !hunts) continue;
+      const fill = prey / pack.capacity;
+      const killed = dt * ECO.attack * hunts * (pack.slots / c.capacity.dusk_wolf) * fill / (fill + ECO.halfFill);
+      for (const range of pack.prey) {
+        const p = cells[range.cell]!.population;
+        eatenHere[range.cell]! += killed * range.weight * (p.woolback + p.hopbit) / prey;
+      }
+    }
+  }
+  for (const [i, c] of cells.entries()) {
+    const p = c.population;
+    const prey = p.woolback + p.hopbit;
+    const fill = preyFill(c);
+    c.forage = Math.max(0, Math.min(1, c.forage + dt * (
+      ECO.forageRegrow * c.forage * (1 - c.forage) + ECO.forageSeed * (1 - c.forage) - ECO.graze * fill * c.forage
+    )));
+
+    for (const species of ECO_GRAZERS) {
+      const k = carryingCapacity(c, species);
+      if (!k) continue;
+      const eaten = Math.min(Math.max(0, p[species] - c.live[species]), prey > 0 ? eatenHere[i]! * p[species] / prey : 0);
+      const births = dt * ECO.birth * p[species] * c.forage * Math.max(0, 1 - p[species] / k);
+      const hunger = dt * ECO.starve * p[species] * Math.max(0, 1 - c.forage / ECO.hungerForage);
+      const surplus = dt * ECO.starve * Math.max(0, p[species] - k);
+      change(c, species, k, births, hunger + eaten + surplus, c.live[species]);
+    }
+
+    const fed = food[i]!;
+    c.underfedSeconds = fed < c.live.dusk_wolf ? c.underfedSeconds + dt : 0;
+    const wolves = p.dusk_wolf;
+    const births = fed > 0 ? dt * ECO.predBreed * wolves * Math.max(0, 1 - wolves / fed) : 0;
+    const hunger = dt * ECO.predStarve * Math.max(0, wolves - fed) *
+      Math.max(ECO.predMinFood, 1 - fed / (c.capacity.dusk_wolf || 1));
+    change(c, ECO_PREDATOR, fed, births, hunger, 0);
+  }
+  // Transfer only between neighbours, using a finite stock. Wolves move towards prey, while
+  // grazer migration is pulled by the vacant space in neighbouring fields.
+  for (const { left, right, species } of routes) {
+    const a = cells[left]!, b = cells[right]!;
+    const predator = species === ECO_PREDATOR;
+    const ka = predator ? food[left]! : carryingCapacity(a, species);
+    const kb = predator ? food[right]! : carryingCapacity(b, species);
+    const gap = a.population[species] * kb - b.population[species] * ka;
+    if (gap === 0) continue;
+    const from = gap > 0 ? a : b;
+    const to = gap > 0 ? b : a;
+    const kTo = gap > 0 ? kb : ka;
+    const floor = predator ? wolfFloor[gap > 0 ? left : right]! : habitatFloor(from.capacity[species]);
+    const available = from.population[species] - Math.max(predator ? 0 : from.live[species], floor);
+    const demand = Math.max(0, kTo - to.population[species]);
+    const moved = Math.min(Math.max(0, available), demand, dt * ECO.migrate * Math.abs(gap) / Math.max(ka, kb));
+    from.population[species] -= moved;
+    to.population[species] += moved;
+    to.arrivals[species] += moved;
+  }
+  for (const [i, c] of cells.entries()) for (const species of ECO_SPECIES) {
+    const k = carryingCapacity(c, species);
+    const floor = species === ECO_PREDATOR ? wolfFloor[i]! : habitatFloor(c.capacity[species]);
+    const recovery = Math.max(0, Math.min(floor - c.population[species], dt * k * ECO.wanderIn));
+    c.population[species] += recovery;
+    // If approaches are blocked, hold the waiting animals until they can enter. A fixed
+    // two-animal cap loses stock as a herd recovers and can strand its killed slots at equilibrium.
+    c.arrivals[species] = Math.min(c.arrivals[species] + recovery, Math.max(0, c.population[species] - c.live[species]));
   }
 }
 
-export function totals(cells: readonly EcoCell[]): EcoTotals {
-  const t: EcoTotals = { w: 0, p: 0, k: 0, kp: 0, f: 0, cells: cells.length };
-  for (const c of cells) {
-    t.w += c.w; t.p += c.p; t.k += c.k; t.kp += c.kp; t.f += c.f;
-  }
-  if (cells.length) t.f /= cells.length;
-  return t;
+function change(c: EcoCell, species: EcoSpecies, capacity: number, births: number, losses: number, live: number) {
+  const afterLosses = Math.max(live, c.population[species] - losses);
+  const recruited = Math.min(births, Math.max(0, capacity - afterLosses));
+  c.population[species] = afterLosses + recruited;
+  c.arrivals[species] += recruited;
 }
 
-/** What the ecology needs to know of a spawn group (NpcSystem's GroupState). */
+interface EcoPoint {
+  id: number;
+  kind: string;
+  area: string | null;
+  fixed?: boolean;
+  dir: readonly number[];
+  members: readonly { def: number; golden?: boolean }[];
+}
+
+export function ecoSpeciesOf(point: EcoPoint): EcoSpecies | null {
+  if (point.kind !== "pack" || point.fixed || !point.members.length || point.members.some((m) => m.golden)) return null;
+  if (point.area === "whisper_fen") return null; // bog Woolbacks, egg E4 scenery
+  const id = NPC_DEFS[point.members[0]!.def]!.id;
+  if (id === "hopbit" && point.area === "clover_fields") return null; // A1's named hunt
+  return ECO_SPECIES.find((s) => s === id && point.members.every((m) => m.def === point.members[0]!.def)) ?? null;
+}
+
 export interface EcoGroup {
-  point: { id: number; kind: string; dir: readonly number[]; members: { def: number; golden?: boolean }[] };
-  active: boolean;
-  cleared: boolean;
+  cell: number;
+  species: EcoSpecies;
+  slots: number;
+  offset: number;
+  pack?: ForagingPack;
 }
 
-const GRAZER = NPC_DEFS.findIndex((d) => d.id === ECO_GRAZER);
-const PREDATOR = NPC_DEFS.findIndex((d) => d.id === ECO_PREDATOR);
-
-/** A pack point of only Woolbacks (no egg critter) or only Dusk Wolves is in the chain; anything else isn't. */
-export function ecoRoleOf(p: EcoGroup["point"]): EcoRole | null {
-  if (p.kind !== "pack" || !p.members.length || p.members.some((m) => m.golden)) return null;
-  if (p.members.every((m) => m.def === GRAZER)) return "grazer";
-  if (p.members.every((m) => m.def === PREDATOR)) return "predator";
-  return null;
+export interface EcoSnapshot {
+  v: 2;
+  cells: number[];
 }
 
 export class Ecology {
   readonly cells: EcoCell[];
-  /** Spawn point id → its cell and role (chain groups only). */
-  readonly groups = new Map<number, { cell: number; role: EcoRole; slots: number }>();
-  /** Herd / pack member slots per cell. */
-  private readonly herdSlots: number[];
-  private readonly packSlots: number[];
-  private acc = 0;
-  /** Model time since the last copy save was asked for (s). */
-  private sinceSave = 0;
-  /** Lifetime counters (the admin readout). */
-  readonly counts = { playerKills: 0, predatorKills: 0, births: 0, returns: 0 };
+  readonly routes: MigrationRoute[];
+  readonly groups = new Map<number, EcoGroup>();
+  readonly counts = { playerKills: 0, predatorKills: 0, arrivals: 0 };
   readonly body: BodyId;
+  private readonly slots: Counts[];
+  private readonly dens: (ForagingPack[] | undefined)[] = [];
+  private acc = 0;
+  private sinceSave = 0;
+  private readonly hit = { cell: 0, kind: 0, other: 0, edge: 0 };
 
-  constructor(body: BodyId, groups: readonly EcoGroup[]) {
+  constructor(body: BodyId, points: readonly EcoPoint[]) {
     this.body = body;
-    const cells = regionCells(body);
-    this.herdSlots = cells.map(() => 0);
-    this.packSlots = cells.map(() => 0);
-    for (const g of groups) {
-      const role = ecoRoleOf(g.point);
-      if (!role) continue;
-      const d = g.point.dir;
-      const cell = regionHit(body, d[0]!, d[1]!, d[2]!)!.cell;
-      const slots = g.point.members.length;
-      this.groups.set(g.point.id, { cell, role, slots });
-      if (role === "grazer") this.herdSlots[cell]! += slots;
-      else this.packSlots[cell]! += slots;
+    const neighbours = regionNeighbours(body);
+    const regions = regionCells(body);
+    this.slots = regions.map(() => counts());
+    const register = (point: EcoPoint, predator: boolean) => {
+      const species = ecoSpeciesOf(point);
+      if (!species || (species === ECO_PREDATOR) !== predator) return;
+      const cell = this.regionAt(point.dir[0]!, point.dir[1]!, point.dir[2]!);
+      if (cell === null) return;
+      const slots = point.members.length;
+      const offset = this.slots[cell]![species];
+      const group: EcoGroup = { cell, species, slots, offset };
+      if (predator) {
+        const prey: ForagingPack["prey"] = [];
+        let capacity = 0;
+        for (const index of [cell, ...neighbours[cell]!]) {
+          const k = this.habitatCapacity(index, "woolback", neighbours) + this.habitatCapacity(index, "hopbit", neighbours);
+          if (!k) continue;
+          const dir = regions[index]!.dir;
+          const distance = BODIES[body].radius * Math.hypot(dir[0] - point.dir[0]!, dir[1] - point.dir[1]!, dir[2] - point.dir[2]!);
+          const weight = index === cell ? 1 : 1 - distance / WOLF_FORAGE_DISTANCE;
+          if (weight <= 0) continue;
+          prey.push({ cell: index, weight });
+          capacity += k * weight;
+        }
+        if (!capacity) return; // A den with no reachable grazer habitat keeps its legacy timer.
+        group.pack = { slots, prey, capacity, support: slots };
+        (this.dens[cell] ??= []).push(group.pack);
+      }
+      this.groups.set(point.id, group);
+      this.slots[cell]![species] += slots;
+    };
+    for (const point of points) register(point, false);
+    for (const point of points) register(point, true);
+    this.cells = this.slots.map((slots, i) => {
+      const k = counts();
+      for (const species of ECO_SPECIES) k[species] = this.habitatCapacity(i, species, neighbours);
+      return newCell(k);
+    });
+    this.routes = migrationRoutes(this.cells, neighbours);
+  }
+
+  private habitatCapacity(cell: number, species: EcoSpecies, neighbours: readonly (readonly number[])[]): number {
+    return this.slots[cell]![species] || (neighbours[cell]!.some((i) => this.slots[i]![species]) ? ECO.refugeCapacity : 0);
+  }
+
+  step(dt: number, migrate = true) {
+    stepCells(this.cells, migrate ? this.routes : [], dt, this.dens);
+  }
+
+  regionAt(x: number, y: number, z: number): number | null {
+    return regionHit(this.body, x, y, z, this.hit)?.cell ?? null;
+  }
+
+  atBorder(cell: number, x: number, y: number, z: number): boolean {
+    const hit = regionHit(this.body, x, y, z, this.hit);
+    return !!hit && (hit.cell !== cell || hit.edge <= ECO.arrivalBorderDistance);
+  }
+
+  /** Integer allocation spread across the cell's points. The sum never exceeds its population. */
+  want(group: EcoGroup): number {
+    const { cell, species, offset, slots, pack } = group;
+    if (pack) {
+      let floor = 0, floorBefore = 0, extra = 0, extraBefore = 0;
+      for (const other of this.dens[cell]!) {
+        const refuge = packFloor(other);
+        const surplus = Math.floor(other.support + ARRIVAL_EPSILON) - refuge;
+        if (other === pack) {
+          floorBefore = floor;
+          extraBefore = extra;
+        }
+        floor += refuge;
+        extra += surplus;
+      }
+      // Share the available stock across each den's refuge first, then its remaining supported slots.
+      const stock = Math.floor(this.cells[cell]!.population[species] + ARRIVAL_EPSILON);
+      const floorFill = floor ? Math.min(1, stock / floor) : 0;
+      const extraFill = extra ? Math.min(1, Math.max(0, stock - floor) / extra) : 0;
+      const refuge = packFloor(pack);
+      const surplus = Math.floor(pack.support + ARRIVAL_EPSILON) - refuge;
+      return Math.floor(floorFill * (floorBefore + refuge) + ARRIVAL_EPSILON) - Math.floor(floorFill * floorBefore + ARRIVAL_EPSILON)
+        + Math.floor(extraFill * (extraBefore + surplus) + ARRIVAL_EPSILON) - Math.floor(extraFill * extraBefore + ARRIVAL_EPSILON);
     }
-    this.cells = cells.map((_, i) => newCell(Math.max(ECO.minGrazers, this.herdSlots[i]! * ECO.kPerSlot), Math.max(ECO.minPredators, this.packSlots[i]! * ECO.kPerSlot)));
+    const fill = Math.min(1, this.cells[cell]!.population[species] / this.slots[cell]![species]);
+    return Math.floor(fill * (offset + slots)) - Math.floor(fill * offset);
   }
 
-  /** Planets with any herd or pack in the chain. */
-  get enabled(): boolean {
-    return this.groups.size > 0;
+  canArrive(group: EcoGroup): boolean {
+    return this.cells[group.cell]!.arrivals[group.species] >= 1 - ARRIVAL_EPSILON;
   }
 
-  roleOf(pointId: number): EcoRole | null {
-    return this.groups.get(pointId)?.role ?? null;
+  admit(group: EcoGroup) {
+    const arrivals = this.cells[group.cell]!.arrivals;
+    arrivals[group.species] = Math.max(0, arrivals[group.species] - 1);
+    this.counts.arrivals++;
   }
 
-  /**
-   * The share of a chain group's members its cell can fill now (0..1): the cell's population spread
-   * over the herd (pack) slots in it.
-   */
-  fill(pointId: number): number {
-    const e = this.groups.get(pointId);
-    if (!e) return 1;
-    const c = this.cells[e.cell]!;
-    if (e.role === "grazer") return Math.min(1, c.w / Math.max(1, this.herdSlots[e.cell]!));
-    return Math.min(1, c.p / Math.max(1, this.packSlots[e.cell]!));
+  onDeath(group: EcoGroup, predator: boolean) {
+    const c = this.cells[group.cell]!;
+    const species = group.species;
+    c.population[species] = Math.max(0, c.population[species] - 1);
+    c.arrivals[species] = Math.min(c.arrivals[species], c.population[species]);
+    if (predator) this.counts.predatorKills++;
+    else this.counts.playerKills++;
   }
 
-  /** Members a chain group should have out now. */
-  want(pointId: number): number {
-    const e = this.groups.get(pointId);
-    if (!e) return Infinity;
-    return Math.min(e.slots, Math.round(this.fill(pointId) * e.slots));
+  /** Legacy timer-based packs have no Hopbit ledger. Seed their keyed losses before catch-up. */
+  seedLegacyLoss(group: EcoGroup, count: number) {
+    const c = this.cells[group.cell]!;
+    c.population[group.species] = Math.max(0, c.population[group.species] - count);
   }
 
-  /**
-   * How fast a cleared chain group's return countdown runs (×): stopped while its cell is near-empty,
-   * the old timer's pace at the settled fill, a little faster when the cell is full.
-   */
-  returnRate(pointId: number): number {
-    const f = this.fill(pointId);
-    if (f < ECO.returnBelowFill) return 0;
-    return Math.min(1.5, f / 0.75);
+  wolvesUnderfed(group: EcoGroup): boolean {
+    const c = this.cells[group.cell]!;
+    return c.underfedSeconds >= ECO.predDepartureSeconds;
   }
 
-  /** A chain animal died (a player or a wolf): its cell has one fewer. */
-  onDeath(pointId: number, role: EcoRole, byPredator: boolean) {
-    const e = this.groups.get(pointId);
-    if (!e) return;
-    const c = this.cells[e.cell]!;
-    if (role === "grazer") {
-      c.w = Math.max(0, c.w - 1);
-      if (byPredator) {
-        c.p = Math.min(ECO.ceiling * c.kp, c.p + ECO.convert);
-        this.counts.predatorKills++;
-      } else this.counts.playerKills++;
-    } else {
-      c.p = Math.max(0, c.p - 1);
-      this.counts.playerKills++;
-    }
-  }
-
-  /**
-   * Called from the NPC scan with the time since the last one. `live(cell)` and `crowd(cell)` say
-   * which cells have real chain groups awake and how many players stand in each. Returns true when
-   * the copy's saved counts are worth refreshing (about once a minute of change).
-   */
-  tick(sdt: number, live: (cell: number) => boolean, crowd: (cell: number) => number): boolean {
-    this.acc += sdt;
+  tick(seconds: number, prepare: () => void): boolean {
+    if (!Number.isFinite(seconds)) return false;
+    this.acc += Math.min(ECO.stepSeconds, Math.max(0, seconds));
     if (this.acc < ECO.stepSeconds) return false;
-    for (let i = 0; i < this.cells.length; i++) {
-      const c = this.cells[i]!;
-      c.live = live(i);
-      c.crowd = crowd(i);
+    for (const c of this.cells) {
+      c.players = 0;
+      for (const species of ECO_SPECIES) c.live[species] = 0;
     }
+    prepare();
     while (this.acc >= ECO.stepSeconds) {
-      stepCells(this.cells, ECO.stepSeconds);
+      this.step(ECO.stepSeconds);
       this.acc -= ECO.stepSeconds;
       this.sinceSave += ECO.stepSeconds;
     }
-    if (this.sinceSave >= 60) {
-      this.sinceSave = 0;
-      return true;
-    }
-    return false;
+    if (this.sinceSave < ECO.saveSeconds) return false;
+    this.sinceSave %= ECO.saveSeconds;
+    return true;
   }
 
-  /** Run the numbers alone for `seconds` (a copy that was empty, the admin fast-forward). Capped at a day. */
+  /** Run counters only while a copy is vacant. Bound catch-up work after a long outage. */
   advance(seconds: number) {
-    let left = Math.min(86_400, Math.max(0, seconds));
     for (const c of this.cells) {
-      c.live = false;
-      c.crowd = 0;
+      c.players = 0;
+      for (const species of ECO_SPECIES) c.live[species] = 0;
     }
-    while (left > 0) {
-      const dt = Math.min(30, left);
-      stepCells(this.cells, dt);
-      left -= dt;
+    for (let left = Math.min(ECO.awayLimitSeconds, seconds); left > 0; left -= ECO.awayStepSeconds) {
+      this.step(Math.min(ECO.awayStepSeconds, left));
     }
   }
 
-  /** Saved with the copy (persist.ts): w, p, f per cell, to two decimals. */
-  snapshot(): number[] {
-    const out: number[] = [];
-    for (const c of this.cells) out.push(Math.round(c.w * 100) / 100, Math.round(c.p * 100) / 100, Math.round(c.f * 100) / 100);
-    return out;
+  snapshot(): EcoSnapshot {
+    return {
+      v: 2,
+      cells: this.cells.flatMap((c) => [
+        c.forage, ...ECO_SPECIES.map((s) => c.population[s]), ...ECO_SPECIES.map((s) => c.arrivals[s]),
+      ]).map((v) => Math.round(v * 1000) / 1000),
+    };
   }
 
-  /** Apply a snapshot, then run the time the copy was empty. A save from another layout is ignored. */
-  restore(s: unknown, awaySeconds: number) {
-    if (!Array.isArray(s) || s.length !== this.cells.length * 3 || !s.every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)) return;
-    this.cells.forEach((c, i) => {
-      c.w = Math.min(ECO.ceiling * crowdK(c), s[i * 3] as number);
-      c.p = Math.min(ECO.ceiling * c.kp, s[i * 3 + 1] as number);
-      c.f = Math.min(1, s[i * 3 + 2] as number);
-    });
-    if (awaySeconds > 0) this.advance(awaySeconds);
+  restore(snapshot: unknown): "current" | "legacy" | null {
+    const legacy = Array.isArray(snapshot);
+    const data: unknown = legacy ? snapshot : (snapshot as Partial<EcoSnapshot> | null)?.v === 2
+      ? (snapshot as EcoSnapshot).cells : null;
+    const stride = legacy ? 3 : 7;
+    if (!Array.isArray(data) || data.length !== this.cells.length * stride ||
+        !data.every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0)) return null;
+    for (const [i, c] of this.cells.entries()) {
+      const at = i * stride;
+      c.forage = Math.min(1, data[at + (legacy ? 2 : 0)] as number);
+      for (const [index, species] of ECO_SPECIES.entries()) {
+        // Accept the previous, larger capacity and let surplus settle during simulation.
+        const max = c.capacity[species] * LEGACY_POPULATION_LIMIT;
+        const pop = legacy ? (species === "hopbit" ? c.population.hopbit : data[at + (species === "woolback" ? 0 : 1)] as number)
+          : data[at + 1 + index] as number;
+        c.population[species] = Math.min(max, pop);
+        c.arrivals[species] = legacy ? 0 : Math.min(c.population[species], data[at + 4 + index] as number);
+      }
+    }
+    for (const packs of this.dens) if (packs) for (const pack of packs) updateFood(pack, this.cells);
+    return legacy ? "legacy" : "current";
   }
 
-  /** One line for the admin readout and the server log. */
   summary(): string {
-    const t = totals(this.cells);
-    return `eco ${this.body}: woolbacks ${t.w.toFixed(1)}/${t.k.toFixed(0)} wolves ${t.p.toFixed(1)}/${t.kp.toFixed(0)} forage ${(t.f * 100).toFixed(0)}% · kills player ${this.counts.playerKills} wolf ${this.counts.predatorKills} · births ${this.counts.births} returns ${this.counts.returns}`;
+    const total = counts();
+    let forage = 0;
+    for (const c of this.cells) {
+      for (const species of ECO_SPECIES) total[species] += c.population[species];
+      forage += c.forage;
+    }
+    return `eco ${this.body}: woolbacks ${total.woolback.toFixed(1)} · hopbits ${total.hopbit.toFixed(1)} · wolves ${total.dusk_wolf.toFixed(1)} · forage ${(100 * forage / this.cells.length).toFixed(0)}% · kills player ${this.counts.playerKills} wolf ${this.counts.predatorKills} · arrivals ${this.counts.arrivals}`;
   }
 
-  /** A cell's numbers (the admin readout for the cell a player stands in). */
-  cellAt(x: number, y: number, z: number): { cell: number; w: number; p: number; f: number; k: number; kp: number } | null {
-    const h = regionHit(this.body, x, y, z);
-    if (!h) return null;
-    const c = this.cells[h.cell]!;
-    return { cell: h.cell, w: c.w, p: c.p, f: c.f, k: crowdK(c), kp: c.kp };
+  cellAt(x: number, y: number, z: number) {
+    const cell = this.regionAt(x, y, z);
+    if (cell === null) return null;
+    const c = this.cells[cell]!;
+    return { cell, ...c, w: c.population.woolback, p: c.population.dusk_wolf, f: c.forage,
+      k: carryingCapacity(c, "woolback"), kp: carryingCapacity(c, ECO_PREDATOR) };
+
   }
 }
-
-/** The old fixed timer a chain group's return countdown starts from. */
-export const ECO_RETURN_SECONDS = NPC_RULES.respawnPack;

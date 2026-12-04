@@ -6,6 +6,7 @@
 import * as THREE from "three/webgpu";
 import { bossTrigger, playBossLine } from "../../audio/bossLines.ts";
 import { NF, NPC_ANIM, NPC_DEFS, SHAPE_CODE, type BossEventMsg, type NpcAttackMsg, type NpcDef, type NpcShotMsg, type StatusEffect } from "@firstlight/shared/content/npcs";
+import { ECO } from "@firstlight/shared/content/ecology";
 import { NET } from "@firstlight/shared/net/protocol";
 import { flags } from "../../config.ts";
 import type { Game } from "../../game/Game.ts";
@@ -356,7 +357,7 @@ export class NpcRenderer implements ClientSystem {
       if (!v.dyingAt && v.flags & NF.DEAD) {
         v.dyingAt = now;
         const big = v.def.family === "boss";
-        this.particles.burst(v.pos, v.pm.model.fx, big ? 260 : Math.min(140, 18 + Math.round(v.pm.height * v.def.radius * 14)), { pixels: v.pm.model.pixels, radius: Math.max(0.4, v.def.radius), height: v.pm.height, speed: big ? 4 : 2.4, life: big ? 1.8 : 1.1 });
+        if (v.anim !== NPC_ANIM.CARCASS) this.particles.burst(v.pos, v.pm.model.fx, big ? 260 : Math.min(140, 18 + Math.round(v.pm.height * v.def.radius * 14)), { pixels: v.pm.model.pixels, radius: Math.max(0.4, v.def.radius), height: v.pm.height, speed: big ? 4 : 2.4, life: big ? 1.8 : 1.1 });
       }
       v.dist = v.pos.distanceTo(me);
       const moved = v.pos.distanceTo(v.lastPos);
@@ -370,7 +371,7 @@ export class NpcRenderer implements ClientSystem {
         v.trailAt = now;
         this.particles.burst(v.pos, 0xbfe6ff, 5, { radius: 0.35, height: 1.2, speed: 0.5, life: 0.55 });
       }
-      if (v.dist > 150 || hidden) continue;
+      if (v.dist > ECO.arrivalSightDistance || hidden) continue;
       this.drawView(v, now, dt);
       if (v.pm.model.pool) this.pools.push(v.pos, v.up, v.pm.model.pool, this.scaleOf(v, now));
       // Health bar over NPCs being fought (bosses use the HUD bar).
@@ -408,6 +409,7 @@ export class NpcRenderer implements ClientSystem {
   }
 
   private scaleOf(v: View, now: number): number {
+    if (v.anim === NPC_ANIM.CARCASS) return 1;
     if (v.dyingAt) return Math.max(0, 1 - (now - v.dyingAt) / 900);
     if (v.flags & NF.SPAWNING) return Math.min(1, Math.max(0.05, (now - v.born) / 1000));
     return 1;
@@ -467,7 +469,12 @@ export class NpcRenderer implements ClientSystem {
       lift -= pm.height * 0.12;
       pitch += 0.22;
     }
-    if (v.dyingAt) lift += (now - v.dyingAt) / 900;
+    const carcass = anim === NPC_ANIM.CARCASS;
+    if (carcass) {
+      const fall = Math.min(1, (now - v.animAt) / 330);
+      roll = 1.5 * Math.sin(fall * Math.PI / 2);
+      lift = v.def.radius * fall * 0.55;
+    } else if (v.dyingAt) lift += (now - v.dyingAt) / 900;
     _e.set(pitch, 0, roll);
     _q2.setFromEuler(_e);
     _q.multiply(_q2);
@@ -479,7 +486,7 @@ export class NpcRenderer implements ClientSystem {
     const sinceHit = now - v.hitAt;
     let flash = sinceHit < 130 ? 0.65 * (1 - sinceHit / 130) : 0;
     if (windup && v.teleColor === 3) flash = Math.max(flash, 0.35 + 0.35 * Math.sin(now / 45));
-    if (v.dyingAt) flash = Math.max(flash, Math.min(1, (now - v.dyingAt) / 500));
+    if (v.dyingAt && !carcass) flash = Math.max(flash, Math.min(1, (now - v.dyingAt) / 500));
     const glowBoost = windup ? 1.6 + 0.6 * wk : 1;
     const weakOpen = (v.flags & NF.WEAK_OPEN) !== 0;
     const evading = (v.flags & NF.EVADING) !== 0;
@@ -493,8 +500,12 @@ export class NpcRenderer implements ClientSystem {
     if (windup) armRaise = -1.7 * wk;
     else if (anim === NPC_ANIM.STRIKE) armRaise = 0.7 * Math.max(0, 1 - (now - v.animAt) / 350);
     else if (anim === NPC_ANIM.CHANNEL) armRaise = -1.2 + Math.sin(t * 6) * 0.15;
-    const headPitch = anim === NPC_ANIM.GRAZE ? 0.35 + 0.2 * Math.sin(t * 1.3) : anim === NPC_ANIM.HOWL ? -0.65 : windup && v.def.family !== "boss" ? 0.3 * wk : Math.sin(t * 1.7) * 0.04;
-    const jaw = windup ? 0.45 * wk : anim === NPC_ANIM.HOWL ? 0.5 : 0.04 + Math.sin(t * 3) * 0.03;
+    const headPitch = carcass ? 0
+      : anim === NPC_ANIM.GRAZE ? 0.35 + 0.2 * Math.sin(t * 1.3)
+      : anim === NPC_ANIM.HOWL ? -0.65
+      : windup && v.def.family !== "boss" ? 0.3 * wk
+      : Math.sin(t * 1.7) * 0.04;
+    const jaw = carcass ? 0 : windup ? 0.45 * wk : anim === NPC_ANIM.HOWL ? 0.5 : 0.04 + Math.sin(t * 3) * 0.03;
     const flap = model.style === "hover" ? Math.sin(t * 28) * 0.7 : windup ? 1.1 * wk : 0;
 
     for (const p of pm.parts) {

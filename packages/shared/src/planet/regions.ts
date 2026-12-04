@@ -87,6 +87,7 @@ interface Layout {
   g: number;
   start: Int32Array;
   ids: Int32Array;
+  neighbours: readonly (readonly number[])[];
 }
 
 /** Cube-face basis (n, tu, tv) as in cubesphere.ts, kept local so the layout never moves if that file does. */
@@ -140,7 +141,7 @@ function buildLayout(body: BodyId): Layout | null {
   cells.forEach((c, i) => {
     ids[fill[key(c.dir)]!++] = i;
   });
-  const layout: Layout = { cells, g, start, ids };
+  const layout: Layout = { cells, g, start, ids, neighbours: [] };
   // Kinds: a weighted hashed pick, turned to the next kind while an earlier neighbour has it.
   const total = kinds.reduce((s, k) => s + k.weight, 0);
   const near = (1.6 * REGION_SPACING) / R;
@@ -155,6 +156,7 @@ function buildLayout(body: BodyId): Layout | null {
     });
     return out.sort((a, b) => a - b);
   });
+  layout.neighbours = neighbours;
   for (let i = 0; i < cells.length; i++) {
     let x = hash01(def.seed, 0x7e61, i) * total;
     let pick = 0;
@@ -211,6 +213,11 @@ function layoutOf(body: BodyId): Layout | null {
 /** Every region cell of a body (empty on Portus). The server keeps one population per cell. */
 export function regionCells(body: BodyId): readonly RegionCell[] {
   return layoutOf(body)?.cells ?? [];
+}
+
+/** Nearby cells across the sphere, in index order. Shared with the region-kind layout. */
+export function regionNeighbours(body: BodyId): readonly (readonly number[])[] {
+  return layoutOf(body)?.neighbours ?? [];
 }
 
 export interface RegionHit {
