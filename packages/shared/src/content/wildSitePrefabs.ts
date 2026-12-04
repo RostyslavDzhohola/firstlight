@@ -26,7 +26,7 @@ export interface WildSitePrefab {
   lookout: readonly [number, number, number];
 }
 
-export const WILD_SITE_PREFABS_VERSION = "714a92a48b27838a";
+export const WILD_SITE_PREFABS_VERSION = "b9dce854345e4285";
 
 export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
   {
@@ -248,7 +248,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "a_tollhall", tris: [2080, 1434, 84], height: 6.33, radius: 9.02, foot: 12.31,
+    name: "a_tollhall", tris: [4336, 2134, 84], height: 6.33, radius: 9.02, foot: 12.31,
     chest: [0, -5.6], lookout: [0, 0, 6],
     guards: [[0, -1.5], [-1.3, 2.5], [1.3, -3.5], [-3, 10], [3, 10.5]],
     solids: [
@@ -293,7 +293,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     ],
   },
   {
-    name: "h_crypt", tris: [2548, 1530, 128], height: 8.95, radius: 8.65, foot: 11.31,
+    name: "h_crypt", tris: [5168, 2336, 128], height: 8.95, radius: 8.65, foot: 11.31,
     chest: [0, -5.1], lookout: [0, 0, 5.6],
     guards: [[0, -1.5], [-1.3, 2.5], [1.3, -3.5], [-3, 9.5], [3, 10]],
     solids: [
@@ -334,7 +334,7 @@ export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
     floors: [[0, 0, 0, 8, 6, 0]],
   },
   {
-    name: "m_shelter", tris: [3132, 2062, 108], height: 11, radius: 10.56, foot: 12.31,
+    name: "m_shelter", tris: [4108, 2342, 108], height: 11, radius: 10.56, foot: 12.31,
     chest: [0, -5.6], lookout: [0, 0, 5.8],
     guards: [[0, -1.5], [-1.3, 2.5], [1.3, -3.5], [-3, 10], [3, 10.5]],
     solids: [
