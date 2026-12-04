@@ -103,6 +103,8 @@ export class Planet {
   private readonly east: V3 = [1, 0, 0];
   private readonly wind = new THREE.Vector3();
   private readonly north: V3 = [0, 0, 1];
+  /** Reused list of visible grass chunks (avoids allocating a generator every frame). */
+  private readonly grassChunkList: GrassChunk[] = [];
   loadRadius: number;
   /** Chunks drawn after horizon culling (stats). */
   visibleChunks = 0;
@@ -263,7 +265,7 @@ export class Planet {
     localFrame(ux, uy, uz, this.east, this.north);
     this.grass.setWind(this.wind.set(this.east[0] * 0.8 + this.north[0] * 0.6, this.east[1] * 0.8 + this.north[1] * 0.6, this.east[2] * 0.8 + this.north[2] * 0.6).normalize());
     this.cullHorizon(camera.position);
-    this.grass.update(camera.position, this.grassChunks(), now, this.eager ? EAGER_GRASS_MS : undefined);
+    this.grass.update(camera.position, this.grassChunkList, now, this.eager ? EAGER_GRASS_MS : undefined);
     this.props.update(camera.position, now);
     this.landmarks.update(camera);
     this.town?.update(camera);
@@ -296,10 +298,6 @@ export class Planet {
     return this.pendingNear(ux, uy, uz);
   }
 
-  private *grassChunks(): Iterable<GrassChunk> {
-    for (const c of this.loaded.values()) if (c.grass && c.mesh?.visible !== false) yield c.grass;
-  }
-
   /** Hide chunks entirely below the horizon (the planet itself occludes them). */
   private cullHorizon(cam: THREE.Vector3) {
     const R = this.body.radius;
@@ -308,6 +306,7 @@ export class Planet {
     const thetaC = Math.acos(Math.min(1, rMin / rc));
     const cdx = cam.x / rc, cdy = cam.y / rc, cdz = cam.z / rc;
     let vis = 0;
+    this.grassChunkList.length = 0;
     for (const c of this.loaded.values()) {
       if (!c.mesh) continue;
       const ang = Math.acos(Math.max(-1, Math.min(1, c.dir.x * cdx + c.dir.y * cdy + c.dir.z * cdz)));
@@ -315,7 +314,10 @@ export class Planet {
       const visible = ang - c.angle <= thetaC + thetaT;
       c.mesh.visible = visible;
       if (c.water) c.water.visible = visible;
-      if (visible) vis++;
+      if (visible) {
+        vis++;
+        if (c.grass) this.grassChunkList.push(c.grass);
+      }
     }
     this.visibleChunks = vis;
   }

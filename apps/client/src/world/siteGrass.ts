@@ -27,11 +27,12 @@ interface Foot {
 /** Signed distance (m) from prefab point (x, z) to a footprint's edge (negative inside). */
 function footDist(f: Foot, x: number, z: number): number {
   const dx = x - f.cx, dz = z - f.cz;
-  if (f.disc) return Math.hypot(dx, dz) - f.hx;
+  if (f.disc) return Math.sqrt(dx * dx + dz * dz) - f.hx;
   // The solid's axes in the prefab frame (sites.ts placeSolids): x' = (c, -s), z' = (s, c).
   const lx = Math.abs(f.c * dx - f.s * dz) - f.hx;
   const lz = Math.abs(f.s * dx + f.c * dz) - f.hz;
-  return Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) + Math.min(Math.max(lx, lz), 0);
+  const ox = lx > 0 ? lx : 0, oz = lz > 0 ? lz : 0;
+  return Math.sqrt(ox * ox + oz * oz) + Math.min(Math.max(lx, lz), 0);
 }
 
 /** The footprints that keep grass off a site: its floors, and its solids that stand on the ground. */
@@ -69,7 +70,7 @@ function wildSiteGrass(terrain: Terrain): Mask | null {
   }).filter((s) => s.feet.length > 0);
   if (sites.length === 0) return null;
   return (x, y, z) => {
-    const l = Math.hypot(x, y, z);
+    const l = Math.sqrt(x * x + y * y + z * z);
     const ux = x / l, uy = y / l, uz = z / l;
     for (const s of sites) {
       if (ux * s.d[0] + uy * s.d[1] + uz * s.d[2] < s.cos) continue;
@@ -87,7 +88,12 @@ export function siteGrassMask(terrain: Terrain): Mask | null {
   const body = terrain.body;
   const R = body.radius;
   const at: [number, number] = [0, 0];
-  if (body.terrain.kind === "hub") return (x, y, z) => townGrass(...townCoords(x, y, z, R, at));
+  if (body.terrain.kind === "hub") {
+    return (x, y, z) => {
+      townCoords(x, y, z, R, at);
+      return townGrass(at[0], at[1]);
+    };
+  }
   const wild = wildSiteGrass(terrain);
   if (body.id !== "arcadia" && body.id !== "hollowmere" && body.id !== "meridian") return wild;
   const pad = padDirs(body)[0]!;
@@ -96,10 +102,11 @@ export function siteGrassMask(terrain: Terrain): Mask | null {
   const reach = Math.sin(Math.min(Math.PI / 2, (OUTPOST_GROUND_HALF * 1.45) / R));
   const reach2 = reach * reach;
   const outpost: Mask = (x, y, z) => {
-    const l = Math.hypot(x, y, z);
+    const l = Math.sqrt(x * x + y * y + z * z);
     const dx = x / l - pad[0], dy = y / l - pad[1], dz = z / l - pad[2];
     if (dx * dx + dy * dy + dz * dz > reach2) return 1;
-    return outpostGrass(body.id, ...siteCoords(anchor, x, y, z, R, at));
+    siteCoords(anchor, x, y, z, R, at);
+    return outpostGrass(body.id, at[0], at[1]);
   };
   return wild ? (x, y, z) => Math.min(outpost(x, y, z), wild(x, y, z)) : outpost;
 }
