@@ -111,6 +111,7 @@ export class Game {
   sandboxPending: Record<string, unknown> | null = null;
   systems: ClientSystem[] = [];
   private last = performance.now();
+  private lastRefresh = 0;
   private running = false;
   private travelling = false;
   /** A server-ordered move (rebirth in Portus) that arrived during another transition waits for it. */
@@ -275,7 +276,7 @@ export class Game {
     // first frame (a C pressed on the loading screen rolled at once; Codex review). Held keys stay.
     this.input.endFrame();
     if (!this.bench) this.input.lock();
-    this.ctx.renderer.setAnimationLoop(() => this.frame());
+    this.ctx.renderer.setAnimationLoop((now) => this.frame(now));
     markWorld(this.ctx.webgpu ? "webgpu" : "webgl2", this.ctx.tier); // the funnel's "world on screen" (#85)
     // On WebGL2 because WebGPU didn't start: ask WebGPU once more at a quiet moment (D-renderer-2).
     if (this.ctx.start) void webgpuSecondChance(this.ctx.start);
@@ -854,9 +855,12 @@ export class Game {
     for (const a of this.bench?.crowdViews() ?? []) a.root.visible = on;
   }
 
-  private frame() {
+  private frame(refreshAt: number) {
     const now = performance.now();
     const rawMs = now - this.last;
+    // Browser refresh timestamps are independent of delays within the animation callback.
+    const refreshMs = this.lastRefresh ? refreshAt - this.lastRefresh : 0;
+    this.lastRefresh = refreshAt;
     // A slow frame advances in full up to 250 ms (200 ms riding), in ≤ 50 ms movement steps: 4 fps keeps real time (#33).
     const { dt } = frameClock(rawMs, this.player?.mounted ? FRAME_MAX_RIDE_S : FRAME_MAX_S);
     this.last = now;
@@ -998,7 +1002,7 @@ export class Game {
       while (performance.now() < until) { /* spin */ }
       cpuMs *= CPU_SLOW;
     }
-    this.ctx.afterFrame(now, rawMs);
+    this.ctx.afterFrame(now, refreshMs);
     this.bench?.record(rawMs, cpuMs);
     shaderMonitorFrame();
     const x = this.perfExtras;

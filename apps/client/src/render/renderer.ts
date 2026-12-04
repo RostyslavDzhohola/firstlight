@@ -9,7 +9,7 @@ import {
   clearStored, emptyStored, FEATURES, floorDrop, killSwitches, loadStored, resolveSettings, saveStored, TIERS,
   urlExtras, urlScale, urlTier, validAutoExtras, validAutoTier, type Extra, type Feature, type ResolvedSettings, type StoredGfx, type Tier,
 } from "./quality.ts";
-import { createFramePath } from "./frameSize.ts";
+import { createFramePath, effectivePixelRatio } from "./frameSize.ts";
 import { startRenderer, type BackendStatus, type StartStage } from "./rendererStart.ts";
 import { shareInstancingPrograms } from "./sharedPrograms.ts";
 import { GpuTimer, ResolutionLadder } from "./timing.ts";
@@ -70,8 +70,8 @@ export interface RenderCtx {
    * only; never saved. An empty set and null restore the normal settings.
    */
   setBenchOverrides(o: { off: ReadonlySet<Feature>; ao: AoOverride | null }): void;
-  /** User render scale on top of the tier (null = tier default). */
-  setRenderScale(s: number | null): void;
+  /** User render scale (null = tier default). F3 can choose an absolute scale outside the cap. */
+  setRenderScale(s: number | null, source?: "settings" | "f3"): void;
   setGrade(g: GradeParams): void;
   /** Photo mode: add depth of field to the post pipeline (rebuilds it). */
   setPhotoPost(on: boolean): void;
@@ -301,8 +301,8 @@ export async function createRenderer(container: HTMLElement, opts: { onStage?: (
       aoOverride = o.ao;
       apply();
     },
-    setRenderScale(s) {
-      stored = { ...stored, renderScale: s };
+    setRenderScale(s, source = "f3") {
+      stored = { ...stored, renderScale: s, capRenderScale: source === "settings" && s !== null ? true : undefined };
       saveStored(stored);
       apply();
     },
@@ -323,9 +323,18 @@ export async function createRenderer(container: HTMLElement, opts: { onStage?: (
       return () => listeners.delete(cb);
     },
     pixelRatio() {
-      const scale = forcedScale ?? settings.userScale ?? settings.renderScale;
-      const dpr = devicePixelRatio || 1;
-      return Math.min(dpr, Math.min(dpr, settings.dprCap) * scale * ladder.scale);
+      const explicitScale = forcedScale ?? (stored.capRenderScale ? null : settings.userScale);
+      return effectivePixelRatio({
+        width: innerWidth,
+        height: innerHeight,
+        dpr: devicePixelRatio || 1,
+        dprCap: settings.dprCap,
+        renderScale: settings.renderScale,
+        maxPixels: settings.maxPixels,
+        ladderScale: ladder.scale,
+        explicitScale: explicitScale ?? undefined,
+        settingsScale: stored.capRenderScale ? settings.userScale ?? undefined : undefined,
+      });
     },
     resize() {
       drawPath.resize();
@@ -390,6 +399,12 @@ export async function createRenderer(container: HTMLElement, opts: { onStage?: (
     targetMs: () => settings.gpuTargetMs,
     events: window,
   });
+  const onVisibility = () => {
+    gpu.resetLadderSamples();
+    ladder.setHidden(document.hidden);
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  onVisibility();
   ladder.onFloor = () => {
     // At the ladder floor drop the probe's extras first (D-framerate-3), then a tier, but only when
     // the tier is automatic. The drop is saved as the automatic choice, so the next session starts

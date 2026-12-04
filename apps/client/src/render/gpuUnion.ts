@@ -26,15 +26,27 @@ export interface FrameUnion {
   passes: number;
 }
 
+/** Parse the frame number after `:f` at the end of a timestamp uid, or -1 if absent (no regex/slice allocs). */
+function parseFrameTag(uid: string): number {
+  const idx = uid.lastIndexOf(":f");
+  if (idx < 0 || idx + 2 >= uid.length) return -1;
+  let f = 0;
+  for (let i = idx + 2; i < uid.length; i++) {
+    const c = uid.charCodeAt(i) - 48;
+    if (c < 0 || c > 9) return -1;
+    f = f * 10 + c;
+  }
+  return f;
+}
+
 /** Per-frame union and sum of the pass intervals in a resolved timestamp buffer (frames in first-seen order). */
 export function frameUnions(times: BigUint64Array, offsets: ReadonlyMap<string, number>): FrameUnion[] {
   const byFrame = new Map<number, [bigint, bigint][]>();
   for (const [uid, at] of offsets) {
-    const m = /:f(\d+)$/.exec(uid);
-    if (!m || at + 1 >= times.length) continue;
+    const f = parseFrameTag(uid);
+    if (f < 0 || at + 1 >= times.length) continue;
     const a = times[at]!, b = times[at + 1]!;
     if (!(b > a)) continue; // empty, or a slot the GPU never wrote
-    const f = Number(m[1]);
     let list = byFrame.get(f);
     if (!list) byFrame.set(f, (list = []));
     list.push([a, b]);
@@ -65,26 +77,106 @@ const installed = new WeakSet<object>();
 /**
  * Report each frame's GPU busy time (ms) to `onFrame` whenever three resolves `pool`'s timestamps.
  * Once per pool; false when the pool lacks three's fields (nothing changed).
+ * Reuses scratch arrays across resolves so per-frame timestamp polling allocates minimal GC garbage.
  */
 export function installPassUnion(pool: TimestampPool, onFrame: (unionMs: number) => void): boolean {
   if (!pool || !(pool.queryOffsets instanceof Map) || typeof pool._resolveQueries !== "function" || typeof pool.resultBuffer?.getMappedRange !== "function") return false;
   if (installed.has(pool)) return true;
   installed.add(pool);
-  let reading: Map<string, number> | null = null;
+  const readingFrames: number[] = [];
+  const readingSlots: number[] = [];
+  let readingCount = 0;
+  // Scratch arrays for per-resolve interval merging (number of passes per resolve is small, typically 4-32).
+  const frameIds: number[] = [];
+  const starts: number[] = [];
+  const ends: number[] = [];
+  const order: number[] = [];
   const resolve = pool._resolveQueries;
   pool._resolveQueries = function (this: TimestampPool) {
-    reading = new Map(this.queryOffsets); // what three is about to read (it clears its own map)
+    readingCount = 0;
+    for (const [uid, at] of this.queryOffsets) {
+      const f = parseFrameTag(uid);
+      if (f < 0) continue;
+      readingFrames[readingCount] = f;
+      readingSlots[readingCount] = at;
+      readingCount++;
+    }
     return resolve.call(this);
   };
   const buffer = pool.resultBuffer;
   const getMappedRange = buffer.getMappedRange;
   buffer.getMappedRange = function (this: typeof buffer, offset?: number, size?: number) {
     const range = getMappedRange.call(this, offset, size);
-    const offsets = reading;
-    reading = null;
-    if (offsets && offsets.size) {
+    const n = readingCount;
+    readingCount = 0;
+    if (n > 0) {
       try {
-        for (const f of frameUnions(new BigUint64Array(range), offsets)) onFrame(f.unionMs);
+        const times = new BigUint64Array(range);
+        // Find base timestamp so all offsets fit in safe JS numbers (nanoseconds relative to min) with zero BigInt churn.
+        frameIds.length = 0;
+        let valid = 0;
+        let baseNs = 0n;
+        let hasBase = false;
+        for (let i = 0; i < n; i++) {
+          const at = readingSlots[i]!;
+          if (at + 1 >= times.length) continue;
+          const a = times[at]!, b = times[at + 1]!;
+          if (!(b > a)) continue;
+          if (!hasBase || a < baseNs) {
+            baseNs = a;
+            hasBase = true;
+          }
+          valid++;
+        }
+        if (valid > 0) {
+          // Collect unique frames in first-seen order.
+          for (let i = 0; i < n; i++) {
+            const at = readingSlots[i]!;
+            if (at + 1 >= times.length || !(times[at + 1]! > times[at]!)) continue;
+            const f = readingFrames[i]!;
+            if (!frameIds.includes(f)) frameIds.push(f);
+          }
+          for (let fi = 0; fi < frameIds.length; fi++) {
+            const target = frameIds[fi]!;
+            let k = 0;
+            for (let i = 0; i < n; i++) {
+              if (readingFrames[i] !== target) continue;
+              const at = readingSlots[i]!;
+              if (at + 1 >= times.length) continue;
+              const a = times[at]!, b = times[at + 1]!;
+              if (!(b > a)) continue;
+              starts[k] = Number(a - baseNs);
+              ends[k] = Number(b - baseNs);
+              order[k] = k;
+              k++;
+            }
+            // Insertion sort indices by start time (k is typically 2-12).
+            for (let i = 1; i < k; i++) {
+              const idx = order[i]!;
+              const sVal = starts[idx]!;
+              let j = i - 1;
+              while (j >= 0 && starts[order[j]!]! > sVal) {
+                order[j + 1] = order[j]!;
+                j--;
+              }
+              order[j + 1] = idx;
+            }
+            let union = 0;
+            let cs = starts[order[0]!]!;
+            let ce = ends[order[0]!]!;
+            for (let i = 1; i < k; i++) {
+              const idx = order[i]!;
+              const a = starts[idx]!, b = ends[idx]!;
+              if (a > ce) {
+                union += ce - cs;
+                cs = a;
+                ce = b;
+              } else if (b > ce) ce = b;
+            }
+            union += ce - cs;
+            onFrame(union / 1e6);
+          }
+        }
       } catch {
         /* measurement only: never break three's resolve */
       }

@@ -21,6 +21,7 @@ import { skyPlanetsFor, type SkyPlanets } from "../render/skyPlanets.ts";
 import { localFrame, type V3 } from "../render/sunFrame.ts";
 import { applyGroundLook, applyTerrainSettings, terrainMaterialFor, terrainUniforms } from "../render/terrainMaterial.ts";
 import { applyWaterLook, createWaterMesh, waterMaterialFor } from "../render/water.ts";
+import { WaterBatches, type WaterPatch } from "../render/waterBatches.ts";
 import { lavaChannelMesh, lavaMaterialFor } from "../render/lava.ts";
 import type { WorldBuild } from "../game/worldReady.ts";
 import { SiteTown } from "./SiteTown.ts";
@@ -46,7 +47,7 @@ interface LoadedChunk {
   /** The bake attribute includes sun visibility (Low tier). */
   sunBaked: boolean;
   rebaking: boolean;
-  water: THREE.Mesh | null;
+  water: WaterPatch | null;
   pending: boolean;
   grass: GrassChunk | null;
   /** Unit centre direction, angular radius (rad) and max radius from the planet centre. */
@@ -96,6 +97,8 @@ export class Planet {
   /** The Crucible Hearth's lava channel (Scoria), or null. */
   private readonly lavaChannel: THREE.Mesh | null;
   private readonly waterDummy: THREE.Mesh;
+  private readonly waterBatches: WaterBatches;
+  private readonly detachWaterCull: () => void;
   private settings: ResolvedSettings;
   private lastStream = 0;
   private readonly unsubscribe: () => void;
@@ -103,6 +106,8 @@ export class Planet {
   private readonly east: V3 = [1, 0, 0];
   private readonly wind = new THREE.Vector3();
   private readonly north: V3 = [0, 0, 1];
+  /** Reused list of visible grass chunks (avoids allocating a generator every frame). */
+  private readonly grassChunkList: GrassChunk[] = [];
   loadRadius: number;
   /** Chunks drawn after horizon culling (stats). */
   visibleChunks = 0;
@@ -184,6 +189,17 @@ export class Planet {
     if (this.wildSites) this.group.add(this.wildSites.group);
     this.material = terrainMaterialFor(this.settings);
     this.waterMaterial = this.liquidFor(this.settings);
+    this.waterBatches = new WaterBatches(this.waterGroup, this.waterMaterial);
+    const beforeRender = this.scene.onBeforeRender;
+    const cullWater: THREE.Scene["onBeforeRender"] = (...args) => {
+      beforeRender.apply(this.scene, args);
+      const camera = args[2];
+      if (camera === ctx.camera) this.waterBatches.cull(camera);
+    };
+    this.scene.onBeforeRender = cullWater;
+    this.detachWaterCull = () => {
+      if (this.scene.onBeforeRender === cullWater) this.scene.onBeforeRender = beforeRender;
+    };
     // A hidden one-triangle water patch at the planet centre: the warm-up protocol shows hidden
     // objects, so the water shader compiles even when no lake is in range yet.
     this.waterDummy = createWaterMesh(
@@ -238,7 +254,7 @@ export class Planet {
     const wm = this.liquidFor(s);
     if (wm !== this.waterMaterial) {
       this.waterMaterial = wm;
-      for (const c of this.loaded.values()) if (c.water) c.water.material = wm;
+      this.waterBatches.setMaterial(wm);
       this.waterDummy.material = wm;
     }
     this.waterGroup.visible = s.on.water || !!this.body.lava;
@@ -263,13 +279,18 @@ export class Planet {
     localFrame(ux, uy, uz, this.east, this.north);
     this.grass.setWind(this.wind.set(this.east[0] * 0.8 + this.north[0] * 0.6, this.east[1] * 0.8 + this.north[1] * 0.6, this.east[2] * 0.8 + this.north[2] * 0.6).normalize());
     this.cullHorizon(camera.position);
-    this.grass.update(camera.position, this.grassChunks(), now, this.eager ? EAGER_GRASS_MS : undefined);
+    this.grass.update(camera.position, this.grassChunkList, now, this.eager ? EAGER_GRASS_MS : undefined);
     this.props.update(camera.position, now);
     this.landmarks.update(camera);
     this.town?.update(camera);
     this.wildSites?.update(camera);
 
-    if (!this.eager && now - this.lastStream < 200) return this.pendingNear(ux, uy, uz);
+    if (this.eager || now - this.lastStream >= 200) this.stream(ux, uy, uz, now);
+    this.waterBatches.rebuild();
+    return this.pendingNear(ux, uy, uz);
+  }
+
+  private stream(ux: number, uy: number, uz: number, now: number): void {
     this.lastStream = now;
     const R = this.body.radius;
     const cosLimit = Math.cos(Math.min(Math.PI, this.loadRadius / R));
@@ -293,11 +314,6 @@ export class Planet {
       this.request(w.info);
       inflight++;
     }
-    return this.pendingNear(ux, uy, uz);
-  }
-
-  private *grassChunks(): Iterable<GrassChunk> {
-    for (const c of this.loaded.values()) if (c.grass && c.mesh?.visible !== false) yield c.grass;
   }
 
   /** Hide chunks entirely below the horizon (the planet itself occludes them). */
@@ -308,14 +324,18 @@ export class Planet {
     const thetaC = Math.acos(Math.min(1, rMin / rc));
     const cdx = cam.x / rc, cdy = cam.y / rc, cdz = cam.z / rc;
     let vis = 0;
+    this.grassChunkList.length = 0;
     for (const c of this.loaded.values()) {
       if (!c.mesh) continue;
       const ang = Math.acos(Math.max(-1, Math.min(1, c.dir.x * cdx + c.dir.y * cdy + c.dir.z * cdz)));
       const thetaT = Math.acos(Math.min(1, rMin / c.topR));
       const visible = ang - c.angle <= thetaC + thetaT;
       c.mesh.visible = visible;
-      if (c.water) c.water.visible = visible;
-      if (visible) vis++;
+      if (c.water) c.water.horizonVisible = visible;
+      if (visible) {
+        vis++;
+        if (c.grass) this.grassChunkList.push(c.grass);
+      }
     }
     this.visibleChunks = vis;
   }
@@ -325,10 +345,7 @@ export class Planet {
       this.group.remove(c.mesh);
       c.mesh.geometry.dispose();
     }
-    if (c.water) {
-      this.waterGroup.remove(c.water);
-      c.water.geometry.dispose();
-    }
+    if (c.water) this.waterBatches.remove(c.water);
     this.grass.dropChunk(c.key);
     this.props.removeChunk(c.key);
     this.loaded.delete(c.key);
@@ -436,12 +453,7 @@ export class Planet {
     entry.angle = (r.boundRadius + 2) / R;
     entry.topR = R + r.maxHeight + 2;
 
-    if (r.water) {
-      const wm = createWaterMesh(r.water, this.waterMaterial);
-      wm.name = `water:${key}`;
-      this.waterGroup.add(wm);
-      entry.water = wm;
-    }
+    if (r.water) entry.water = this.waterBatches.add(r.face, r.cx, r.cy, r.water);
     entry.grass = { key, face: r.face, cx: r.cx, cy: r.cy, positions: r.positions, grass: r.grass, center, radius: r.boundRadius };
     this.grass.chunksChanged();
     this.props.addChunk(key, r.props, center, r.boundRadius);
@@ -466,6 +478,8 @@ export class Planet {
     this.unsubscribe();
     for (const w of this.workers) w.terminate();
     for (const c of [...this.loaded.values()]) this.unload(c);
+    this.detachWaterCull();
+    this.waterBatches.dispose();
     this.grass.dispose();
     this.landmarks.dispose();
     this.lavaChannel?.geometry.dispose();

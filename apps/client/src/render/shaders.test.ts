@@ -67,6 +67,35 @@ function build(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE
   return { vertex: b.vertexShader, fragment: b.fragmentShader, uniforms: new Set(uniformNames.keys()), uniformNames };
 }
 
+function expectBilateralTaps(fragment: string, webgpu: boolean) {
+  const samples = webgpu
+    ? /textureSampleLevel\(\s*\w+,\s*\w+,\s*(\w+),\s*0\.0\s*\)/g
+    : /textureLod\(\s*nodeUniform\d+,\s*(\w+),\s*0\.0\s*\)/g;
+  const gathers = webgpu
+    ? /textureGather\(\s*\w+,\s*\w+,\s*(\w+)\s*\)/g
+    : /tsl_textureGather\(\s*0,\s*nodeUniform\d+,\s*(\w+),/g;
+  // GLSL's generated Y-flip copies the input into temporaries. Trace the unflipped
+  // assignment back to the original tap so its coordinate can be compared to the gather.
+  const input = (coord: string): string => {
+    const alias = fragment.match(new RegExp(`\\b${coord} = (\\w+);`))?.[1];
+    return alias ? input(alias) : coord;
+  };
+  const tapCoords = [...fragment.matchAll(samples)].map(([, coord]) => input(coord!));
+  expect(tapCoords).toEqual([...fragment.matchAll(gathers)].map(([, coord]) => input(coord!)));
+  expect(tapCoords).toHaveLength(7);
+  expect(tapCoords[0]).toMatch(/^nodeVarying\d+$/);
+  expect(new Set(tapCoords).size).toBe(7);
+  for (const [i, offset] of [-3, -2, -1, 1, 2, 3].entries()) {
+    expect(fragment).toMatch(new RegExp(`\\b${tapCoords[i + 1]} = clamp\\( \\( ${tapCoords[0]} \\+ .*\\( ${offset}\\.0 \\)`));
+  }
+}
+
+function expectGatherSamplers(wgsl: string) {
+  for (const [, sampler] of wgsl.matchAll(/textureGather\(\s*\w+,\s*(\w+),/g)) {
+    expect(wgsl).toContain(`var ${sampler} : sampler;`);
+  }
+}
+
 /**
  * Derivatives (dpdx/dpdy/fwidth) inside if/else/loops are undefined in divergent quads (three turns
  * the WGSL uniformity error off on Chrome/Safari, so it would compile but shimmer). Returns offending lines.
@@ -412,6 +441,50 @@ for (const backendName of ["webgpu", "webgl2"] as const) {
 
     it("post pipeline output for every tier", () => {
       for (const t of ["low", "medium", "high", "ultra"] as const) expectToeBound(buildPostShaders(t, false), t);
+    });
+
+    it("builds the two bilateral AO quads and disposes both depthless R8 targets", () => {
+      // Force the graph on for the offline GLSL builder as well. The fallback gates it off in play.
+      const s = settingsFor("high");
+      s.on.fxaa = false;
+      s.on.bloom = false;
+      const post = buildPost(sceneWithLights(), camera, s);
+      const scene = new THREE.Scene();
+      const mat = new THREE.NodeMaterial();
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+      mat.fragmentNode = post.outputNode;
+      const outputShader = build(renderer, scene, camera, quad);
+      expectClean(outputShader);
+      expect(outputShader.fragment).toMatch(/if\s*\(.*<\s*1\.0\s*\)/);
+      expect(outputShader.fragment).toMatch(/<=\s*3\.0/);
+      const gatherCalls = backendName === "webgpu" ? /\btextureGather\(/g : /\btsl_textureGather\(\s*0,/g;
+      expect(outputShader.fragment.match(gatherCalls)).toHaveLength(4);
+      expect(outputShader.fragment).toMatch(backendName === "webgpu" ? /\btextureLoad\(/ : /\btexelFetch\(/);
+      if (backendName === "webgpu") expectGatherSamplers(outputShader.fragment);
+      const disposed: THREE.RenderTarget[] = [];
+      expect(post.aoBlurPasses).toHaveLength(2);
+      const frame = { renderer: { getDrawingBufferSize: (v: THREE.Vector2) => v.set(1802, 1165) } } as unknown as THREE.NodeFrame;
+      vi.spyOn(THREE.RTTNode.prototype, "updateBefore").mockReturnValue(undefined);
+      for (const blur of post.aoBlurPasses) {
+        mat.fragmentNode = blur;
+        expectClean(build(renderer, scene, camera, quad));
+        const inner = (blur as unknown as { _quadMesh: THREE.QuadMesh })._quadMesh;
+        const target = blur.renderTarget!;
+        expect(target.depthBuffer).toBe(false);
+        expect(target.texture.type).toBe(THREE.UnsignedByteType);
+        blur.updateBefore(frame);
+        expect([target.width, target.height]).toEqual([901, 583]);
+        target.addEventListener("dispose", () => disposed.push(target));
+        const shader = build(renderer, scene, inner.camera, inner);
+        expectClean(shader);
+        expectBilateralTaps(shader.fragment, backendName === "webgpu");
+        if (backendName === "webgpu") {
+          expect(shader.fragment).not.toMatch(/\btextureSample\(/);
+          expectGatherSamplers(shader.fragment);
+        }
+      }
+      post.dispose();
+      expect(disposed).toHaveLength(2);
     });
 
     it("photo mode post (depth of field) for every tier", () => {

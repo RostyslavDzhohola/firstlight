@@ -2,7 +2,10 @@
 // where the old tangent frame switched its reference axis at |up.y| = 0.95 and the normal jumped on
 // those two latitude circles. Lakes cross them on Arcadia, Hollowmere and Meridian (one lies 49 m
 // from Meridian's landing pad).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as THREE from "three/webgpu";
+import { WaterBatches } from "./waterBatches.ts";
+import { mergeWaterPatches } from "./water.ts";
 import { detailNoiseTexture } from "./noiseTexture.ts";
 import { CHOP_GAIN, CHOP_MEAN, chopTilt, RIPPLE_MIX, rippleVector, tangentPart, type Vec3 } from "./waterRipple.ts";
 
@@ -120,5 +123,93 @@ describe("water ripples: no jump of the normal across a latitude (review finding
     expect(len(mean)).toBeLessThan(0.03);
     expect(Math.sqrt(sq)).toBeGreaterThan(0.15); // and it still roughens the water
     expect(Math.sqrt(sq)).toBeLessThan(0.4);
+  });
+});
+
+describe("mergeWaterPatches", () => {
+  it("returns null for empty input or patches with no indices", () => {
+    expect(mergeWaterPatches([])).toBeNull();
+    expect(mergeWaterPatches([{ positions: new Float32Array(0), depth: new Float32Array(0), indices: new Uint16Array(0) }])).toBeNull();
+  });
+
+  it("concatenates positions, depth, and offset indices across patches", () => {
+    const a = {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      depth: new Float32Array([0.5, 1.0, 1.5]),
+      indices: new Uint16Array([0, 1, 2]),
+    };
+    const b = {
+      positions: new Float32Array([10, 0, 0, 11, 0, 0, 10, 1, 0]),
+      depth: new Float32Array([2.0, 2.5, 3.0]),
+      indices: new Uint16Array([0, 2, 1]),
+    };
+    const geo = mergeWaterPatches([a, b])!;
+    expect(geo).not.toBeNull();
+    expect([...geo.getAttribute("position").array]).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 0, 10, 0, 0, 11, 0, 0, 10, 1, 0]);
+    expect([...geo.getAttribute("depth").array]).toEqual([0.5, 1.0, 1.5, 2.0, 2.5, 3.0]);
+    expect([...geo.getIndex()!.array]).toEqual([0, 1, 2, 3, 5, 4]);
+    expect(geo.getIndex()!.array).toBeInstanceOf(Uint16Array);
+    expect(geo.boundingSphere).not.toBeNull();
+    geo.dispose();
+  });
+
+  it("uses Uint32Array indices when merged vertex count exceeds 65535", () => {
+    const v = 40_000;
+    const patch = {
+      positions: new Float32Array(v * 3),
+      depth: new Float32Array(v),
+      indices: new Uint16Array([0, 1, 2]),
+    };
+    const geo = mergeWaterPatches([patch, patch])!;
+    expect(geo.getIndex()!.array).toBeInstanceOf(Uint32Array);
+    expect([...geo.getIndex()!.array]).toEqual([0, 1, 2, 40_000, 40_001, 40_002]);
+    geo.dispose();
+  });
+});
+
+describe("streamed liquid tiles", () => {
+  const patchAt = (x: number) => ({
+    positions: new Float32Array([x, 0, -4, x + 0.2, 0, -4, x, 0.2, -4]),
+    depth: new Float32Array([0.5, 1, 1.5]),
+    indices: new Uint16Array([0, 1, 2]),
+  });
+
+  it("culls individual patches and only replaces the affected tile after an unload", () => {
+    const group = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial();
+    const batches = new WaterBatches(group, material);
+    const center = batches.add(0, 0, 0, patchAt(0));
+    batches.add(0, 1, 0, patchAt(50)); // same tile, outside the frustum
+    const horizon = batches.add(0, 0, 1, patchAt(0.4));
+    batches.add(0, 3, 0, patchAt(0.7)); // another tile
+    horizon.horizonVisible = false;
+    batches.rebuild();
+    const [first, other] = group.children as THREE.Mesh[];
+    const camera = new THREE.PerspectiveCamera(75, 1, 0.3, 6000);
+    camera.updateMatrixWorld();
+    batches.cull(camera);
+    expect(first!.geometry.drawRange.count).toBe(3);
+    expect([...first!.geometry.index!.array.slice(0, 3)]).toEqual([0, 1, 2]);
+
+    const disposed = vi.fn();
+    first!.geometry.addEventListener("dispose", disposed);
+    batches.remove(center);
+    horizon.horizonVisible = true;
+    batches.rebuild();
+    batches.cull(camera);
+    expect(disposed).toHaveBeenCalledOnce();
+    expect(group.children[0]).toBe(other);
+    const replacement = group.children[1] as THREE.Mesh;
+    expect(replacement.geometry.drawRange.count).toBe(3);
+    expect([...replacement.geometry.index!.array.slice(0, 3)]).toEqual([3, 4, 5]);
+
+    camera.position.x = 50;
+    camera.updateMatrixWorld();
+    batches.cull(camera);
+    expect(other!.visible).toBe(false);
+    expect([...replacement.geometry.index!.array.slice(0, 3)]).toEqual([0, 1, 2]);
+    batches.dispose();
+    expect(group.children).toHaveLength(0);
+    material.dispose();
   });
 });

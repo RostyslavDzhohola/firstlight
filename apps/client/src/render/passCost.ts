@@ -61,7 +61,7 @@ export interface PassCost {
 
 export interface GtaoCost {
   /** Where the denoise ran (post.ts AoDenoise); absent: the shipped default. */
-  denoise?: "full" | "ao" | "off";
+  denoise?: "full" | "ao" | "bilateral" | "off";
   samples: number;
   /** GTAO resolution scale (1 = full, 0.5 = half). */
   scale: number;
@@ -94,17 +94,19 @@ export interface PassCostReport {
 export interface GtaoVariant {
   samples: number;
   scale: number;
-  denoise?: "full" | "ao" | "off";
+  denoise?: "full" | "ao" | "bilateral" | "off";
 }
 
 /**
- * #66: the denoise and resolution sweep (`?benchgtao=denoise`): today's half-res + full-res denoise,
- * raw GTAO (the denoise's own cost), the denoise at AO resolution, and quarter-res GTAO.
+ * #66: the denoise and resolution sweep (`?benchgtao=denoise`): old full-res inline denoise,
+ * raw GTAO (the denoise's own cost), three's denoise at AO resolution, and the 2-pass separable
+ * depth-aware bilateral denoise at half and full resolution.
  */
 export const GTAO_DENOISE_SWEEP: readonly GtaoVariant[] = [
-  { samples: 16, scale: 0.5, denoise: "full" }, { samples: 16, scale: 0.5, denoise: "off" }, { samples: 16, scale: 0.5, denoise: "ao" },
-  { samples: 16, scale: 1, denoise: "full" }, { samples: 16, scale: 1, denoise: "ao" },
-  { samples: 16, scale: 0.25, denoise: "full" }, { samples: 16, scale: 0.25, denoise: "ao" },
+  { samples: 16, scale: 0.5, denoise: "full" }, { samples: 16, scale: 0.5, denoise: "off" },
+  { samples: 16, scale: 0.5, denoise: "ao" }, { samples: 16, scale: 0.5, denoise: "bilateral" },
+  { samples: 16, scale: 1, denoise: "full" }, { samples: 16, scale: 1, denoise: "bilateral" },
+  { samples: 16, scale: 0.25, denoise: "bilateral" },
 ];
 
 export const GTAO_SWEEP: readonly GtaoVariant[] = [
