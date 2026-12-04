@@ -137,6 +137,10 @@ describe("GpuTimer", () => {
     const samples = t.takeLadderSamples();
     expect(samples).toHaveLength(1);
     expect(samples[0]).toBeCloseTo(9, 6);
+    // Must not drain takeBusySamples() (used by bench.ts and probe.ts right after afterFrame).
+    const benchBusy = t.takeBusySamples();
+    expect(benchBusy).toHaveLength(1);
+    expect(benchBusy[0]).toBeCloseTo(9, 6);
     // WebGL2 uses three's samples directly.
     const gl = fakeRenderer({ webgpu: false });
     const tgl = new GpuTimer(gl);

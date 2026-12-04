@@ -51,6 +51,8 @@ export class GpuTimer {
   busyLast: number | null = null;
   private readonly recentBusy: number[] = [];
   private freshBusy: number[] = [];
+  /** Separate busy-sample queue for the ladder so takeLadderSamples() never steals samples from bench/probe's takeBusySamples(). */
+  private freshLadder: number[] = [];
   /** WebGPU: waiting for three's timestamp pool (made on the first timed pass) to read its frames' busy time. */
   private watchBusy: boolean;
   private watchBusyFrames = 0;
@@ -71,6 +73,8 @@ export class GpuTimer {
     if (this.recentBusy.length > 120) this.recentBusy.shift();
     this.freshBusy.push(ms);
     if (this.freshBusy.length > 600) this.freshBusy.shift();
+    this.freshLadder.push(ms);
+    if (this.freshLadder.length > 600) this.freshLadder.shift();
   }
 
   /** Call once after each rendered frame. */
@@ -147,7 +151,9 @@ export class GpuTimer {
   takeLadderSamples(): number[] {
     if (this.useBusy) {
       this.fresh.length = 0;
-      return this.takeBusySamples();
+      const s = this.freshLadder;
+      this.freshLadder = [];
+      return s;
     }
     if (this.watchBusy) {
       this.fresh.length = 0;
