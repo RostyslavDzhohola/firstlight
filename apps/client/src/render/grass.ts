@@ -165,7 +165,7 @@ export class GrassSystem {
   private readonly cellFields = new Float32Array(12);
   private lastUpdate = 0;
   private readonly lastPos = new THREE.Vector3(1e9, 0, 0);
-  private wanted: { key: string; chunk: GrassChunk; ca: number; cb: number; d: number }[] = [];
+  private wanted: { key: string; chunk: GrassChunk; ca: number; cb: number; d: number; order: number }[] = [];
   /** A chunk arrived or left since the last scan: scan at the next update (D-load-6). */
   private rescan = false;
   /**
@@ -359,7 +359,7 @@ export class GrassSystem {
             if (d < reach) {
               keep.add(key);
               const have = this.cells.get(key);
-              if (!have) this.wanted.push({ key, chunk: ch, ca, cb, d });
+              if (!have) this.wanted.push({ key, chunk: ch, ca, cb, d, order: this.wanted.length });
               else this.setBand(have, d);
             } else if (this.cells.has(key)) {
               keep.add(key); // hysteresis
@@ -374,7 +374,7 @@ export class GrassSystem {
         }
       }
       // Descending distance so the loop below pops the nearest cell in O(1).
-      this.wanted.sort((a, b) => b.d - a.d);
+      this.wanted.sort((a, b) => b.d - a.d || b.order - a.order);
     }
     const t0 = performance.now();
     while (this.wanted.length && performance.now() - t0 < budgetMs) {
