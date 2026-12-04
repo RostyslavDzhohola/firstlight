@@ -7,7 +7,7 @@
 // see each other there (the party lands them in the same copy).
 //   pnpm exec playwright test -c e2e/playwright.config.ts --project webgl --grep @J10
 
-import { mkdirSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Page, TestInfo } from "@playwright/test";
 import { createTerrain } from "@firstlight/shared";
@@ -81,24 +81,48 @@ async function seesOther(p: Player, name: string, what: string, timeoutMs = 10_0
 /**
  * One pair in the duel ring at a time across this run's workers: copies of this journey running side
  * by side share the Portus copy, and the ring shuts outsiders out of a fight and offers nothing to
- * four. The lock is a directory (mkdir is atomic) beside the run's results; one older than a whole
- * journey is a dead run's and is taken over. Returns the release.
+ * four. The lock is a directory (mkdir is atomic) beside the run's results holding its owner's pid. A
+ * lock whose worker is gone (killed or crashed) is taken over at once, and one held past a whole
+ * journey is too; a stale lock is moved aside with an atomic rename first, so two waiters can't both
+ * clear it, and a fresh lock moved aside by mistake goes back. Returns the release.
  */
 async function takeRing(info: TestInfo, timeoutMs: number): Promise<() => void> {
   const lock = join(info.project.outputDir, "..", "duel-ring.lock");
+  const owner = join(lock, "pid");
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code === "EPERM";
+    }
+  };
+  mkdirSync(join(lock, ".."), { recursive: true });
   const until = Date.now() + timeoutMs;
   for (;;) {
     try {
       mkdirSync(lock);
+      writeFileSync(owner, String(process.pid));
       let held = true;
       return () => {
         if (held) rmSync(lock, { recursive: true, force: true });
         held = false;
       };
-    } catch {
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err; // a setup error, not a taken ring
       try {
-        if (Date.now() - statSync(lock).mtimeMs > 8 * 60_000) rmSync(lock, { recursive: true, force: true });
-      } catch {}
+        const pid = Number(readFileSync(owner, "utf8"));
+        if ((pid && !alive(pid)) || Date.now() - statSync(lock).mtimeMs > 8 * 60_000) {
+          const aside = `${lock}.stale-${process.pid}-${Date.now()}`;
+          renameSync(lock, aside); // only one waiter wins this
+          // Between the read and the rename another waiter may have cleared it and taken it fresh: a
+          // live owner's lock goes back.
+          const moved = Number(readFileSync(join(aside, "pid"), "utf8"));
+          if (moved !== pid && alive(moved)) renameSync(aside, lock);
+          else rmSync(aside, { recursive: true, force: true });
+          continue;
+        }
+      } catch {} // no pid yet (the owner is between mkdir and write), or another waiter moved it first
     }
     if (Date.now() > until) throw new Error("the duel ring stayed taken by another copy of this journey");
     await new Promise((r) => setTimeout(r, 1000));

@@ -196,9 +196,14 @@ function allChecks(): Check[] {
   const late = story.steps.filter((s) => STORY_STEPS.includes(s.id) && s.level >= LEVEL_CAP);
   add({ id: "xp.story.overshoot", what: "Chain steps the story player reaches only at the cap (their XP lost)", value: late.length ? late.map((s) => s.id).join(", ") : "none", band: "none", ok: late.length === 0, source: "D-balance-9 (story XP never overshoots the cap)" });
   const pay = storyStepPay();
-  const low = pay.reduce((a, b) => (b.ratio < a.ratio ? b : a));
   const under = pay.filter((p) => p.ratio < STORY_FLOOR - 1e-9);
-  add({ id: "xp.story.floor", what: `Chain steps paying under ${STORY_FLOOR} × farming their minutes on-level (lowest: ${low.id} at L${low.level}, ${fmt(low.xp, 0)} XP for ${fmt(low.farmXp, 0)} farmed)`, value: under.length ? under.map((p) => `${p.id} ${fmt(p.ratio)}`).join(", ") : `none (lowest ${fmt(low.ratio)})`, band: "none", ok: under.length === 0, source: "D-balance-11 (every step worth its minutes)" });
+  if (!pay.length) {
+    // Every step done at the cap: none is priced against farming, and the overshoot band already fails.
+    add({ id: "xp.story.floor", what: `Chain steps paying under ${STORY_FLOOR} × farming their minutes on-level`, value: "no step below the cap to price", band: "none", ok: false, source: "D-balance-11 (every step worth its minutes)" });
+  } else {
+    const low = pay.reduce((a, b) => (b.ratio < a.ratio ? b : a));
+    add({ id: "xp.story.floor", what: `Chain steps paying under ${STORY_FLOOR} × farming their minutes on-level (lowest: ${low.id} at L${low.level}, ${fmt(low.xp, 0)} XP for ${fmt(low.farmXp, 0)} farmed)`, value: under.length ? under.map((p) => `${p.id} ${fmt(p.ratio)}`).join(", ") : `none (lowest ${fmt(low.ratio)})`, band: "none", ok: under.length === 0, source: "D-balance-11 (every step worth its minutes)" });
+  }
   add({ id: "xp.story.wasted", what: "XP the story player earns past the cap (counted for nothing)", value: fmt(story.wastedXp, 0), band: `≤ ${STORY_WASTED_MAX}`, ok: story.wastedXp <= STORY_WASTED_MAX, source: "D-balance-11 (story XP never buys more overshoot)" });
   const share = MISSIONS.filter((m) => STORY.missionLevel[m.id] !== undefined).reduce((s, m) => s + m.reward.xp, 0) / xpAtLevel(LEVEL_CAP);
   add({ id: "xp.story.share", what: "Mission XP on the story route (guides + chain steps) ÷ XP to the cap", value: fmt(share), band: "0.45–0.6", ok: inBand(share, 0.45, 0.6), source: "D-balance-9, D-balance-11 (missions are half the curve, not all of it)" });

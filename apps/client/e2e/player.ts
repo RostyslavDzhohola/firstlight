@@ -176,7 +176,7 @@ function intoPortal(s: Snap, within: number): (bearing: number) => boolean {
  * away from a lone portal, square to the line through two on either side of a pad. Ties go to the
  * bearing away from the first (home) portal.
  */
-function awayFromPortals(s: Snap, within: number): number | null {
+export function awayFromPortals(s: Snap, within: number): number | null {
   const near = (s.portals ?? []).filter((p) => p.surface < within);
   if (!near.length) return null;
   const home = wrap180(near[0]!.bearing + 180);

@@ -10,18 +10,25 @@ import { createTerrain, type BodyId } from "@firstlight/shared";
 import { NPC_DEFS } from "@firstlight/shared/content/npcs";
 import { prefabPoint, wildSitePlacements } from "@firstlight/shared/planet/wildSites";
 import { test } from "./fixtures.ts";
+import { awayFromPortals } from "./player.ts";
 
 type V = [number, number, number];
 const OUT = process.env.POLISH_OUT ?? "";
 const TAG = process.env.POLISH_TAG ?? "after";
 const KINDS = (process.env.POLISH_KINDS ?? "glassback").split(",").filter(Boolean);
+/** The stills come from one project (POLISH_PROJECT, default webgl) and one at a time: each capture
+ *  clears its room's creatures, so captures side by side would empty each other's frames, and two
+ *  projects would write the same file names. */
+const PROJECT = process.env.POLISH_PROJECT ?? "webgl";
+test.describe.configure({ mode: "serial" });
+test.skip(!OUT, "set POLISH_OUT for the stills");
+test.beforeEach(({}, info) => test.skip(info.project.name !== PROJECT, `stills come from ${PROJECT} only`));
 
 /** View: the creature's facing, turned this far (rad) from straight at the camera; and the distance (m). */
 const VIEWS: [string, number, number][] = [["front", 0, 9], ["three-quarter", 0.75, 9], ["side", Math.PI / 2, 9], ["far", 0.5, 18]];
 
 for (const kind of KINDS) {
   test(`polish · ${kind}`, { tag: ["@polish"] }, async ({ player, page }) => {
-    test.skip(!OUT, "set POLISH_OUT for the stills");
     test.setTimeout(10 * 60_000);
     mkdirSync(OUT, { recursive: true });
     const body = (NPC_DEFS.find((d) => d.id === kind)?.planet ?? "arcadia") as BodyId;
@@ -38,10 +45,11 @@ for (const kind of KINDS) {
     };
     // Stay in the arrival town: a player in a safe zone is no target, so the creature keeps the
     // facing it was spawned with instead of turning its front to us. Turned round, away from the
-    // arrival portal (its glow hides what stands before it).
+    // arrival portal (its glow hides what stands before it): the bearing furthest from every portal
+    // near, not a blind half-turn (a spawn already facing away turned straight into the portal).
+    await player.face((s) => awayFromPortals(s, 40) ?? 0);
     const { p, f } = await page.evaluate(() => {
-      const pc = (window as unknown as { __game: { player: { pos: { x: number; y: number; z: number }; camForward: { x: number; y: number; z: number; set(x: number, y: number, z: number): void }; camPitch: number } } }).__game.player;
-      pc.camForward.set(-pc.camForward.x, -pc.camForward.y, -pc.camForward.z);
+      const pc = (window as unknown as { __game: { player: { pos: { x: number; y: number; z: number }; camForward: { x: number; y: number; z: number }; camPitch: number } } }).__game.player;
       pc.camPitch = -0.12;
       return { p: [pc.pos.x, pc.pos.y, pc.pos.z] as V, f: [pc.camForward.x, pc.camForward.y, pc.camForward.z] as V };
     });
@@ -67,7 +75,6 @@ for (const kind of KINDS) {
 const SITES = (process.env.POLISH_SITES ?? "").split(",").filter(Boolean).map((s) => s.split(":") as [string, BodyId]);
 for (const [id, body] of SITES) {
   test(`polish · inside ${id}`, { tag: ["@polish"] }, async ({ player, page }) => {
-    test.skip(!OUT, "set POLISH_OUT for the stills");
     test.setTimeout(10 * 60_000);
     mkdirSync(OUT, { recursive: true });
     const t = createTerrain(body);
