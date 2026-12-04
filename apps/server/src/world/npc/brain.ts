@@ -5,7 +5,7 @@
 // Cantors raising Bonewalkers, and the two egg NPCs (Golden Hopbit E3, Ticket #000 E9).
 
 import { NF, NPC_ANIM, NPC_INDEX, NPC_RULES } from "@firstlight/shared/content/npcs";
-import { ECO, ECO_GRAZER, ECO_PREDATOR } from "@firstlight/shared/content/ecology";
+import { ECO, ECO_PREDATOR } from "@firstlight/shared/content/ecology";
 import { PF } from "@firstlight/shared/net/schema";
 import { actorPos, npcSpeedFactor, type PlayerActor } from "../actors.ts";
 import type { V3 } from "../geometry.ts";
@@ -78,38 +78,41 @@ export function think(sys: NpcSystem, n: Npc, now: number, dt: number) {
 
 // ------------------------------------------------------------------------------------ the food chain (#15)
 
-/**
- * Called from the NPC scan: now and then a calm Dusk Wolf of a food-chain pack spots a Woolback within
- * ECO.huntRadius and its pack goes after it together. Nobody's fight: players in sight come first.
- */
-export function startHunts(sys: NpcSystem, now: number, sdt: number) {
+/** A hungry pack picks the nearest eligible prey it can see. Players still take priority. */
+export function startHunts(sys: NpcSystem, now: number, sdt: number, random = Math.random) {
   const eco = sys.eco;
   if (!eco) return;
   const chance = sdt / ECO.huntEverySeconds;
-  let prey: Npc[] | null = null;
+  let candidates: Npc[] | null = null;
   for (const n of sys.npcs.values()) {
-    if (n.dead || n.hunt || n.target || n.spawned || n.def.id !== ECO_PREDATOR || !n.point || eco.roleOf(n.point.id) !== "predator") continue;
-    if ((n.mode !== MODE.IDLE && n.mode !== MODE.WANDER) || Math.random() >= chance) continue;
-    prey ??= [...sys.npcs.values()].filter((m) => !m.dead && !m.spawned && m.def.id === ECO_GRAZER && m.mode !== MODE.SPAWN);
+    if (!n.point || eco.groups.get(n.point.id)?.species !== ECO_PREDATOR || !readyToHunt(n, now) || random() >= chance) continue;
+    candidates ??= [...sys.npcs.values()].filter((m) => {
+      const group = m.point && eco.groups.get(m.point.id);
+      return !!group && group.species !== ECO_PREDATOR && !m.dead && m.mode !== MODE.SPAWN && !m.target && !m.attack;
+    });
     let best: Npc | null = null;
-    let bd: number = ECO.huntRadius;
-    for (const m of prey) {
-      const d = dist(n.pos, m.pos);
-      if (d < bd) {
-        bd = d;
-        best = m;
-      }
+    let closest: number = ECO.huntRadius;
+    for (const prey of candidates) {
+      const d = dist(n.pos, prey.pos);
+      if (d >= closest || !canSee(sys, chest(n.pos, n.height * 0.8), chest(prey.pos, prey.height * 0.65))) continue;
+      closest = d;
+      best = prey;
     }
     if (!best) continue;
-    const until = now + ECO.huntSeconds * 1000;
-    for (const w of sys.npcs.values()) {
-      if (w.point !== n.point || w.dead || w.target || w.hunt || (w.mode !== MODE.IDLE && w.mode !== MODE.WANDER)) continue;
-      w.hunt = { prey: best.id, until };
-      w.goal = null;
-      sys.setMode(w, MODE.CHASE, now);
-      sys.setAnim(w, NPC_ANIM.RUN);
+    const howlUntil = now + (n.def.howl ?? 0) * 1000;
+    for (const wolf of sys.wildlifePack(n)) {
+      if (!wolf || !readyToHunt(wolf, now)) continue;
+      wolf.hunt = { prey: best.id, until: howlUntil + ECO.huntSeconds * 1000 };
+      wolf.goal = null;
+      sys.setMode(wolf, MODE.HOWL, now, howlUntil);
+      sys.setAnim(wolf, wolf === n ? NPC_ANIM.HOWL : NPC_ANIM.IDLE);
     }
   }
+}
+
+function readyToHunt(n: Npc, now: number): boolean {
+  return !n.dead && !n.hunt && !n.target && !n.attack && now >= (n.fedUntil ?? 0) &&
+    (n.mode === MODE.IDLE || n.mode === MODE.WANDER);
 }
 
 function hunt(sys: NpcSystem, n: Npc, now: number, dt: number) {
@@ -124,7 +127,6 @@ function hunt(sys: NpcSystem, n: Npc, now: number, dt: number) {
     n.nextThink = now + 250;
     const p = perceive(sys, n, now);
     if (p) {
-      n.hunt = null;
       aggro(sys, n, p, now, true);
       return;
     }
@@ -135,13 +137,24 @@ function hunt(sys: NpcSystem, n: Npc, now: number, dt: number) {
     sys.setMode(n, MODE.RETURN, now);
     return;
   }
+  if (n.mode === MODE.HOWL) {
+    const facing = tangentDir(n.pos, prey.pos);
+    if (dot(facing, facing) > 0.5) n.facing = facing;
+    if (now < n.modeUntil) return;
+    sys.setMode(n, MODE.CHASE, now);
+    sys.setAnim(n, NPC_ANIM.RUN);
+  }
   const d = dist(n.pos, prey.pos);
-  if (d <= n.radius + prey.radius + 0.9) {
+  if (d <= n.radius + prey.radius + 0.9 &&
+      canSee(sys, chest(n.pos, n.height * 0.8), chest(prey.pos, prey.height * 0.65))) {
     sys.predatorKill(prey, n);
-    n.hunt = null;
-    // It eats: a rest before it wanders home.
-    sys.setMode(n, MODE.IDLE, now, now + ECO.feedSeconds * 1000);
-    sys.setAnim(n, NPC_ANIM.GRAZE);
+    for (const wolf of sys.wildlifePack(n)) {
+      if (!wolf || wolf.hunt?.prey !== prey.id) continue;
+      wolf.hunt = null;
+      wolf.fedUntil = now + ECO.feedSeconds * 1000;
+      sys.setMode(wolf, MODE.IDLE, now, wolf.fedUntil);
+      sys.setAnim(wolf, NPC_ANIM.GRAZE);
+    }
     return;
   }
   // The prey bolts when the pack is close (it has its own head start).
@@ -163,14 +176,16 @@ function calm(sys: NpcSystem, n: Npc, now: number, dt: number) {
   }
   if (n.mode === MODE.WANDER && n.goal) {
     sys.setAnim(n, NPC_ANIM.WALK);
-    // A walk a building holds up ends after WANDER_MS (D44); elsewhere goals are reached well before.
-    if (moveTo(sys, n, n.goal, def.speed, dt) || now - n.modeAt > WANDER_MS) {
+    // Going to a new grazing patch or walking in from a regional approach takes longer.
+    const deadline = n.goal === n.home ? ECO.walkInTimeoutSeconds * 1000 : WANDER_MS;
+    if (moveTo(sys, n, n.goal, def.speed, dt) || now - n.modeAt > deadline) {
       n.goal = null;
       sys.setMode(n, MODE.IDLE, now, now + 2000 + Math.random() * 4000);
     }
     return;
   }
-  sys.setAnim(n, def.family === "woolback" || def.family === "beast" ? NPC_ANIM.GRAZE : NPC_ANIM.IDLE);
+  sys.setAnim(n, def.family === "woolback" || def.family === "beast" || now < (n.fedUntil ?? 0) ||
+    (def.id === "hopbit" && n.point && sys.eco?.groups.has(n.point.id)) ? NPC_ANIM.GRAZE : NPC_ANIM.IDLE);
   if (now >= n.modeUntil) {
     if (n.roam > 0 && Math.random() < 0.6) {
       const ang = Math.random() * 360;
@@ -241,7 +256,7 @@ export function aggro(sys: NpcSystem, n: Npc, p: PlayerActor, now: number, share
       return;
     }
   }
-  const calmBefore = n.mode === MODE.IDLE || n.mode === MODE.WANDER || n.mode === MODE.RETURN || n.mode === MODE.FLEE;
+  const calmBefore = !!n.hunt || n.mode === MODE.IDLE || n.mode === MODE.WANDER || n.mode === MODE.RETURN || n.mode === MODE.FLEE;
   // A hunter hit (or called) by a player drops its prey for the fight: hunt() only looks ahead.
   n.hunt = null;
   n.target = p;

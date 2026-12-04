@@ -1,240 +1,224 @@
-// The food chain, first version (#15): populations per region cell instead of respawn timers for
-// Woolbacks and Dusk Wolves; wolves hunt herds on their own; a cleared herd walks back in.
-
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ECO } from "@firstlight/shared/content/ecology";
-import { NPC_INDEX } from "@firstlight/shared/content/npcs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ECO, ECO_SPECIES } from "@firstlight/shared/content/ecology";
+import { NF, NPC_ANIM } from "@firstlight/shared/content/npcs";
+import { hash01 } from "@firstlight/shared/rng";
 import { dealDamage } from "../src/world/combat.ts";
-import { crowdK, newCell, stepCells, type EcoCell } from "../src/world/npc/ecology.ts";
-import { MODE } from "../src/world/npc/npc.ts";
+import { carryingCapacity, Ecology, migrationRoutes, newCell, stepCells, type EcoCell } from "../src/world/npc/ecology.ts";
+import { MODE, type Npc } from "../src/world/npc/npc.ts";
 import { startHunts } from "../src/world/npc/brain.ts";
 import { NPC_TUNING, resetTuning } from "../src/world/npc/index.ts";
-import { fakeWorld, type FakeWorld } from "./npcWorld.ts";
+import { MemoryCopyStateStore, copyStateStore } from "../src/world/copyState.ts";
+import { canSee, chest } from "../src/world/npc/attacks.ts";
+import { dist } from "../src/world/npc/vec.ts";
+import { fakeWorld } from "./npcWorld.ts";
+
+const PLANETS = ["arcadia", "hollowmere", "meridian"] as const;
+const store = copyStateStore.current;
 
 beforeEach(() => {
   resetTuning();
   NPC_TUNING.bosses = false;
+  copyStateStore.current = new MemoryCopyStateStore();
 });
-afterEach(() => resetTuning());
-
-const PLANETS = ["arcadia", "hollowmere", "meridian"] as const;
+afterEach(() => {
+  vi.restoreAllMocks();
+  resetTuning();
+  copyStateStore.current = store;
+});
 
 function inBounds(c: EcoCell): boolean {
-  const k = crowdK(c);
-  // Kills can push a cell under its floor for a moment; the floor refills it within minutes.
-  return c.w >= 0 && c.p >= 0 && c.w <= ECO.ceiling * k + 1e-9 && c.p <= ECO.ceiling * c.kp + 1e-9 && c.f >= 0 && c.f <= 1 && Number.isFinite(c.w + c.p + c.f);
+  return c.forage >= 0 && c.forage <= 1 && ECO_SPECIES.every((s) => {
+    const k = carryingCapacity(c, s);
+    return c.population[s] >= ECO.floor * k - 1e-8 && c.population[s] <= ECO.ceiling * k + 1e-8;
+  });
 }
 
-/** A copy of the cells' numbers (to run two futures from one present). */
-const clone = (cells: EcoCell[]) => cells.map((c) => ({ ...c }));
-
-describe("food chain model (#15)", () => {
-  it("12 hours with nobody near: every cell on every planet stays between its floor and ceiling, the planet settles", () => {
-    for (const body of PLANETS) {
-      const w = fakeWorld(body);
-      const eco = w.sys.eco!;
-      expect(eco, body).not.toBeNull();
-      expect([...eco.groups.values()].some((g) => g.role === "grazer"), body).toBe(true);
-      expect([...eco.groups.values()].some((g) => g.role === "predator"), body).toBe(true);
-      const cells = eco.cells;
-      let lowW = Infinity, lowP = Infinity;
-      for (let t = 0; t < 12 * 3600; t += ECO.stepSeconds) {
-        stepCells(cells, ECO.stepSeconds);
-        if (t % 600 === 0) {
-          for (const c of cells) {
-            expect(inBounds(c), `${body} @${t}s`).toBe(true);
-            lowW = Math.min(lowW, c.w / crowdK(c));
-            lowP = Math.min(lowP, c.p / c.kp);
-          }
-        }
+describe("regional wildlife model", () => {
+  it.each(PLANETS)("settles on %s for 6 simulated hours with and without repeated heavy hunting", (body) => {
+    const world = fakeWorld(body);
+    const quiet = world.sys.eco!;
+    const hunted = new Ecology(body, world.sys.points);
+    const field = [...hunted.groups.values()].find((g) => g.species === "woolback")!.cell;
+    const hours: number[] = [];
+    let harvested = 0;
+    for (let t = 0; t < 6 * 3600; t += ECO.stepSeconds) {
+      const c = hunted.cells[field]!;
+      c.players = 10;
+      if (t >= 3600 && t < 5 * 3600 && hash01(12492, t) < 0.45) {
+        const take = Math.min(Math.floor(c.population.woolback), 2);
+        harvested += take;
+        c.population.woolback -= take;
       }
-      // Never empty for good: after the first hour nothing sits under the floor.
-      expect(lowW, body).toBeGreaterThanOrEqual(ECO.floor - 1e-6);
-      expect(lowP, body).toBeGreaterThanOrEqual(ECO.floor - 1e-6);
-      // Settled: herds about three quarters full, packs nearly full (XP per hour holds, balance §).
-      const W = cells.reduce((s, c) => s + c.w, 0) / cells.reduce((s, c) => s + c.k, 0);
-      const P = cells.reduce((s, c) => s + c.p, 0) / cells.reduce((s, c) => s + c.kp, 0);
-      expect(W, body).toBeGreaterThan(0.6);
-      expect(W, body).toBeLessThan(1);
-      expect(P, body).toBeGreaterThan(0.75);
-      expect(P, body).toBeLessThanOrEqual(1.1);
-      w.sys.dispose();
+      stepCells(quiet.cells, quiet.routes, ECO.stepSeconds);
+      stepCells(hunted.cells, hunted.routes, ECO.stepSeconds);
+      if (t % 600 === 0) {
+        expect(quiet.cells.every(inBounds)).toBe(true);
+        expect(hunted.cells.every(inBounds)).toBe(true);
+      }
+      if (t % 3600 === 0) hours.push(quiet.cells[field]!.population.woolback);
     }
+    expect(harvested).toBeGreaterThan(800);
+    expect(Math.abs(hours[4]! - hours[5]!)).toBeLessThan(0.1);
+    expect(hunted.cells[field]!.population.woolback).toBeGreaterThan(0.45 * carryingCapacity(hunted.cells[field]!, "woolback"));
+    world.sys.dispose();
+  }, 30_000);
+
+  it("migration conserves stock and can only come from neighbours, and a wiped island recovers gradually", () => {
+    const k = { woolback: 12, hopbit: 0, dusk_wolf: 0 };
+    // Each comparison gets the same local growth. Only one pair has a migration edge.
+    const cells = [newCell(k), newCell(k), newCell(k)];
+    cells[0]!.population.woolback = 4;
+    for (const c of cells) c.forage = 0;
+    const isolated = structuredClone(cells);
+    stepCells(cells, migrationRoutes(cells, [[1], [0], []]), ECO.stepSeconds);
+    stepCells(isolated, [], ECO.stepSeconds);
+    expect(cells[0]!.population.woolback).toBeGreaterThan(isolated[0]!.population.woolback);
+    expect(cells[0]!.arrivals.woolback).toBeGreaterThan(isolated[0]!.arrivals.woolback);
+    expect(cells[1]!.population.woolback).toBeLessThan(isolated[1]!.population.woolback);
+    expect(cells[2]).toEqual(isolated[2]);
+    expect(cells[0]!.population.woolback + cells[1]!.population.woolback)
+      .toBeCloseTo(isolated[0]!.population.woolback + isolated[1]!.population.woolback, 9);
+    const island = newCell(k);
+    island.population.woolback = 0;
+    stepCells([island], [], ECO.stepSeconds);
+    expect(island.population.woolback).toBeGreaterThan(0);
+    expect(island.population.woolback).toBeLessThan(k.woolback * ECO.floor);
+    for (let t = 0; t < 120; t += ECO.stepSeconds) stepCells([island], [], ECO.stepSeconds);
+    expect(island.population.woolback).toBeGreaterThan(k.woolback * ECO.floor);
   });
 
-  it("clearing a cell's wolves gives it more woolbacks for a while; a herd wiped out comes back by breeding and wandering in", () => {
-    const base = Array.from({ length: 60 }, (_, i) => newCell(i % 3 ? 4 : 12, i % 4 ? 1.5 : 8));
-    for (let t = 0; t < 6 * 3600; t += ECO.stepSeconds) stepCells(base, ECO.stepSeconds);
-    const a = clone(base), b = clone(base);
-    a[0]!.p = 0; // the player cleared this cell's wolves
-    for (let t = 0; t < 300; t += ECO.stepSeconds) {
-      stepCells(a, ECO.stepSeconds);
-      stepCells(b, ECO.stepSeconds);
-    }
-    expect(a[0]!.w).toBeGreaterThan(b[0]!.w * 1.1);
-    // Wipe a herd: it is back over half its capacity within ten minutes, and not instantly.
-    const c = clone(base);
-    c[0]!.w = 0;
-    stepCells(c, ECO.stepSeconds);
-    expect(c[0]!.w).toBeLessThan(0.2 * c[0]!.k);
-    for (let t = 0; t < 600; t += ECO.stepSeconds) stepCells(c, ECO.stepSeconds);
-    expect(c[0]!.w).toBeGreaterThan(0.5 * c[0]!.k);
-    // A grazed-bare cell recovers slower: its herd regrows slower than in a lush one.
-    const lush = clone(base), bare = clone(base);
-    lush[0]!.w = bare[0]!.w = 0.2 * base[0]!.k;
-    bare[0]!.f = 0.05;
-    for (let t = 0; t < 300; t += ECO.stepSeconds) {
-      stepCells(lush, ECO.stepSeconds);
-      stepCells(bare, ECO.stepSeconds);
-    }
-    expect(bare[0]!.w).toBeLessThan(lush[0]!.w);
-  });
-
-  it("a crowd raises a cell's capacity, so it doesn't run dry for everyone", () => {
-    const one = [newCell(10, 4)], crowd = [newCell(10, 4)];
-    crowd[0]!.crowd = 3;
-    for (let t = 0; t < 3600; t += ECO.stepSeconds) {
-      stepCells(one, ECO.stepSeconds);
-      stepCells(crowd, ECO.stepSeconds);
-    }
-    expect(crowd[0]!.w).toBeGreaterThan(one[0]!.w * 1.3);
+  it("forage slows herd recovery, and the local herd returns faster when its wolves have been removed", () => {
+    const k = { woolback: 12, hopbit: 4, dusk_wolf: 15 };
+    const a = newCell(k), b = newCell(k), c = newCell(k);
+    a.population.woolback = b.population.woolback = c.population.woolback = 3;
+    b.forage = 0.05;
+    c.population.dusk_wolf = 0;
+    for (let t = 0; t < 90; t += ECO.stepSeconds) stepCells([a, b, c], [], ECO.stepSeconds);
+    expect(b.population.woolback).toBeLessThan(a.population.woolback);
+    expect(c.population.woolback).toBeGreaterThan(a.population.woolback);
   });
 });
 
-/** A food-chain group of `role` and the world with a player standing `away` metres from it. */
-function wake(w: FakeWorld, role: "grazer" | "predator", away: number) {
-  const eco = w.sys.eco!;
-  const g = w.sys.groups.find((x) => eco.roleOf(x.point.id) === role && eco.want(x.point.id) >= 2)!;
-  const pt = g.point;
-  const R = w.sys.ground.R;
-  const pos: [number, number, number] = [pt.pos[0] + pt.t1[0] * away, pt.pos[1] + pt.t1[1] * away, pt.pos[2] + pt.t1[2] * away];
-  const l = Math.hypot(...pos);
-  const p = w.addPlayer("p", [(pos[0] / l) * (R + 2), (pos[1] / l) * (R + 2), (pos[2] / l) * (R + 2)], 20);
-  for (let i = 0; i < 80 && !g.active; i++) w.step(50);
-  for (let i = 0; i < 40; i++) w.step(50); // past the spawn-in
-  return { g, p };
+const alive = (members: (Npc | null)[]): Npc[] => members.filter((n): n is Npc => !!n && !n.dead);
+
+function observation() {
+  const world = fakeWorld("arcadia");
+  const eco = world.sys.eco!;
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  const herd = world.sys.groups[66]!;
+  const den = world.sys.groups.find((g) => eco.groups.get(g.point.id)?.species === "dusk_wolf" &&
+    dist(g.point.pos, herd.point.pos) < ECO.huntRadius &&
+    canSee(world.sys, chest(g.point.pos, 1.2), chest(herd.point.pos, 1.2)))!;
+  expect(den).toBeDefined();
+  const at = herd.point.pos.map((v, i) => v + herd.point.t2[i]! * 100) as [number, number, number];
+  const observer = world.addPlayer("observer", at);
+  observer.protectedUntil = world.clock.t + 90_000;
+  for (let i = 0; i < 50; i++) world.step(50);
+  const wolves = alive(den.members), prey = alive(herd.members);
+  expect(wolves.length).toBeGreaterThan(1);
+  expect(prey.length).toBeGreaterThan(1);
+  startHunts(world.sys, world.clock.t, 0.5, () => 0);
+  expect(wolves.some((n) => n.hunt && prey.some((p) => p.id === n.hunt!.prey))).toBe(true);
+  return { world, herd, wolves, prey, observer, eco };
 }
 
-describe("food chain in the world (#15)", () => {
-  it("a herd comes out only as full as its cell, and when killed off returns by walking in from nearby, not at its spot", () => {
-    const w = fakeWorld("arcadia");
+describe("wildlife in the world", () => {
+  it("a wiped herd returns on new population credit, even with a high legacy respawn multiplier", () => {
+    const w = fakeWorld("arcadia", { immortal: true });
     const eco = w.sys.eco!;
-    const { g, p } = wake(w, "grazer", 30);
-    const cell = eco.groups.get(g.point.id)!.cell;
-    const out = () => g.members.filter((m) => m && !m.dead);
-    expect(out().length).toBe(eco.want(g.point.id));
-    const homes = out().map((m) => [...m!.home]);
-    const before = eco.cells[cell]!.w;
-    // The player kills the whole herd.
-    for (const m of out()) dealDamage(w.world.host, p, m!, 9999, false);
-    w.step(50);
-    expect(g.cleared).toBe(true);
-    expect(eco.cells[cell]!.w).toBeLessThanOrEqual(Math.max(0, before - homes.length) + 0.01);
-    expect(eco.counts.playerKills).toBeGreaterThanOrEqual(homes.length);
-    // While the cell is near-empty the herd does not come back, however long the old timer was.
-    eco.cells[cell]!.w = 0;
-    eco.cells[cell]!.f = 0.6;
-    const left = g.respawnLeft;
-    for (let i = 0; i < 20; i++) w.step(500);
-    expect(g.respawnLeft).toBeCloseTo(left, 5);
-    // Once wanderers and births refill the cell it returns; the members appear ECO.arriveFrom off and walk home.
-    eco.cells[cell]!.w = eco.cells[cell]!.k;
-    g.respawnLeft = 1;
-    for (let i = 0; i < 30 && !g.active; i++) w.step(250);
-    expect(g.active).toBe(true);
-    const back = out();
-    expect(back.length).toBeGreaterThan(0);
-    for (const m of back) {
-      const d = Math.min(...homes.map((h) => Math.hypot(m!.pos[0] - h[0]!, m!.pos[1] - h[1]!, m!.pos[2] - h[2]!)));
-      expect(d).toBeGreaterThan(ECO.arriveFrom * 0.6);
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const g = w.sys.groups[66]!;
+    const chain = eco.groups.get(g.point.id)!;
+    expect(chain.species).toBe("woolback");
+    const near = g.point.pos.map((v, i) => v + g.point.t1[i]! * 110) as [number, number, number];
+    const player = w.addPlayer("observer", near);
+    for (let i = 0; i < 30; i++) w.step(50);
+    const existing = alive(g.members);
+    expect(existing.length).toBe(eco.want(chain));
+    expect(existing.length).toBeGreaterThan(2);
+    const cell = eco.cells[chain.cell]!;
+    const before = cell.population.woolback;
+    cell.arrivals.woolback = 0;
+    NPC_TUNING.respawnScale = 1000;
+    for (const m of existing) dealDamage(w.world.host, player, m, 9999, false);
+    expect(cell.population.woolback).toBeCloseTo(before - existing.length);
+    expect(alive(g.members)).toHaveLength(0);
+    expect(g.respawnLeft).toBe(0);
+    for (let i = 0; i < 360 && !alive(g.members).length; i++) w.step(50);
+    const returned = alive(g.members);
+    expect(returned.length).toBeGreaterThan(0);
+    expect(eco.counts.arrivals).toBeGreaterThan(0);
+    for (const n of returned) {
+      expect(dist(n.pos, n.home)).toBeGreaterThan(25);
+      expect(n.state.flags & NF.SPAWNING).toBe(0);
+      expect(n.mode).toBe(MODE.WANDER);
     }
-    expect(eco.counts.returns).toBeGreaterThanOrEqual(1);
     w.sys.dispose();
   });
 
-  it("Dusk Wolves hunt a Woolback on their own: the kill pays nobody and lowers the herd's count", () => {
-    const w = fakeWorld("arcadia");
-    const eco = w.sys.eco!;
-    // Wake a pack with the player far enough off that the wolves can't see or hear them.
-    const { g: pack, p } = wake(w, "predator", 120);
-    const wolves = pack.members.filter((m) => m && !m.dead)!;
-    expect(wolves.length).toBeGreaterThan(0);
-    // A herd somewhere: wake it too, then walk one woolback over to the wolves.
-    const herd = w.sys.groups.find((x) => eco.roleOf(x.point.id) === "grazer" && eco.want(x.point.id) >= 1)!;
-    const second = w.addPlayer("q", [herd.point.pos[0] + herd.point.t1[0] * 120, herd.point.pos[1] + herd.point.t1[1] * 120, herd.point.pos[2] + herd.point.t1[2] * 120], 20);
-    for (let i = 0; i < 120 && !herd.members.some((m) => m && !m.dead && m.mode !== MODE.SPAWN); i++) w.step(50);
-    const prey = herd.members.find((m) => m && !m.dead)!;
-    const wolf = wolves[0]!;
-    prey.pos = [wolf.pos[0] + 12 * pack.point.t2[0], wolf.pos[1] + 12 * pack.point.t2[1], wolf.pos[2] + 12 * pack.point.t2[2]];
-    prey.home = [...prey.pos];
-    const cell = eco.groups.get(herd.point.id)!.cell;
-    const wBefore = eco.cells[cell]!.w;
-    const xpBefore = p.char.xp + second.char.xp;
-    // Make sure the wolves are calm, then let them notice it (a long scan makes the hunt certain).
-    for (const n of wolves) w.sys.setMode(n!, MODE.IDLE, w.clock.t, w.clock.t + 99_999);
-    startHunts(w.sys, w.clock.t, 10_000);
-    expect(wolves.some((n) => n!.hunt?.prey === prey.id)).toBe(true);
-    for (let i = 0; i < 400 && !prey.dead; i++) w.step(50);
-    expect(prey.dead).toBe(true);
-    expect(eco.counts.predatorKills).toBe(1);
-    expect(eco.cells[cell]!.w).toBeLessThan(wBefore - 0.9); // one fewer (births go on meanwhile)
-    expect(p.char.xp + second.char.xp).toBe(xpBefore);
+  it("a naturally placed pack catches Woolbacks, leaves a short-lived carcass, and awards no XP", () => {
+    const { world: w, herd, prey, observer, eco } = observation();
+    const cell = eco.cells[eco.groups.get(herd.point.id)!.cell]!;
+    let before = 0, killed: Npc | undefined;
+    const xp = observer.char.xp;
+    for (let i = 0; i < 500 && !killed; i++) {
+      before = cell.population.woolback;
+      w.step(50);
+      killed = prey.find((n) => n.dead);
+    }
+    expect(killed?.state.anim).toBe(NPC_ANIM.CARCASS);
+    expect(killed!.removeAt - w.clock.t).toBe(ECO.carcassMs);
+    expect(eco.counts.predatorKills).toBeGreaterThan(0);
+    expect(cell.population.woolback).toBeLessThan(before - 0.5);
+    expect(observer.char.xp).toBe(xp);
+    for (let i = 0; i <= ECO.carcassMs / 50; i++) w.step(50);
+    expect(w.npcs.has(killed!.id)).toBe(false);
     w.sys.dispose();
   });
 
-  it("a hunting wolf hit from behind (out of its sight cone) drops the hunt and fights", () => {
-    const w = fakeWorld("arcadia");
-    const eco = w.sys.eco!;
-    const { g: pack, p } = wake(w, "predator", 120);
-    const wolves = pack.members.filter((m) => m && !m.dead)!;
-    const herd = w.sys.groups.find((x) => eco.roleOf(x.point.id) === "grazer" && eco.want(x.point.id) >= 1)!;
-    w.addPlayer("q2", [herd.point.pos[0] + herd.point.t1[0] * 120, herd.point.pos[1] + herd.point.t1[1] * 120, herd.point.pos[2] + herd.point.t1[2] * 120], 20);
-    for (let i = 0; i < 120 && !herd.members.some((m) => m && !m.dead && m.mode !== MODE.SPAWN); i++) w.step(50);
-    const prey = herd.members.find((m) => m && !m.dead)!;
-    const wolf = wolves[0]!;
-    prey.pos = [wolf.pos[0] + 30 * pack.point.t2[0], wolf.pos[1] + 30 * pack.point.t2[1], wolf.pos[2] + 30 * pack.point.t2[2]];
-    prey.home = [...prey.pos];
-    for (const n of wolves) w.sys.setMode(n!, MODE.IDLE, w.clock.t, w.clock.t + 99_999);
-    startHunts(w.sys, w.clock.t, 10_000);
-    const hunter = wolves.find((n) => n!.hunt?.prey === prey.id)!;
-    expect(hunter).toBeTruthy();
-    // The player, far behind and out of its sight, hits it.
-    dealDamage(w.world.host, p, hunter, 1, false);
-    w.step(50);
+  it("wolves abandon a hunt when a player damages them", () => {
+    const { world, wolves, observer } = observation();
+    const hunter = wolves.find((n) => n.hunt)!;
+    observer.protectedUntil = 0;
+    dealDamage(world.world.host, observer, hunter, 1, false);
     expect(hunter.hunt).toBeNull();
-    expect(hunter.target).toBe(p);
-    w.sys.dispose();
+    expect(hunter.target).toBe(observer);
+    world.sys.dispose();
   });
 
-  it("the cell counts are saved with the copy and run on while it was empty", () => {
+  it("persists the ledger and empty slots on room disposal and keeps the next copy independent", () => {
+    const a = fakeWorld("arcadia", { copyKey: "arcadia:0" });
+    const eco = a.sys.eco!;
+    const group = a.sys.groups[66]!;
+    const cell = eco.cells[eco.groups.get(group.point.id)!.cell]!;
+    cell.population.woolback = 0;
+    cell.forage = 0.4;
+    group.dead.fill(true);
+    const saved = eco.snapshot();
+    a.sys.dispose();
+    const other = fakeWorld("arcadia", { copyKey: "arcadia:1" });
+    expect(other.sys.eco!.snapshot()).not.toEqual(saved);
+    const restored = fakeWorld("arcadia", { copyKey: "arcadia:0" });
+    expect(restored.sys.eco!.snapshot()).toEqual(saved);
+    expect(restored.sys.groups[group.point.id]!.dead.every(Boolean)).toBe(true);
+    restored.sys.dispose();
+    const reopened = fakeWorld("arcadia", { copyKey: "arcadia:0", start: a.clock.t + 3600_000 });
+    expect(reopened.sys.eco!.cells[eco.groups.get(group.point.id)!.cell]!.population.woolback).toBeGreaterThan(0);
+    other.sys.dispose();
+    reopened.sys.dispose();
+  });
+
+  it("upgrades old ecology snapshots and keeps authored packs and lifeless bodies outside the model", () => {
     const w = fakeWorld("arcadia");
     const eco = w.sys.eco!;
-    eco.cells[0]!.w = 0;
-    eco.cells[1]!.p = 0;
-    const snap = eco.snapshot();
-    const w2 = fakeWorld("arcadia");
-    w2.sys.eco!.restore(snap, 0);
-    expect(w2.sys.eco!.cells[0]!.w).toBe(0);
-    expect(w2.sys.eco!.cells[1]!.p).toBe(0);
-    // An hour away: the empty cell refilled from wanderers and births.
-    w2.sys.eco!.restore(snap, 3600);
-    expect(w2.sys.eco!.cells[0]!.w).toBeGreaterThan(ECO.floor * w2.sys.eco!.cells[0]!.k);
-    // A save from another layout is ignored.
-    const w3 = fakeWorld("arcadia");
-    const fresh = w3.sys.eco!.snapshot();
-    w3.sys.eco!.restore([1, 2, 3], 0);
-    expect(w3.sys.eco!.snapshot()).toEqual(fresh);
-    for (const x of [w, w2, w3]) x.sys.dispose();
+    const legacy = eco.cells.flatMap(() => [0, 0, 0.45]);
+    eco.restore(legacy, 0);
+    expect(eco.cells.every((c) => c.forage === 0.45 && c.population.woolback === 0 && c.population.dusk_wolf === 0)).toBe(true);
+    expect(eco.cells.some((c) => c.population.hopbit > 0)).toBe(true);
+    for (const p of w.sys.points.filter((p) => p.fixed || p.kind !== "pack" || p.members.some((m) => m.golden))) {
+      expect(eco.groups.has(p.id)).toBe(false);
+    }
+    for (const body of ["lumen", "portus", "scoria"] as const) expect(fakeWorld(body).sys.eco).toBeNull();
+    w.sys.dispose();
   });
-
-  it("the moon and Portus have no food chain", () => {
-    expect(fakeWorld("lumen").sys.eco).toBeNull();
-    expect(fakeWorld("portus").sys.eco).toBeNull();
-  });
-});
-
-// Keep the NPC index import honest (the chain's species exist).
-it("the chain's species are real NPC defs", () => {
-  expect(NPC_INDEX.get("woolback")).toBeGreaterThanOrEqual(0);
-  expect(NPC_INDEX.get("dusk_wolf")).toBeGreaterThanOrEqual(0);
 });

@@ -15,6 +15,8 @@ import {
 } from "@firstlight/shared/content/npcs";
 import type { V3 } from "../geometry.ts";
 import { cross } from "./vec.ts";
+import { ecoSpeciesOf } from "./ecology.ts";
+import { ECO } from "@firstlight/shared/content/ecology";
 
 export interface SpawnMember {
   def: number;
@@ -37,6 +39,8 @@ export interface SpawnPoint {
   respawnSec: number;
   roam: number;
   chest?: CampChest;
+  /** Fixed arrivals and the first Arcadia encounter keep their prescribed pack sizes. */
+  fixed?: boolean;
   /** Member index whose death opens the chest. */
   chestKey?: number;
 }
@@ -284,7 +288,7 @@ export function buildSpawnPoints(terrain: Terrain, arena: ArenaLayout | null): S
         for (const m of [m0, m0 + 8, m0 + 16]) {
           const d = walk(main, fwd, Math.cos(a) * m, right, Math.sin(a) * m, R);
           if (!dryAround(d) || !farFromArena(d, 25) || !farFromPoints(d)) continue;
-          if (add({ kind: "pack", area: g.area ?? null, dir: d, members, roam })) {
+          if (add({ kind: "pack", area: g.area ?? null, dir: d, members, roam, fixed: true })) {
             placed = true;
             break;
           }
@@ -445,10 +449,54 @@ export function buildSpawnPoints(terrain: Terrain, arena: ArenaLayout | null): S
   if (planet === "arcadia") {
     const packs = points.filter((p) => p.kind === "pack" && p.members.some((m) => NPC_DEFS[m.def]!.temper === "hostile"));
     const first = packs.reduce<SpawnPoint | null>((best, p) => !best || chord(p.dir, main) < chord(best.dir, main) ? p : best, null);
+    if (first) first.fixed = true;
+    const firstHerd = points.filter((p) => p.kind === "pack" && p.members.every((m) => npcIdOf(m.def) === "woolback"))
+      .reduce<SpawnPoint | null>((best, p) => !best || chord(p.dir, main) < chord(best.dir, main) ? p : best, null);
+    if (firstHerd) firstHerd.fixed = true;
     if (first && first.members.length > 3) {
       const golden = first.members.filter((m) => m.golden);
       first.members = [...first.members.filter((m) => !m.golden).slice(0, 3 - golden.length), ...golden];
     }
+  }
+  // Some shipped wolf homes are hundreds of metres from the closest herd. Add a few dens with a
+  // walkable approach to eligible herds. Append them so every existing point keeps its identity.
+  const herds = points.filter((p) => ecoSpeciesOf(p) === "woolback");
+  const wolves = points.filter((p) => ecoSpeciesOf(p) === "dusk_wolf");
+  const nearWildlife = (anchor: SpawnPoint, members: SpawnMember[], roam: number) => {
+    if (chord(anchor.dir, main) < 140) return null;
+    for (let k = 0; k < 24; k++) {
+      const a = anchor.id * 2.399963 + k * Math.PI / 8;
+      const radius = k < 16 ? ECO.denDistance : ECO.denDistance - 8;
+      const dirAt = (m: number) => walk(anchor.dir, anchor.t1, m * Math.cos(a), anchor.t2, m * Math.sin(a), R);
+      const d = dirAt(radius);
+      if (!farFromPoints(d) || !farFromPads(d, MIN_HOSTILE_PAD_DIST + 15) || !farFromArena(d, 25)) continue;
+      if (areas.some((ra) => ra.area.camp && chord(ra.dir, d) < ra.area.radius + 20) ||
+          wild.some((ws) => chord(ws.dir, d) < ws.prefab.foot + 35)) continue;
+      const path = [0, 0.25, 0.5, 0.75, 1].map((f) => terrain.groundHeight(...dirAt(f * radius)));
+      if (path.some((h, i) => h < body.waterLevel + 0.5 ||
+        Math.abs(h - path[0]! - (path[4]! - path[0]!) * i / 4) > 0.85)) continue;
+      if (add({ kind: "pack", area: null, dir: d, members, roam })) return points.at(-1)!;
+    }
+    return null;
+  };
+  let dens = 0;
+  for (const herd of herds) {
+    if (dens >= ECO.densPerPlanet) break;
+    if (wolves.some((p) => chord(herd.dir, p.dir) <= ECO.huntRadius)) continue;
+    const level = clampLevel("dusk_wolf", planet, herd.members[0]!.level + 2);
+    const den = nearWildlife(herd, fixedMembers([{ kind: "dusk_wolf", count: 3, level }]), 10);
+    if (!den) continue;
+    wolves.push(den);
+    dens++;
+  }
+  // Meridian's only original herd is the fixed arrival scene. Restore accessible grazer habitat
+  // on predator-rich bodies with too few eligible herds, leaving every fixed arrival untouched.
+  for (const den of wolves) {
+    if (herds.length >= ECO.minHerdsPerPlanet) break;
+    if (herds.some((herd) => chord(herd.dir, den.dir) <= ECO.huntRadius)) continue;
+    const level = clampLevel("woolback", planet, den.members[0]!.level - 2);
+    const herd = nearWildlife(den, fixedMembers([{ kind: "woolback", count: 5, level }]), 14);
+    if (herd) herds.push(herd);
   }
   return points;
 }

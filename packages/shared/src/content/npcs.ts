@@ -251,6 +251,7 @@ export const NPC_ANIM = {
   KNEEL: 14, // boss weak window (Moored / Asset Freeze / rib cage open)
   DASH: 15,
   GRAZE: 16,
+  CARCASS: 17,
 } as const;
 
 /** NpcState.flags bits. */
