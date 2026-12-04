@@ -42,3 +42,36 @@ it("hides low-priority names when there is no room, independent of input order",
   expect(layoutMapLabels([...labels].reverse(), 80, 60)).toEqual(layoutMapLabels(labels, 80, 60));
   expect(layoutMapLabels([{ ...labels[0]!, width: 100 }], 80, 40)).toEqual([]);
 });
+
+it("gives taller names their own height and stacks them without overlap", () => {
+  const placed = layoutMapLabels([
+    { id: "a", x: 200, y: 200, width: 90, height: 22, priority: 3 },
+    { id: "b", x: 203, y: 202, width: 90, height: 22, priority: 2 },
+    { id: "c", x: 198, y: 199, width: 90, height: 19, priority: 1 },
+  ], 480, 480);
+  expect(placed.map((p) => p.height)).toEqual([22, 22, 19]);
+  for (const [i, a] of placed.entries()) for (const b of placed.slice(i + 1)) {
+    expect(a.left + a.width <= b.left || b.left + b.width <= a.left || a.top + a.height <= b.top || b.top + b.height <= a.top).toBe(true);
+  }
+});
+
+it("centres an area name on its point, or leaves it out: it never moves and never covers another name", () => {
+  const region = { id: "region", x: 240, y: 240, width: 140, height: 20, priority: 0, area: true };
+  const [alone] = layoutMapLabels([region], 480, 480, []);
+  expect(alone).toMatchObject({ left: 170, top: 230, height: 20 });
+  // A pad's plate was placed first (higher priority) where the region name would go: the region goes.
+  const pad = { id: "pad", x: 240, y: 262, width: 80, height: 22, priority: 3 };
+  expect(layoutMapLabels([region, pad], 480, 480, [{ x: 240, y: 262, radius: 8 }]).map((p) => p.id)).toEqual(["pad"]);
+  // Half off the panel: out.
+  expect(layoutMapLabels([{ ...region, x: 30 }], 480, 480, [])).toEqual([]);
+  // Markers may sit under an area name (it is faint and wide).
+  expect(layoutMapLabels([region], 480, 480, [{ x: 240, y: 240, radius: 8 }])).toHaveLength(1);
+});
+
+it("keeps names off the chart's furniture (the rose, the scale bar)", () => {
+  const rose = { left: 400, top: 0, width: 80, height: 90 };
+  const [p] = layoutMapLabels([{ id: "pad", x: 440, y: 60, width: 70, height: 22, priority: 3 }], 480, 480, [{ x: 440, y: 60, radius: 8 }], [rose]);
+  expect(p).toBeDefined();
+  expect(p!.left + p!.width <= rose.left - 4 || p!.top >= rose.top + rose.height + 4).toBe(true);
+  expect(layoutMapLabels([{ id: "r", x: 440, y: 45, width: 60, height: 20, priority: 0, area: true }], 480, 480, [], [rose])).toEqual([]);
+});

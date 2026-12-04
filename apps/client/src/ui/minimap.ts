@@ -62,6 +62,9 @@ export class Minimap {
     this.offs.push(mapAtlas.onFace((body) => {
       if (body === this.game.bodyId) this.wantTile = true;
     }));
+    this.offs.push(mapAtlas.onFog((body) => {
+      if (body === this.game.bodyId) this.wantTile = true;
+    }));
     this.offs.push(uiSettings.onChange(() => this.layout(true)));
     this.layout(true);
   }

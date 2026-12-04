@@ -56,6 +56,14 @@ export function staticMarkers(body: BodyId, terrain: Terrain): MapMarker[] {
     if (names.has(lk.name.toLowerCase())) continue;
     out.push({ id: `lake:${lk.name}`, kind: "lake", dir: anchorDir(def, lk.at), label: lk.name, priority: 1 });
   }
+  // Rivers (Scoria's lava runs) are named at the middle of their course.
+  for (const rv of def.rivers ?? []) {
+    const a = anchorDir(def, rv.from), b = anchorDir(def, rv.to);
+    const t = (rv.start + 1) / 2;
+    const d = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const l = Math.hypot(d[0]!, d[1]!, d[2]!) || 1;
+    out.push({ id: `lake:${rv.name}`, kind: "lake", dir: [d[0]! / l, d[1]! / l, d[2]! / l], label: rv.name, priority: 1 });
+  }
   for (const lair of Object.values(BOSS_LAIRS)) {
     if (lair.body !== body) continue;
     out.push({ id: `lair:${lair.place}`, kind: "lair", dir: placeDir(lair.place), label: `${place(lair.place).name} · ${lair.name}`, priority: 2 });

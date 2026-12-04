@@ -4,6 +4,7 @@
 
 import type { BodyId } from "@firstlight/shared";
 import type { V3 } from "../social/compassMath.ts";
+import type { FogMask } from "./mapFog.ts";
 import type { MapWorkerIn, MapWorkerOut } from "../world/mapAtlas.worker.ts";
 
 export interface ViewRequest {
@@ -38,16 +39,32 @@ export class MapAtlasClient {
   private readonly channels = new Map<string, Channel>();
   private readonly byId = new Map<number, Channel>();
   private readonly faceListeners = new Set<(body: BodyId, baked: number) => void>();
+  private readonly fogListeners = new Set<(body: BodyId) => void>();
   /** Faces of the current body baked so far (0..6). */
   baked = 0;
+  /** Worker time (ms) the current body's bake has taken so far (0 when it came from the worker's cache). */
+  bakeMs = 0;
 
   /** Start (or keep) the bake for `body`; `near` is where the player stands (that face goes first). */
   bake(body: BodyId, near: V3) {
     if (this.body === body) return;
     this.body = body;
     this.baked = 0;
+    this.bakeMs = 0;
     const w = this.ensure();
     w?.postMessage({ type: "bake", body, near } satisfies MapWorkerIn);
+  }
+
+  /** What the player has seen of `body` (ui/mapFog.ts): views drawn from now on veil the rest. */
+  fog(body: BodyId, mask: FogMask) {
+    this.ensure()?.postMessage({ type: "fog", body, n: mask.n, bits: mask.bits.slice() } satisfies MapWorkerIn);
+    for (const l of this.fogListeners) l(body);
+  }
+
+  /** Called after a body's fog changed: views of it should be drawn again. */
+  onFog(cb: (body: BodyId) => void): () => void {
+    this.fogListeners.add(cb);
+    return () => this.fogListeners.delete(cb);
   }
 
   /** The newest request on `channel` wins; `done` gets the image (or null if it couldn't be drawn). */
@@ -94,6 +111,7 @@ export class MapAtlasClient {
     if (m.type === "face") {
       if (m.body !== this.body) return;
       this.baked = m.baked;
+      this.bakeMs += m.ms;
       for (const l of this.faceListeners) l(m.body, m.baked);
       return;
     }
