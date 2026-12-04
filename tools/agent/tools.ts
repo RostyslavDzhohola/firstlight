@@ -6,10 +6,11 @@
 
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { AgentError, FirstlightAgent, type ActionResult, type MoveTarget } from "@firstlight/agent-kit";
+import { AgentError, FirstlightAgent, type ActionResult, type ConnectOptions, type MoveTarget } from "@firstlight/agent-kit";
 import { BODY_IDS, type BodyId } from "@firstlight/shared";
 import { MISSIONS, isTrialType } from "@firstlight/shared/content/missions";
 import { SPELL_IDS, SPELLS } from "@firstlight/shared/content/spells";
+import { RESPEC } from "@firstlight/shared/content/tree";
 import { STARTERS } from "@firstlight/shared/content/weapons";
 import { PHRASES } from "@firstlight/shared/net/protocol";
 
@@ -67,13 +68,99 @@ export function checkArgs(schema: Schema, args: unknown): string | null {
   return null;
 }
 
-/** One character per process. */
+/** How many calls a session holds at once, the running one included (the gateway sets its own). */
+export const SESSION_MAX_PENDING = 8;
+
+/** The answer to a call whose caller went away (hung up, or sent a cancellation) before it ran. */
+export const CANCELLED = { ok: false, reason: "cancelled", hint: "the caller cancelled this call" } as const;
+
+interface Pending {
+  start(): void;
+}
+
+/** One character: per process locally, per seat on the server's gateway. */
 export class Session {
   agent: FirstlightAgent | null = null;
   readonly log: (line: string) => void;
+  /** The tools this session answers to (the gateway swaps in its own join). */
+  tools: ReadonlyMap<string, ToolDef> = TOOL_BY_NAME;
+  /** Calls held at once, the running one included; past it a call is refused ("queue full"), not queued. */
+  maxPending = SESSION_MAX_PENDING;
+  private readonly waiting: Pending[] = [];
+  private running = false;
+  private stops = 0;
 
   constructor(log: (line: string) => void = () => {}) {
     this.log = log;
+  }
+
+  /** Calls running or waiting, stops included (the gateway's idle timer doesn't run while one is). */
+  get busy(): number {
+    return this.waiting.length + (this.running ? 1 : 0) + this.stops;
+  }
+
+  /** Calls running or waiting their turn (what `maxPending` bounds). */
+  get pending(): number {
+    return this.waiting.length + (this.running ? 1 : 0);
+  }
+
+  /**
+   * Run a tool, one at a time and in order: a character does one thing at a time. `firstlight_stop`
+   * jumps the queue, so it can interrupt the walk or the fight in progress.
+   *
+   * Bounded: with `maxPending` calls already held, the call is refused at once ("queue full"). When
+   * `signal` aborts (the caller hung up, or cancelled the request), a call still waiting leaves the
+   * queue and answers CANCELLED without running; the call that is running is stopped.
+   */
+  call(name: string, args: unknown, opts: { signal?: AbortSignal } = {}): Promise<Record<string, unknown>> {
+    const { signal } = opts;
+    if (name === "firstlight_stop") return this.stop(args);
+    if (signal?.aborted) return Promise.resolve({ ...CANCELLED });
+    if (this.pending >= this.maxPending) {
+      return Promise.resolve({ ok: false, reason: "queue full", hint: `${this.pending} calls are already running or waiting for this character (at most ${this.maxPending}); wait for one to answer, or call firstlight_stop` });
+    }
+    return new Promise((resolve) => {
+      const job: Pending = {
+        start: () => {
+          signal?.removeEventListener("abort", leave);
+          this.running = true;
+          // The caller goes away while it runs: stop the walk or the fight it was waiting on.
+          const interrupt = () => void this.stop({});
+          signal?.addEventListener("abort", interrupt, { once: true });
+          void callTool(this, name, args)
+            .catch((e: unknown) => ({ ok: false, reason: "error", hint: (e as Error).message }))
+            .then((r) => {
+              signal?.removeEventListener("abort", interrupt);
+              this.running = false;
+              resolve(r);
+              this.next();
+            });
+        },
+      };
+      // The caller goes away while it waits: out of the queue, never run.
+      const leave = () => {
+        const i = this.waiting.indexOf(job);
+        if (i >= 0) this.waiting.splice(i, 1);
+        resolve({ ...CANCELLED });
+      };
+      signal?.addEventListener("abort", leave, { once: true });
+      this.waiting.push(job);
+      this.next();
+    });
+  }
+
+  private next(): void {
+    if (this.running) return;
+    this.waiting.shift()?.start();
+  }
+
+  private async stop(args: unknown): Promise<Record<string, unknown>> {
+    this.stops++;
+    try {
+      return await callTool(this, "firstlight_stop", args);
+    } finally {
+      this.stops--;
+    }
   }
 
   /** The status line and fresh events every action result carries. */
@@ -88,12 +175,16 @@ export class Session {
 const STARTER_IDS = STARTERS.map((s) => s.id);
 /** One short line per spell for the tool description (the catalogue's blurbs are written for people at a keyboard). */
 const SPELL_HELP: Record<string, string> = {
-  skipstep: "blink up to 10 m along the ground, the way out of a bad fight.",
+  skipstep: "blink up to 10 m, the way out of a bad fight.",
   frostbloom: "frost within 5 m of you, damage and a slow.",
   wishfall: "a star on a point up to 30 m away, landing after 1.2 s.",
   glasswing: "a shell that soaks up damage for 4 s.",
 };
 const TRIAL_IDS = MISSIONS.filter(isTrialType).map((m) => m.id as string);
+/** "arcadia: A4 T1 …; hollowmere: …": every mission with a timed run (the Gleams trials, A4/H4 and the story's ring, defend and collect steps), by the body it is played on. */
+const TRIAL_BY_BODY = new Map<string, string[]>();
+for (const m of MISSIONS.filter(isTrialType)) TRIAL_BY_BODY.set(m.body, [...(TRIAL_BY_BODY.get(m.body) ?? []), m.id]);
+const TRIAL_HELP = [...TRIAL_BY_BODY].map(([body, ids]) => `${body}: ${ids.join(" ")}`).join("; ");
 const TARGET_HELP = "an id from firstlight_observe (creature, player or loot pile), or: guide, curator, vault, shop, portal:<body>, pad:<n>, pad (nearest), gate, safe (nearest safe zone), mission:<id> (where that mission leads now)";
 
 function sessionFile(url: string, name: string): string | undefined {
@@ -103,13 +194,32 @@ function sessionFile(url: string, name: string): string | undefined {
   return join(process.env.FL_AGENT_HOME ?? join(homedir(), ".firstlight", "agents"), `${host}-${name.replace(/[^A-Za-z0-9_]+/g, "_") || "agent"}.json`);
 }
 
+/**
+ * Put the session's character in the world (every `firstlight_join` ends here): refused while one
+ * plays; on success the first look around comes with the result.
+ */
+export async function joinWith(s: Session, opts: ConnectOptions): Promise<Record<string, unknown>> {
+  if (s.agent && (s.agent.status === "playing" || s.agent.status === "reconnecting")) return { ok: false, reason: "already playing", hint: "firstlight_leave first to join again", ...s.status() };
+  const agent = new FirstlightAgent();
+  try {
+    const r = await agent.connect({ log: s.log, ...opts });
+    s.agent = agent;
+    // The first private state arrives a moment after the join.
+    for (let i = 0; i < 40 && agent.observe({ peek: true }).self.maxHp === 0; i++) await new Promise((ok) => setTimeout(ok, 50));
+    return { ...r, look: agent.observe().summary };
+  } catch (e) {
+    await agent.close().catch(() => {});
+    return { ok: false, reason: e instanceof AgentError ? e.code : "join failed", hint: (e as Error).message };
+  }
+}
+
 const act = async (s: Session, r: Promise<ActionResult>): Promise<Record<string, unknown>> => ({ ...(await r), ...s.status() });
 
 export const TOOLS: readonly ToolDef[] = [
   {
     name: "firstlight_join",
     description:
-      "Enter FIRSTLIGHT, a multiplayer open-world game, as a guest character flagged as an AI agent (people see an AI chip on your name). Call this first, once. A new character starts in the town on Portus (a safe hub with a shop and portals to three planets). Returns your name and a first look around.",
+      "Enter FIRSTLIGHT, a multiplayer open-world game, as a guest character flagged as an AI agent (people see an AI chip on your name). Call this first, once. A new character starts in the town on Portus (a safe hub with a shop and portals to the planets). Returns your name and a first look around.",
     needsAgent: false,
     inputSchema: {
       type: "object",
@@ -117,38 +227,26 @@ export const TOOLS: readonly ToolDef[] = [
       properties: {
         url: { type: "string", description: "Game server origin. Default: $FL_URL, else http://localhost:2567.", maxLength: 200 },
         authUrl: { type: "string", description: "Sign-in origin, when it differs from url (the site origin on a hosted game). Default: $FL_AUTH_URL, else url.", maxLength: 200 },
-        name: { type: "string", description: "Display name to ask for: 3-16 letters, digits or _. The server may refuse it (taken, not allowed); you then get a generated one.", minLength: 3, maxLength: 16 },
-        starter: { type: "string", description: "A new character's class: hexwick (magic bolts), ash (sword), kappa (staff), unit7 (carbine, default), ninja (thrown kunai). Ignored when the character already exists.", enum: STARTER_IDS },
+        name: { type: "string", description: "Display name: 3-16 letters, digits or _. If refused (taken, not allowed) you get a generated one.", minLength: 3, maxLength: 16 },
+        starter: { type: "string", description: "A new character's class: hexwick (magic bolts), ash (sword), kappa (staff), unit7 (carbine, default), ninja (thrown kunai), traveller (a sword and base numbers, built up through the tree). Ignored for an existing character.", enum: STARTER_IDS },
         body: { type: "string", description: "World to join. Leave out to arrive wherever the character is.", enum: BODY_IDS },
         dev: { type: "boolean", description: "Use a dev guest token instead of the sign-in flow (local servers started with ALLOW_DEV_GUESTS=1). Default: $FL_DEV=1." },
       },
     },
     async run(s, a) {
-      if (s.agent && (s.agent.status === "playing" || s.agent.status === "reconnecting")) return { ok: false, reason: "already playing", hint: "firstlight_leave first to join again", ...s.status() };
       const url = (a.url ?? process.env.FL_URL ?? "http://localhost:2567") as string;
       const name = (a.name ?? process.env.FL_AGENT_NAME) as string | undefined;
       const dev = a.dev ?? process.env.FL_DEV === "1";
-      const agent = new FirstlightAgent();
-      try {
-        const r = await agent.connect({
-          url,
-          authUrl: (a.authUrl ?? process.env.FL_AUTH_URL) as string | undefined,
-          authOrigin: process.env.FL_AUTH_ORIGIN,
-          name,
-          starter: (a.starter ?? "unit7") as string,
-          body: a.body as BodyId | undefined,
-          // A dev identity is its id: the name's (so the same name is the same character), or a new one each run.
-          ...(dev ? { token: `dev:${name ? name.toLowerCase() : `agent${Math.random().toString(36).slice(2, 8)}`}:${name ?? "Agent"}` } : { sessionFile: sessionFile(url, name ?? "agent") }),
-          log: s.log,
-        });
-        s.agent = agent;
-        // The first private state arrives a moment after the join.
-        for (let i = 0; i < 40 && agent.observe({ peek: true }).self.maxHp === 0; i++) await new Promise((ok) => setTimeout(ok, 50));
-        return { ...r, look: agent.observe().summary };
-      } catch (e) {
-        await agent.close().catch(() => {});
-        return { ok: false, reason: e instanceof AgentError ? e.code : "join failed", hint: (e as Error).message };
-      }
+      return joinWith(s, {
+        url,
+        authUrl: (a.authUrl ?? process.env.FL_AUTH_URL) as string | undefined,
+        authOrigin: process.env.FL_AUTH_ORIGIN,
+        name,
+        starter: (a.starter ?? "unit7") as string,
+        body: a.body as BodyId | undefined,
+        // A dev identity is its id: the name's (so the same name is the same character), or a new one each run.
+        ...(dev ? { token: `dev:${name ? name.toLowerCase() : `agent${Math.random().toString(36).slice(2, 8)}`}:${name ?? "Agent"}` } : { sessionFile: sessionFile(url, name ?? "agent") }),
+      });
     },
   },
   {
@@ -169,7 +267,7 @@ export const TOOLS: readonly ToolDef[] = [
   },
   {
     name: "firstlight_move",
-    description: `Walk somewhere and wait until you arrive (or until seconds run out: then call it again). Give either target, or bearing with distance. target is ${TARGET_HELP}. You steer round walls, trees and rocks on your own and use the gate to leave or enter a walled safe zone.`,
+    description: `Walk somewhere and wait until you arrive (or until seconds run out: then call it again). Give either target, or bearing with distance. target is ${TARGET_HELP}. You steer round walls, trees and rocks and use the gate of a walled safe zone.`,
     needsAgent: true,
     inputSchema: {
       type: "object",
@@ -178,7 +276,7 @@ export const TOOLS: readonly ToolDef[] = [
         target: { type: "string", description: "Where to go (see above).", maxLength: 64 },
         bearing: { type: "number", description: "Compass bearing in degrees to walk along (0 north, 90 east, 180 south, 270 west). Needs distance.", minimum: 0, maximum: 360 },
         distance: { type: "number", description: "Metres to walk along bearing (1-400).", minimum: 1, maximum: 400 },
-        sprint: { type: "boolean", description: "Sprint instead of running (9 against 6 m/s; each starter's own pace differs a little, see self.speed)." },
+        sprint: { type: "boolean", description: "Sprint (9 m/s) instead of running (6 m/s); starters differ a little (self.speed)." },
         within: { type: "number", description: "Stop this many metres from the target (default depends on the target).", minimum: 0.3, maximum: 60 },
         seconds: { type: "number", description: "Stop walking after this long (default: enough for the distance, at most 60).", minimum: 1, maximum: 120 },
         untilHit: { type: "boolean", description: "Stop as soon as something hurts you (default true)." },
@@ -211,8 +309,8 @@ export const TOOLS: readonly ToolDef[] = [
       properties: {
         target: { type: "string", description: "Creature id from firstlight_observe (like n12).", minLength: 1, maxLength: 64 },
         seconds: { type: "number", description: "Fight for at most this long (default 20).", minimum: 1, maximum: 120 },
-        retreatBelow: { type: "number", description: "Stop when your HP falls under this fraction of max (0.05-0.95), so you can heal or run. Default 0.3.", minimum: 0.05, maximum: 0.95 },
-        pvp: { type: "boolean", description: "Allow a player as the target. Only to defend yourself against a player who attacked you first." },
+        retreatBelow: { type: "number", description: "Stop under this fraction of max HP, to heal or run (default 0.3).", minimum: 0.05, maximum: 0.95 },
+        pvp: { type: "boolean", description: "Allow a player as target: only one who attacked you first." },
       },
     },
     run: (s, a) => act(s, s.agent!.attack(a.target, { seconds: a.seconds, retreatBelow: a.retreatBelow ?? 0.3, pvp: !!a.pvp })),
@@ -235,7 +333,7 @@ export const TOOLS: readonly ToolDef[] = [
   {
     name: "firstlight_missions",
     description:
-      "Missions: list yours and what the giver here offers, or take them (within 3 m of the giver). Guides stand at the main pad of each planet; in Portus, Sela Marchbank (target=curator) gives the trials of the Three Gleams, played on the planets. Hunt missions count kills, find missions need an item picked up with firstlight_interact, reach missions complete on arrival (firstlight_move target=mission:<id>); race, defend and collect missions: firstlight_trial.",
+      "Missions: list yours and what the giver here offers, or take them (within 3 m of the giver). Guides stand at each planet's main pad; in Portus, Sela Marchbank (target=curator) gives the Three Gleams trials, played on the planets. Hunt missions count kills, find missions need an item picked up (firstlight_interact), reach missions complete on arrival (firstlight_move target=mission:<id>); race, defend, collect: firstlight_trial.",
     needsAgent: true,
     inputSchema: {
       type: "object",
@@ -304,7 +402,7 @@ export const TOOLS: readonly ToolDef[] = [
   {
     name: "firstlight_travel",
     description:
-      "Travel far. portal: step through the portal to another world; stand at it first (firstlight_move target=portal:<body>). Portus has portals to arcadia (enemy levels 1-7), hollowmere (6-13) and meridian (12-20); each planet has one back to portus. pad: fast travel to a pad you have discovered on this planet; stand on any pad first. Not while in combat.",
+      "Travel far. portal: through the portal you stand at (firstlight_move target=portal:<body> first). From Portus: arcadia (enemy levels 1-7), hollowmere (6-13), meridian (12-20), scoria (8-16); each leads back to portus, arcadia also to its moon lumen (6-9). pad: fast travel to a pad you discovered on this planet, from any pad. Not in combat.",
     needsAgent: true,
     inputSchema: {
       type: "object",
@@ -348,7 +446,7 @@ export const TOOLS: readonly ToolDef[] = [
         bearing: { type: "number", description: "Compass bearing: the way skipstep blinks; with distance, where wishfall lands.", minimum: 0, maximum: 360 },
         distance: { type: "number", description: "wishfall with bearing: metres away (default 12).", minimum: 1, maximum: 30 },
         pos: { type: "array", description: "wishfall: a ground point [x, y, z] (as self.pos).", items: { type: "number" }, minItems: 3, maxItems: 3 },
-        pvp: { type: "boolean", description: "Cast frostbloom or wishfall although a player stands in the blast. Only to defend yourself." },
+        pvp: { type: "boolean", description: "Cast although a player stands in the blast: only in self-defence." },
       },
     },
     async run(s, a) {
@@ -357,6 +455,24 @@ export const TOOLS: readonly ToolDef[] = [
       if (a.distance !== undefined && (a.bearing === undefined || a.spell !== "wishfall")) return { ok: false, reason: "bad arguments", hint: "distance goes with bearing, for wishfall" };
       if (a.pos !== undefined && a.spell !== "wishfall") return { ok: false, reason: "bad arguments", hint: "pos is for wishfall; aim the others with target or bearing" };
       return act(s, s.agent!.cast(a.spell, { targetId: a.target, bearing: a.bearing, distance: a.distance, pos: a.pos, pvp: !!a.pvp }));
+    },
+  },
+  {
+    name: "firstlight_build",
+    description: `Build tree: each level past the first gives a point. action=spend with node (self.tree.open in firstlight_observe lists them and what each does); action=respec takes all points back, in a safe zone, for ${RESPEC.coinsPerPoint} coins a point.`,
+    needsAgent: true,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["action"],
+      properties: {
+        action: { type: "string", description: "spend a point, or respec.", enum: ["spend", "respec"] },
+        node: { type: "string", description: "spend: a node id from self.tree.open.", minLength: 1, maxLength: 40 },
+      },
+    },
+    async run(s, a) {
+      if (a.action === "spend" && !a.node) return { ok: false, reason: "bad arguments", hint: "spend needs node (see self.tree.open)" };
+      return act(s, a.action === "spend" ? s.agent!.spendPoint(a.node) : s.agent!.respec());
     },
   },
   {
@@ -369,8 +485,8 @@ export const TOOLS: readonly ToolDef[] = [
       additionalProperties: false,
       required: ["mission"],
       properties: {
-        mission: { type: "string", description: "A4 (collect, Arcadia), H4 (defend, Hollowmere), T1 (race, Arcadia), T2 (defend, Hollowmere), T3 (timed collect, Meridian).", enum: TRIAL_IDS },
-        seconds: { type: "number", description: "Give up after this long (default: the objective's time plus the walk there).", minimum: 5, maximum: 600 },
+        mission: { type: "string", description: `By body: ${TRIAL_HELP}.`, enum: TRIAL_IDS },
+        seconds: { type: "number", description: "Give up after this long (default: the objective's time plus the walk).", minimum: 5, maximum: 600 },
         retreatBelow: { type: "number", description: "defend: stop fighting under this fraction of max HP (default 0.25).", minimum: 0.05, maximum: 0.95 },
       },
     },
@@ -392,10 +508,15 @@ export const TOOLS: readonly ToolDef[] = [
 
 export const TOOL_BY_NAME: ReadonlyMap<string, ToolDef> = new Map(TOOLS.map((t) => [t.name, t]));
 
+/** The same tools with another `firstlight_join` (the server's gateway: no url, no dev tokens). */
+export function withJoin(join: ToolDef): ReadonlyMap<string, ToolDef> {
+  return new Map(TOOLS.map((t) => (t.name === "firstlight_join" ? [t.name, join] : [t.name, t])));
+}
+
 /** Run a tool by name with unchecked arguments: validates, guards, never throws. */
 export async function callTool(s: Session, name: string, args: unknown): Promise<Record<string, unknown>> {
-  const tool = TOOL_BY_NAME.get(name);
-  if (!tool) return { ok: false, reason: "unknown tool", hint: `tools: ${TOOLS.map((t) => t.name).join(", ")}` };
+  const tool = s.tools.get(name);
+  if (!tool) return { ok: false, reason: "unknown tool", hint: `tools: ${[...s.tools.keys()].join(", ")}` };
   const bad = checkArgs(tool.inputSchema, args);
   if (bad) return { ok: false, reason: "bad arguments", hint: bad };
   if (tool.needsAgent && !s.agent) return { ok: false, reason: "not in the game", hint: "call firstlight_join first" };
@@ -415,6 +536,6 @@ export const PLAYBOOK = [
   "To level up: on Portus walk to a portal (firstlight_move target=portal:arcadia) and firstlight_travel portal=arcadia. On the planet: firstlight_move target=guide, firstlight_missions action=take, leave the outpost, fight creatures of about your level, pick up loot piles, heal with tonics, return to safety (firstlight_move target=safe) when hurt.",
   "Spells (firstlight_cast) cost aether and unlock by level: skipstep 1 (a blink out of a bad fight), frostbloom 3 (when surrounded), wishfall 6, glasswing 9 (a shell when hurt).",
   "Race, defend and collect missions are played with firstlight_trial. The public hunt: Sela Marchbank in Portus (target=curator) gives trials T1 (Arcadia, levels 4-7), T2 (Hollowmere, 9-12), T3 (Meridian, 14-17); all three open the Gleam Vault beside her.",
-  "Dying costs the character: a new life starts at level 1 (firstlight_respawn). Retreat early.",
+  "Death costs the character and its build points: new life at level 1 (firstlight_respawn). Spend level points with firstlight_build. Retreat early.",
   "Be a good neighbour: don't attack players unless one attacked you first, don't take loot piles that aren't yours while their owner is near, don't crowd people at the guide or the shop.",
 ].join("\n");

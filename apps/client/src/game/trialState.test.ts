@@ -27,6 +27,7 @@ describe("trial clock and HUD line", () => {
     const t = { msg: msg({ id: "T2", kind: "defend", progress: 30, goal: 90, leftMs: 60_000, limitMs: 90_000, next: "t2_beacon" }), at: 0 };
     expect(trialHud(t, 7000)).toMatchObject({ title: "The Steadfast Gleam", progress: "Held 37 of 90 s", clock: "0:53", tone: "normal" });
     expect(trialHud({ ...t, msg: { ...t.msg, state: "paused" } }, 7000)).toMatchObject({ progress: "Back to the beacon! Held 30 of 90 s", tone: "paused", clock: "1:00" });
+    expect(trialHud({ ...t, msg: { ...t.msg, state: "paused", reason: "crowded" } }, 7000)).toMatchObject({ progress: "Held 30 of 90 s · the clock waits for the rest of the wave", tone: "paused", clock: "1:00" });
   });
 
   it("collect: pieces of the goal; untimed has no clock; done and failed linger, then hide", () => {

@@ -10,6 +10,7 @@ import { MAIN_PAD, offsetDir, place, placeDir } from "./places.ts";
 import { SHOP_SPOT_BY_ID, SHOP_SPOTS, type ShopSpot } from "./shops.ts";
 import type { EggId } from "./secrets.ts";
 import type { MissionId } from "./missions.ts";
+import { STORY_OBJECTS } from "./storyWorld.ts";
 
 /** How a player uses it: press E nearby, walk into it, shoot it, or look only. */
 export type Trigger = "interact" | "enter" | "shoot" | "none";
@@ -20,7 +21,9 @@ export type ObjectLook =
   | "bowl" | "cabinet" | "button" | "plaque" | "burrow" | "lantern" | "ferry" | "chest"
   | "rope" | "well" | "altar" | "safe" | "poster" | "mirror" | "lamp" | "hatch" | "pod"
   // 2026-11-12, the new objective types and the Three Gleams (gleams.ts)
-  | "ring" | "beacon" | "shard" | "curator" | "vault";
+  | "ring" | "beacon" | "shard" | "curator" | "vault"
+  // 2026-11-23, the writer's story (storyWorld.ts): a named character who talks, and a find mission's relic
+  | "character" | "relic";
 
 export interface WorldObjectDef {
   id: string;
@@ -159,6 +162,16 @@ export const WORLD_OBJECTS: readonly WorldObjectDef[] = [
   ),
   // H4 The Long Vigil: the vigil lamp on the road north-east of Saint Orrin's ruin.
   late({ id: "h4_lamp", body: "hollowmere", place: "saint_orrins", east: 60, north: 100, look: "beacon", name: "Light the vigil lamp", trigger: "interact", range: 3, mission: "H4" }),
+
+  // Lumen (#6): the stranded surveyor at Moonfall Pad.
+  O({ id: "guide_lumen", body: "lumen", place: "moonfall_pad", east: 4.5, north: -3, look: "guide", name: "Surveyor Odile", trigger: "interact", range: 3 }),
+
+  // ---------------------------------------------------------------- 2026-11-23: the writer's story (storyWorld.ts)
+  ...STORY_OBJECTS,
+  // Scoria (D-planet-1): Orla Clinker, the forge-scout, beside Anvil Rest's pad.
+  O({ id: "guide_scoria", body: "scoria", place: "anvil_rest", east: 4.5, north: -3, look: "guide", name: "Orla Clinker", trigger: "interact", range: 3 }),
+  // S2 The Cooling Hammer: Orla's brother's forge-hammer by the broken kiln on the Slag Causeway.
+  O({ id: "s2_hammer", body: "scoria", place: "slag_causeway", look: "ledger", name: "Pick up the Forge-Scout's Hammer", trigger: "interact", range: 2.5, mission: "S2" }),
 ];
 
 export const WORLD_OBJECT_BY_ID: ReadonlyMap<string, WorldObjectDef> = new Map(WORLD_OBJECTS.map((o) => [o.id, o]));

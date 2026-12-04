@@ -80,7 +80,7 @@ export function pruneGuests(authDb: Database.Database, db: Db, opts: PruneOption
   const deleteGameRows = (ids: readonly string[]) =>
     tx(db, () => {
       for (const id of ids) {
-        for (const table of ["character", "discovered_pad", "account_stat", "medal", "account"]) stmt(db, `DELETE FROM ${table} WHERE user_id = ?`).run(id);
+        for (const table of ["character", "discovered_pad", "account_stat", "medal", "race_time", "account"]) stmt(db, `DELETE FROM ${table} WHERE user_id = ?`).run(id);
         stmt(db, "DELETE FROM block WHERE user_id = ? OR blocked_user_id = ?").run(id, id);
       }
     });

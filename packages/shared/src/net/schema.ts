@@ -21,6 +21,7 @@ export const PF = {
   VOICE_MUTED: 4096, // admin voice-mute
   LOADTEST: 8192,
   MOUNTED: 16384, // riding a horse (server-owned; content/horse.ts)
+  BURNING: 32768, // standing in lava (Scoria, D-planet-1; server-owned, world/lava.ts)
 } as const;
 
 /** Animation states (client picks clips from these). */

@@ -1,0 +1,948 @@
+[
+  {
+    "id": "S1",
+    "body": "scoria",
+    "giver": "orla_clinker",
+    "type": "hunt",
+    "name": "Slag Clear",
+    "objective": "Kill 8 Slaglings inside Sootbough",
+    "target": {
+      "kind": "slagling",
+      "count": 8,
+      "place": "sootbough"
+    },
+    "recLevel": [8, 11],
+    "reward": {
+      "xp": 950,
+      "coins": 155,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 1 }
+      ]
+    },
+    "leadsTo": "Sootbough's far slope opens onto Crucible Lake with Mount Bellows glowing across the lava.",
+    "lines": {
+      "offer": "Slaglings are swarming Sootbough like hot ants. Clear eight before they melt my signposts.",
+      "accept": "Good. Stay out of the bright orange puddles—they don't give warnings twice.",
+      "progress": "Still crawling through the ash trees? Keep moving; Slaglings love a still boot.",
+      "complete": "Eight less embers chewing on the road. You might actually last on Scoria.",
+      "after": "Sootbough's quiet for an hour. Enjoy it before the next batch cools."
+    }
+  },
+  {
+    "id": "S2",
+    "body": "scoria",
+    "giver": "orla_clinker",
+    "type": "find",
+    "name": "The Cooling Hammer",
+    "objective": "Pick up the Forge-Scout's Hammer at the broken kiln on the Slag Causeway",
+    "target": {
+      "place": "slag_causeway"
+    },
+    "recLevel": [10, 13],
+    "reward": {
+      "xp": 1350,
+      "coins": 210
+    },
+    "leadsTo": "The Slag Causeway crosses Crucible Lake's narrow arm straight toward Mount Bellows's lower vents.",
+    "lines": {
+      "offer": "Left a scout's hammer by a busted kiln on the Slag Causeway. Fetch it before the hounds bury it.",
+      "accept": "Mind the Kiln Hounds on the bridge. Fast teeth, narrow stone.",
+      "progress": "Broken kiln, halfway across the Causeway. You'll spot the brass handle glint.",
+      "complete": "You found it. My brother's, actually. Didn't think I'd see that handle again. Thanks.",
+      "after": "Feels right having that weight back on my belt. Now we look uphill."
+    }
+  },
+  {
+    "id": "S3",
+    "body": "scoria",
+    "giver": "orla_clinker",
+    "type": "reach",
+    "name": "Over the Hearth",
+    "objective": "Enter the 8 m trigger at the Vent Terrace overlooking Mount Bellows's caldera",
+    "target": {
+      "place": "vent_terrace"
+    },
+    "recLevel": [12, 15],
+    "reward": {
+      "xp": 1750,
+      "coins": 265,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 2 }
+      ]
+    },
+    "leadsTo": "Boss lair: the Vent Terrace looks straight down into the Crucible Hearth, its two Sluice Valves, and the Kilnwright.",
+    "lines": {
+      "offer": "Climb to the Vent Terrace and peer into Mount Bellows. See what's hammering under our feet.",
+      "accept": "Don't jump in alone. Two Sluice Valves down there—one pair of boots won't cut it.",
+      "progress": "Follow the stepped basalt up the volcano's shoulder. Look for the steam vents.",
+      "complete": "So the Kilnwright's still stoking. Bring friends before you step down onto that hearth.",
+      "after": "If you ever drop into the Crucible Hearth, pack cold tonics and someone you trust."
+    }
+  },
+  {
+    "id": "P1",
+    "body": "arcadia",
+    "giver": "maren_kettle",
+    "type": "collect",
+    "name": "Dew-Cut Quartz",
+    "objective": "Gather 5 sun-warmed quartz chips along the meadow shore of Glasswater Lake",
+    "target": {
+      "pieces": 5,
+      "place": "glasswater_lake"
+    },
+    "recLevel": [2, 5],
+    "reward": {
+      "xp": 150,
+      "coins": 50
+    },
+    "chain": "portus_glaze",
+    "step": 1,
+    "leadsTo": "Glasswater Lake's meadow edge; reveals square casting-seams under Arcadia's natural stone.",
+    "lines": {
+      "offer": "The Portus arches have a singing crack. Bring me five clean quartz chips from Arcadia's lake shore.",
+      "accept": "By Glasswater Lake. Dry grass only—don't go wading just to please a glazier.",
+      "progress": "Five bright chips along Glasswater's meadow rim. They catch the sun like glass.",
+      "complete": "Square mould-seams underneath every chip. Arcadia's rocks were poured, not grown. Curious.",
+      "after": "Good clean quartz, odd seams and all. Next batch needs a damper world."
+    }
+  },
+  {
+    "id": "P2",
+    "body": "hollowmere",
+    "giver": "maren_kettle",
+    "type": "find",
+    "name": "Fen-Silt Putty",
+    "objective": "Pick up the tin of blue bog-silt at the Fen jetty in Whisper Fen",
+    "target": {
+      "place": "fen_jetty"
+    },
+    "recLevel": [7, 10],
+    "reward": {
+      "xp": 750,
+      "coins": 130
+    },
+    "chain": "portus_glaze",
+    "step": 2,
+    "requires": "P1",
+    "leadsTo": "Whisper Fen and the Fen jetty; reveals iron-smell matching Portus's own portal hinges.",
+    "lines": {
+      "offer": "Quartz needs binder. There's a tin of blue bog-silt left on Hollowmere's Fen jetty—fetch it for me.",
+      "accept": "Take the Hollowmere arch. Watch the Marsh Wisps; they love anything shiny.",
+      "progress": "End of the planks at the Fen jetty. Tin's got my wax mark on the lid.",
+      "complete": "Smells like hot forge-iron under the peat—same iron in Portus's gate hinges. Funny coincidence.",
+      "after": "Binder's mixed. Now I need glass born hot enough to hold an arch together."
+    }
+  },
+  {
+    "id": "P3",
+    "body": "scoria",
+    "giver": "maren_kettle",
+    "type": "collect",
+    "name": "Cold Black Glass",
+    "objective": "Gather 6 obsidian slivers across Slagmere within 180 seconds of the first",
+    "target": {
+      "pieces": 6,
+      "place": "slagmere",
+      "seconds": 180
+    },
+    "recLevel": [10, 13],
+    "reward": {
+      "xp": 1450,
+      "coins": 225
+    },
+    "chain": "portus_glaze",
+    "step": 3,
+    "requires": "P2",
+    "leadsTo": "Slagmere on Scoria; reveals Portus's portal arches share Scoria's exact melting point.",
+    "lines": {
+      "offer": "Six obsidian slivers off Scoria's Slagmere, grabbed before the heat-haze clouds them. Three minutes.",
+      "accept": "Clock starts on your first sliver. Keep moving across the black glass.",
+      "progress": "Six clean slivers from Slagmere before the surface fogs your grab.",
+      "complete": "Melts at the exact pitch of Portus's arches. Our portals weren't carved here—they were cast on Scoria.",
+      "after": "Halfway annealed. One last spark from Meridian and the crack shuts for good."
+    }
+  },
+  {
+    "id": "P4",
+    "body": "meridian",
+    "giver": "maren_kettle",
+    "type": "defend",
+    "name": "A Borrowed Spark",
+    "objective": "Light Maren's annealing beacon beside Brinewater Lake and hold its ring for 60 seconds",
+    "target": {
+      "place": "brinewater_lake",
+      "seconds": 60,
+      "waves": [
+        { "atS": 2, "kind": "associate", "count": 2 },
+        { "atS": 22, "kind": "collector", "count": 2 },
+        { "atS": 42, "kind": "associate", "count": 2 },
+        { "atS": 42, "kind": "enforcer", "count": 1 }
+      ]
+    },
+    "recLevel": [13, 16],
+    "reward": {
+      "xp": 2200,
+      "coins": 320,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 2 }
+      ]
+    },
+    "chain": "portus_glaze",
+    "step": 4,
+    "requires": "P3",
+    "leadsTo": "Brinewater Lake on Meridian; seals Portus's portal crack and exposes Oversight's resin tap.",
+    "lines": {
+      "offer": "Set my annealing beacon by Brinewater Lake and guard it sixty seconds. Oversight won't like the draw.",
+      "accept": "Stay inside the ring while it charges. Break the Enforcer's shield if one shows.",
+      "progress": "Brinewater shore. Light the beacon and keep Oversight's hands off my glaze.",
+      "complete": "Sealed clean! Truth is, I patched it with Oversight resin once—that's how they heard our light-draft.",
+      "after": "No more shortcuts, no more humming stone. Portus's arches owe you a quiet year."
+    }
+  },
+  {
+    "id": "AC1",
+    "body": "arcadia",
+    "giver": "rowan_bale",
+    "type": "hunt",
+    "name": "Stone-Eaters",
+    "objective": "Kill 5 Sparkflies in Pinewhistle Wood",
+    "target": {
+      "kind": "sparkfly",
+      "count": 5,
+      "place": "pinewhistle_wood"
+    },
+    "recLevel": [2, 4],
+    "reward": {
+      "xp": 110,
+      "coins": 40,
+      "items": [
+        { "id": "tonic_small", "tier": 1, "qty": 2 }
+      ]
+    },
+    "chain": "arcadia_bricks",
+    "step": 1,
+    "leadsTo": "Pinewhistle Wood; reveals Sparkflies lining up along an underground seam toward Highscore Hill.",
+    "lines": {
+      "offer": "Sparkflies in Pinewhistle Wood keep hovering in straight lines like surveyors. Knock five down for me.",
+      "accept": "Keep moving when they flash white. Their pellets sting more than wasps.",
+      "progress": "Five Sparkflies under the pines. Notice how they all face the hill?",
+      "complete": "Dead straight line pointing at Highscore Hill. Bugs don't survey unless something's calling them.",
+      "after": "Walls still crept two inches last night. Something up on that hill is tugging."
+    }
+  },
+  {
+    "id": "AC2",
+    "body": "arcadia",
+    "giver": "rowan_bale",
+    "type": "find",
+    "name": "The Plumb-Cube",
+    "objective": "Pick up the Surveyor's Plumb-Cube on Highscore Hill",
+    "target": {
+      "place": "highscore_hill"
+    },
+    "recLevel": [4, 6],
+    "reward": {
+      "xp": 240,
+      "coins": 70
+    },
+    "chain": "arcadia_bricks",
+    "step": 2,
+    "requires": "AC1",
+    "leadsTo": "Highscore Hill; reveals a slow three-beat hum inside Arcadia's voxel stonework.",
+    "lines": {
+      "offer": "There's an old brass plumb-cube wedged in the rubble atop Highscore Hill. Bring it down before it walks.",
+      "accept": "Watch the Linewyrms up there. Hit the head, dodge the dash.",
+      "progress": "Top of Highscore Hill, sitting bright in the square rubble.",
+      "complete": "Feel that three-beat pulse? That's not Brightbit noise—that's a kiln-beat, steady as a clock.",
+      "after": "Whole hill's humming like an off-balance millstone. One more job to settle it."
+    }
+  },
+  {
+    "id": "AC3",
+    "body": "arcadia",
+    "giver": "rowan_bale",
+    "type": "defend",
+    "name": "Hold the Wall",
+    "objective": "Light Rowan's boundary lantern outside Blockyard Camp and hold its ring for 60 seconds",
+    "target": {
+      "place": "blockyard_camp",
+      "seconds": 60,
+      "waves": [
+        { "atS": 2, "kind": "hopbit", "count": 3 },
+        { "atS": 22, "kind": "sparkfly", "count": 2 },
+        { "atS": 42, "kind": "pixel_lancer", "count": 1 },
+        { "atS": 42, "kind": "hopbit", "count": 2 }
+      ]
+    },
+    "recLevel": [5, 7],
+    "reward": {
+      "xp": 380,
+      "coins": 100,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 1 }
+      ]
+    },
+    "chain": "arcadia_bricks",
+    "step": 3,
+    "requires": "AC2",
+    "leadsTo": "Blockyard Camp; reveals the Brightbits are an old maintenance crew reacting to a wobbling signal.",
+    "lines": {
+      "offer": "Light my boundary lantern by Blockyard Camp and hold sixty seconds. Let's give these bricks a true line.",
+      "accept": "Pixel Lancers hate lanterns. Sidestep the charge and let them meet a rock.",
+      "progress": "Outside Blockyard Camp. Keep the lantern lit till the stones settle.",
+      "complete": "Bricks went flat at once. The Brightbits aren't invading—they're a repair crew chasing a bent signal.",
+      "after": "Fence stayed put all morning. First honest day's work it's done in a month."
+    }
+  },
+  {
+    "id": "HM1",
+    "body": "hollowmere",
+    "giver": "maud_corbel",
+    "type": "collect",
+    "name": "Cracked Clappers",
+    "objective": "Gather 5 fallen bronze bell-clappers across Whisper Fen",
+    "target": {
+      "pieces": 5,
+      "place": "whisper_fen"
+    },
+    "recLevel": [6, 9],
+    "reward": {
+      "xp": 650,
+      "coins": 115
+    },
+    "chain": "hollowmere_note",
+    "step": 1,
+    "leadsTo": "Whisper Fen; reveals every clapper snapped on its north edge toward Mourning Mere.",
+    "lines": {
+      "offer": "Five bog-bells dropped their clappers into Whisper Fen last night. Bring me the bronze.",
+      "accept": "Follow the dull green gleam in the reeds. Step clear of Gnawers.",
+      "progress": "Five bronze clappers in Whisper Fen. Don't ring them; listen to the cracks.",
+      "complete": "Every one snapped clean on the north face—struck by a note nobody living heard.",
+      "after": "Something out past Saint Orrin's is pulling our bronze flat."
+    }
+  },
+  {
+    "id": "HM2",
+    "body": "hollowmere",
+    "giver": "maud_corbel",
+    "type": "hunt",
+    "name": "Dampening the Choir",
+    "objective": "Kill 6 Bonewalkers and 2 Bone Archers at Saint Orrin's ruin",
+    "target": {
+      "targets": [
+        { "kind": "bonewalker", "count": 6 },
+        { "kind": "bone_archer", "count": 2 }
+      ],
+      "place": "saint_orrins"
+    },
+    "recLevel": [8, 11],
+    "reward": {
+      "xp": 920,
+      "coins": 155,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 1 }
+      ]
+    },
+    "chain": "hollowmere_note",
+    "step": 2,
+    "requires": "HM1",
+    "leadsTo": "Saint Orrin's ruin; reveals the Hollow Court's bones resonate with a cross-portal hum.",
+    "lines": {
+      "offer": "The dead at Saint Orrin's ruin are humming my flat pitch. Quiet six Bonewalkers and two Archers.",
+      "accept": "Take the Archers off the broken wall first, or they'll keep your head down.",
+      "progress": "Saint Orrin's ruin. Listen closely—their ribs rattle on the same half-flat note.",
+      "complete": "Quiet again. They weren't singing—they were vibrating like strings near an open furnace.",
+      "after": "One shore left to check, then I'll know what's leaning on Hollowmere's bells."
+    }
+  },
+  {
+    "id": "HM3",
+    "body": "hollowmere",
+    "giver": "maud_corbel",
+    "type": "reach",
+    "name": "The Low Pitch",
+    "objective": "Reach the ruined choir-arch on the shore of Mourning Mere",
+    "target": {
+      "place": "mourning_mere"
+    },
+    "recLevel": [10, 13],
+    "reward": {
+      "xp": 1200,
+      "coins": 195
+    },
+    "chain": "hollowmere_note",
+    "step": 3,
+    "requires": "HM2",
+    "leadsTo": "Mourning Mere; reveals Hollowmere's bells contain Scorian slag and dampen the sky's light-draft.",
+    "lines": {
+      "offer": "Carry my tuning-pin to the choir-arch by Mourning Mere and let it take the lake's note.",
+      "accept": "Keep clear of the Fenstalker in the shallows. Big bird, short temper.",
+      "progress": "Shore of Mourning Mere. Stand under the broken arch till the pin sings.",
+      "complete": "Slag-bronze resonance—same alloy as Scoria. These bells dampen the whole sky, and the furnace is straining them.",
+      "after": "Hollowmere keeps the worlds from boiling over. Small wonder the fog gets grumpy."
+    }
+  },
+  {
+    "id": "LM1",
+    "body": "lumen",
+    "giver": "tomas_kerr",
+    "type": "collect",
+    "name": "Scattered Ballast",
+    "objective": "Gather 6 copper hull-plates around the crater rim near Moonfall Pad within 150 seconds",
+    "target": {
+      "pieces": 6,
+      "place": "moonfall_pad",
+      "seconds": 150
+    },
+    "recLevel": [6, 8],
+    "reward": {
+      "xp": 550,
+      "coins": 100
+    },
+    "chain": "lumen_salvage",
+    "step": 1,
+    "leadsTo": "Moonfall Pad's outer crater rim; reveals the Quietfall burned from inside its cargo hold.",
+    "lines": {
+      "offer": "Six copper hull-plates spun off the Quietfall near the pad rim. Grab them in two and a half minutes.",
+      "accept": "Low gravity helps your stride. Just don't overshoot into a crater wall.",
+      "progress": "Six scorched copper plates round the rim. Clock ticks from the first grab.",
+      "complete": "Scorch-marks are on the inside face. Nobody shot the Quietfall down—her own cargo cooked her.",
+      "after": "Oversight told the crew it was salt-filters. Salt-filters don't melt copper."
+    }
+  },
+  {
+    "id": "LM2",
+    "body": "lumen",
+    "giver": "tomas_kerr",
+    "type": "race",
+    "name": "Low-G Relay",
+    "objective": "Pass through 7 survey calibration rings looping around the Hush within 70 seconds",
+    "target": {
+      "rings": 7,
+      "place": "the_hush",
+      "seconds": 70
+    },
+    "recLevel": [7, 9],
+    "reward": {
+      "xp": 700,
+      "coins": 125
+    },
+    "chain": "lumen_salvage",
+    "step": 2,
+    "requires": "LM1",
+    "leadsTo": "The Hush; reveals an older First Light relay shut the freighter's drive down mid-drop.",
+    "lines": {
+      "offer": "Run seven calibration rings round the Hush in seventy seconds. Let's ping what killed the ship's drive.",
+      "accept": "Ring one starts the timer. Short hops beat giant leaps when you need a turn.",
+      "progress": "Seven rings around the Hush, in order. Keep your rhythm clean.",
+      "complete": "Not an Oversight jammer—an old First Light relay killed her engines to stop hot slag hitting Arcadia.",
+      "after": "Good to know the moon's still watching out for the grass below."
+    }
+  },
+  {
+    "id": "LM3",
+    "body": "lumen",
+    "giver": "tomas_kerr",
+    "type": "hunt",
+    "name": "Clear the Hold",
+    "objective": "Kill 5 Dustmoths and 4 Glimmerhops around the Quietfall Wreck",
+    "target": {
+      "targets": [
+        { "kind": "dustmoth", "count": 5 },
+        { "kind": "glimmerhop", "count": 4 }
+      ],
+      "place": "quietfall_wreck"
+    },
+    "recLevel": [8, 9],
+    "reward": {
+      "xp": 850,
+      "coins": 145,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 1 }
+      ]
+    },
+    "chain": "lumen_salvage",
+    "step": 3,
+    "requires": "LM2",
+    "leadsTo": "The Quietfall Wreck; Tomas admits he loaded the ship and names Foreclosure Yard as the buyer.",
+    "lines": {
+      "offer": "Dustborn are stripping the Quietfall Wreck bare. Clear five Dustmoths and four Glimmerhops for me.",
+      "accept": "Shoot the Dustmoths before their chill slows your jump. Mind the Cratermaw if it wakes.",
+      "progress": "Around the broken freighter hull. Five Dustmoths, four Glimmerhops.",
+      "complete": "Hold's clear—and I owe you truth. I loaded that crate on Meridian. The bill went straight to Foreclosure Yard.",
+      "after": "Left Oversight over that manifest. Glad somebody's finally reading the fine print."
+    }
+  },
+  {
+    "id": "SC1",
+    "body": "scoria",
+    "giver": "marta_braze",
+    "type": "find",
+    "name": "The First Rubbing",
+    "objective": "Pick up the stamped basalt cast-plate at the foot of the Glasshorn Spires",
+    "target": {
+      "place": "glasshorn_spires"
+    },
+    "recLevel": [9, 12],
+    "reward": {
+      "xp": 1100,
+      "coins": 175
+    },
+    "chain": "scoria_stamp",
+    "step": 1,
+    "leadsTo": "Glasshorn Spires; reveals Scoria poured the mineral foundations of Arcadia, Hollowmere, Meridian, and Lumen.",
+    "lines": {
+      "offer": "There's a stamped cast-plate wedged under the Glasshorn Spires. Bring it back before it slags over!",
+      "accept": "Watch for Glassbacks along the obsidian. Heavy shells—flank them or break their stance.",
+      "progress": "Base of the Glasshorn Spires. Look for three carved notches in flat basalt.",
+      "complete": "Four cooling ratios: meadow, marsh, salt, moon! Scoria didn't just make tools—it poured every world!",
+      "after": "I need ten more notebooks. No, twenty. Wait till Bramwell sees this rubbing."
+    }
+  },
+  {
+    "id": "SC2",
+    "body": "scoria",
+    "giver": "marta_braze",
+    "type": "hunt",
+    "name": "Stoked to Burst",
+    "objective": "Kill 4 Kiln Hounds and 2 Glassbacks along the Slag Causeway",
+    "target": {
+      "targets": [
+        { "kind": "kiln_hound", "count": 4 },
+        { "kind": "glassback", "count": 2 }
+      ],
+      "place": "slag_causeway"
+    },
+    "recLevel": [10, 13],
+    "reward": {
+      "xp": 1450,
+      "coins": 225,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 1 }
+      ]
+    },
+    "chain": "scoria_stamp",
+    "step": 2,
+    "requires": "SC1",
+    "leadsTo": "The Slag Causeway; reveals the Kilnborn carry foundry workshop stamps, not military markings.",
+    "lines": {
+      "offer": "Bring me chassis stamps off four Kiln Hounds and two Glassbacks on the Slag Causeway. Please don't melt them.",
+      "accept": "Hounds rush fast; Glassbacks soak hits. Watch your footing near the lava edge.",
+      "progress": "Four Hounds, two Glassbacks on the Causeway. Read the shoulder plates if they hold still!",
+      "complete": "'Pour-Tender' and 'Slag-Skimmer'! They aren't soldiers—they think living folk are cold dross in the vat!",
+      "after": "Poor furious workshop tools, running ten centuries past quitting time."
+    }
+  },
+  {
+    "id": "SC3",
+    "body": "scoria",
+    "giver": "marta_braze",
+    "type": "race",
+    "name": "The Ember Run",
+    "objective": "Pass through 8 pressure-check rings curving round Slagmere within 80 seconds",
+    "target": {
+      "rings": 8,
+      "place": "slagmere",
+      "seconds": 80
+    },
+    "recLevel": [11, 14],
+    "reward": {
+      "xp": 1650,
+      "coins": 250
+    },
+    "chain": "scoria_stamp",
+    "step": 3,
+    "requires": "SC2",
+    "leadsTo": "Slagmere; reveals heat is being siphoned out through the portal network toward Meridian.",
+    "lines": {
+      "offer": "Run eight pressure rings round Slagmere's rim in eighty seconds so my gauges log one full circuit.",
+      "accept": "Flat black glass—fast footing, zero cover. Sprint clean from ring one.",
+      "progress": "Eight rings round Slagmere in eighty seconds. Keep the gauges singing!",
+      "complete": "Look at that curve—heat isn't leaking random! Something on Meridian is drinking straight off our line!",
+      "after": "No wonder Mount Bellows is furious. Somebody's sucking the furnace dry from three worlds over."
+    }
+  },
+  {
+    "id": "SC4",
+    "body": "scoria",
+    "giver": "marta_braze",
+    "type": "defend",
+    "name": "Read the Mould",
+    "objective": "Light Marta's survey brazier on Crucible Lake's north shore and hold its ring for 75 seconds",
+    "target": {
+      "place": "crucible_lake",
+      "seconds": 75,
+      "waves": [
+        { "atS": 2, "kind": "slagling", "count": 3 },
+        { "atS": 20, "kind": "kiln_hound", "count": 2 },
+        { "atS": 40, "kind": "glassback", "count": 1 },
+        { "atS": 40, "kind": "bellows_priest", "count": 1 },
+        { "atS": 58, "kind": "kiln_hound", "count": 2 },
+        { "atS": 58, "kind": "bellows_priest", "count": 1 }
+      ]
+    },
+    "recLevel": [13, 16],
+    "reward": {
+      "xp": 2150,
+      "coins": 320,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 2 }
+      ]
+    },
+    "chain": "scoria_stamp",
+    "step": 4,
+    "requires": "SC3",
+    "leadsTo": "Crucible Lake; reveals Sela Marchbank's Gleam Vault in Portus bears Scoria's three-notch foundry stamp.",
+    "lines": {
+      "offer": "Light my survey brazier by Crucible Lake and hold seventy-five seconds. The Kilnborn will object loudly.",
+      "accept": "Drop the Bellows Priests fast—their blasts cross the whole ring. Stay on solid basalt.",
+      "progress": "North shore of Crucible Lake. Hold the brazier till the thermal plate prints.",
+      "complete": "Oh. That three-notch seal matches Sela Marchbank's Gleam Vault in Portus! The Vault was cast right here!",
+      "after": "A balance gauge shaped like a vault. Sela knew more than she let on, didn't she?"
+    }
+  },
+  {
+    "id": "MR1",
+    "body": "meridian",
+    "giver": "nadia_pelham",
+    "type": "hunt",
+    "name": "Line Inspection",
+    "objective": "Kill 6 Associates and 2 Collectors in the Cinder Canyons",
+    "target": {
+      "targets": [
+        { "kind": "associate", "count": 6 },
+        { "kind": "collector", "count": 2 }
+      ],
+      "place": "cinder_canyons"
+    },
+    "recLevel": [12, 15],
+    "reward": {
+      "xp": 1850,
+      "coins": 280
+    },
+    "chain": "meridian_ledger",
+    "step": 1,
+    "leadsTo": "Cinder Canyons; reveals Collectors are measuring ambient light-density leaking through the canyon rock.",
+    "lines": {
+      "offer": "Oversight patrols in Cinder Canyons are running unlicensed scans. Retire six Associates and two Collectors.",
+      "accept": "Drop the Collectors first—getting tagged makes every rifle burst hurt twenty-five percent more.",
+      "progress": "Cinder Canyons. Six Associates, two Collectors. Keep their drone logs intact.",
+      "complete": "Not contraband scans—ambient light-density logs. Oversight is prospecting the sky itself.",
+      "after": "Audit step one complete. Now let's check their abandoned freight books."
+    }
+  },
+  {
+    "id": "MR2",
+    "body": "meridian",
+    "giver": "nadia_pelham",
+    "type": "collect",
+    "name": "Unfiled Requisitions",
+    "objective": "Gather 6 dropped relay-cards around the Foreclosed Depot within 180 seconds",
+    "target": {
+      "pieces": 6,
+      "place": "foreclosed_depot",
+      "seconds": 180
+    },
+    "recLevel": [14, 17],
+    "reward": {
+      "xp": 2350,
+      "coins": 345
+    },
+    "chain": "meridian_ledger",
+    "step": 2,
+    "requires": "MR1",
+    "leadsTo": "The Foreclosed Depot wild site; reveals Oversight stopped mining salt and shifted all freight to siphon-coils.",
+    "lines": {
+      "offer": "Six relay-cards scattered round the Foreclosed Depot. Sweep them up inside three minutes before drones wipe them.",
+      "accept": "Clock starts on card one. Watch the Compliance Officer holding the ruin yard.",
+      "progress": "Around the Foreclosed Depot. Six copper-edged cards before the timer expires.",
+      "complete": "Zero salt shipments in four years—every crate held copper siphon-coils dressed up as billboard frames.",
+      "after": "Marketing budget my foot. Next stop's the Chrome Spires."
+    }
+  },
+  {
+    "id": "MR3",
+    "body": "meridian",
+    "giver": "nadia_pelham",
+    "type": "find",
+    "name": "The Siphon Blueprint",
+    "objective": "Pick up the copper routing-ledger at the foot of the Chrome Spires",
+    "target": {
+      "place": "chrome_spires"
+    },
+    "recLevel": [15, 18],
+    "reward": {
+      "xp": 2650,
+      "coins": 380,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 2 }
+      ]
+    },
+    "chain": "meridian_ledger",
+    "step": 3,
+    "requires": "MR2",
+    "leadsTo": "Chrome Spires; links Meridian's siphon coils directly to The Receiver at Foreclosure Yard.",
+    "lines": {
+      "offer": "Oversight keeps its master routing-ledger bolted outside Chrome Spires. Unbolt it and bring it home.",
+      "accept": "Auditors hover high round the towers. Keep moving when the mortar rings appear.",
+      "progress": "Foot of the Chrome Spires. Heavy copper binder—hard to miss in the glare.",
+      "complete": "Every line feeds Foreclosure Yard. They're starving the other worlds so The Receiver can seize every portal.",
+      "after": "One last form to stamp on the salt flats, and their quarter's ruined."
+    }
+  },
+  {
+    "id": "MR4",
+    "body": "meridian",
+    "giver": "nadia_pelham",
+    "type": "defend",
+    "name": "Void the Invoice",
+    "objective": "Light Nadia's jammer beacon on the Glasspan Salt Flats and hold its ring for 75 seconds",
+    "target": {
+      "place": "glasspan_flats",
+      "seconds": 75,
+      "waves": [
+        { "atS": 2, "kind": "associate", "count": 3 },
+        { "atS": 22, "kind": "auditor", "count": 2 },
+        { "atS": 42, "kind": "enforcer", "count": 1 },
+        { "atS": 42, "kind": "associate", "count": 2 },
+        { "atS": 58, "kind": "compliance_officer", "count": 1 },
+        { "atS": 58, "kind": "collector", "count": 2 }
+      ]
+    },
+    "recLevel": [16, 19],
+    "reward": {
+      "xp": 3000,
+      "coins": 430,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 2 }
+      ]
+    },
+    "chain": "meridian_ledger",
+    "step": 4,
+    "requires": "MR3",
+    "leadsTo": "Glasspan Salt Flats; jams Oversight's siphon broadcast and squares Nadia's debt over the Quietfall.",
+    "lines": {
+      "offer": "Set my jammer on Glasspan Salt Flats and hold seventy-five seconds. Expect a very rude customer response.",
+      "accept": "Kill the Compliance Officer fast when it drops—its buff makes the whole squad bite harder.",
+      "progress": "Open salt on Glasspan. Light the jammer and keep your boots inside the ring.",
+      "complete": "Broadcast dead. Truth? I signed the Quietfall's dispatch once. Consider my account settled.",
+      "after": "Oversight will file three hundred memos about this. Rook's going to frame every one."
+    }
+  },
+  {
+    "id": "XW1",
+    "body": "arcadia",
+    "giver": "bramwell_holt",
+    "type": "find",
+    "name": "The Scorched Margin",
+    "objective": "Pick up the Brass Survey Pin beside the lone oak in Clover Fields",
+    "target": {
+      "place": "lone_oak"
+    },
+    "recLevel": [3, 6],
+    "reward": {
+      "xp": 220,
+      "coins": 65
+    },
+    "chain": "first_draft",
+    "step": 1,
+    "leadsTo": "The lone oak in Clover Fields, then through Dawnpad's moon portal to Tomas Kerr on Lumen.",
+    "lines": {
+      "offer": "The Hall ledger is blistering with heat. Fetch a brass survey pin by Arcadia's lone oak—it's in my oldest footnote.",
+      "accept": "Clover Fields, by the lone oak. Tell me if the brass feels warm in your hand.",
+      "progress": "Beside the lone oak in Clover Fields. Look near the roots for dull brass.",
+      "complete": "Warm—and humming straight up at the moon! Take Dawnpad's moon portal and show Tomas Kerr on Lumen.",
+      "after": "Bramwell's note checks out. Step through Arcadia's moon portal when you're ready for Lumen."
+    }
+  },
+  {
+    "id": "XW2",
+    "body": "lumen",
+    "giver": "tomas_kerr",
+    "type": "reach",
+    "name": "What Ticks in the Hush",
+    "objective": "Enter the 10 m trigger at the centre of the Hush on Lumen",
+    "target": {
+      "place": "the_hush"
+    },
+    "recLevel": [6, 9],
+    "reward": {
+      "xp": 650,
+      "coins": 115,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 1 }
+      ]
+    },
+    "chain": "first_draft",
+    "step": 2,
+    "requires": "XW1",
+    "leadsTo": "The Hush on Lumen; confirms an Oversight relay-core is faking a cold-furnace alarm. Return to Bramwell Holt in Portus.",
+    "lines": {
+      "offer": "Bramwell's pin matches my wreck transponder. Walk it into the Hush and let's hear what Odile's been dodging.",
+      "accept": "Careful in the basin—Glimmerhops love open ground, and Dustmoths hang high.",
+      "progress": "Middle of the Hush. Wait for the pin to lock onto the ticking.",
+      "complete": "A cracked Oversight relay-core, broadcasting 'cold furnace' straight through the light-draft! Tell Bramwell in Portus.",
+      "after": "Head back through Arcadia to Portus—Bramwell needs that reading before the bells lose their minds."
+    }
+  },
+  {
+    "id": "XW3",
+    "body": "hollowmere",
+    "giver": "bramwell_holt",
+    "type": "find",
+    "name": "The Borrowed Bell",
+    "objective": "Pick up the Foundry Tuning-Plate at the base of the Tolling Tower",
+    "target": {
+      "place": "tolling_tower"
+    },
+    "recLevel": [8, 11],
+    "reward": {
+      "xp": 950,
+      "coins": 160
+    },
+    "chain": "first_draft",
+    "step": 3,
+    "requires": "XW2",
+    "leadsTo": "Tolling Tower on Hollowmere; proves the false alarm passes through Hollowmere's foundry-cast bells. Return to Bramwell Holt in Portus.",
+    "lines": {
+      "offer": "A false alarm from Lumen has to pass Hollowmere's bells. Fetch the tuning-plate under the Tolling Tower.",
+      "accept": "Bone Archers watch the ridge up to the tower. Keep moving sideways.",
+      "progress": "Base of the Tolling Tower. Look for a cracked bronze plate with three notches.",
+      "complete": "Split right down the middle—and stamped with the Hall's own three-notch seal! That signal's hitting Scoria now.",
+      "after": "Hollowmere's dampener is cracked. Come back to Portus when you're armed for Scoria."
+    }
+  },
+  {
+    "id": "XW4",
+    "body": "scoria",
+    "giver": "bramwell_holt",
+    "type": "collect",
+    "name": "Follow the Heat",
+    "objective": "Gather 5 melted Oversight signal-spikes among the Glasshorn Spires within 180 seconds",
+    "target": {
+      "pieces": 5,
+      "place": "glasshorn_spires",
+      "seconds": 180
+    },
+    "recLevel": [10, 13],
+    "reward": {
+      "xp": 1500,
+      "coins": 230
+    },
+    "chain": "first_draft",
+    "step": 4,
+    "requires": "XW3",
+    "leadsTo": "Glasshorn Spires on Scoria; proves Oversight planted siphon-pins on Scoria before Anvil Rest existed. Return to Bramwell Holt in Portus.",
+    "lines": {
+      "offer": "Something on Scoria is answering that ticking. Sweep five foreign metal spikes from the Glasshorn Spires—three minutes.",
+      "accept": "Clock starts on the first spike. Mind the Bellows Priests among the obsidian.",
+      "progress": "Five half-melted spikes round the Glasshorn Spires. Pull them before they re-fuse.",
+      "complete": "Oversight serial numbers! They staked Scoria before Anvil Rest even opened—no wonder Mount Bellows boiled!",
+      "after": "Meridian's pulling the furnace dry. Come see me in Portus—we're cutting their wire."
+    }
+  },
+  {
+    "id": "XW5",
+    "body": "meridian",
+    "giver": "bramwell_holt",
+    "type": "hunt",
+    "name": "The Siphon Trunk",
+    "objective": "Kill 4 Auditors and 2 Enforcers around The Last Billboard mesa",
+    "target": {
+      "targets": [
+        { "kind": "auditor", "count": 4 },
+        { "kind": "enforcer", "count": 2 }
+      ],
+      "place": "last_billboard"
+    },
+    "recLevel": [13, 16],
+    "reward": {
+      "xp": 2100,
+      "coins": 310
+    },
+    "chain": "first_draft",
+    "step": 5,
+    "requires": "XW4",
+    "leadsTo": "The Last Billboard mesa on Meridian, then straight to Nadia Pelham at Waystation Nine.",
+    "lines": {
+      "offer": "Those Scoria spikes beam straight to Meridian's Last Billboard. Clear four Auditors and two Enforcers guarding its base.",
+      "accept": "Stay under cover when Auditors drop mortar rings. Flank the Enforcers.",
+      "progress": "The Last Billboard mesa. Four Auditors, two Enforcers—clear the dish's guard.",
+      "complete": "The billboard's a collector dish! Its trunk line runs through Cinder Canyons—talk to Nadia Pelham at Waystation Nine.",
+      "after": "Find Nadia Pelham at Waystation Nine. She knows every breaker on that line."
+    }
+  },
+  {
+    "id": "XW6",
+    "body": "meridian",
+    "giver": "nadia_pelham",
+    "type": "race",
+    "name": "The Original Invoice",
+    "objective": "Pass through 8 breaker-rings along the Cinder Canyons relay line within 85 seconds",
+    "target": {
+      "rings": 8,
+      "place": "cinder_canyons",
+      "seconds": 85
+    },
+    "recLevel": [14, 17],
+    "reward": {
+      "xp": 2500,
+      "coins": 365,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 2 }
+      ]
+    },
+    "chain": "first_draft",
+    "step": 6,
+    "requires": "XW5",
+    "leadsTo": "Cinder Canyons; blows Oversight's siphon fuse and sends surging pressure back toward Scoria. Return to Bramwell Holt in Portus for the finale.",
+    "lines": {
+      "offer": "Bramwell's right—the siphon runs down Cinder Canyons. Trip eight breaker-rings in eighty-five seconds.",
+      "accept": "One clean sprint—don't stop to argue with Associates. Ring one starts the surge.",
+      "progress": "Eight breaker-rings down Cinder Canyons inside eighty-five seconds. Run it hot!",
+      "complete": "Fuse blown! Oversight never owned the First Light—just tried to bill it. Tell Bramwell; the surge's hitting Scoria!",
+      "after": "Get back to Portus fast. All that bottled pressure just snapped straight back into Mount Bellows."
+    }
+  },
+  {
+    "id": "XW7",
+    "body": "scoria",
+    "giver": "bramwell_holt",
+    "type": "defend",
+    "name": "Steady the Draft",
+    "objective": "Light the First-Light Relief Beacon on Scoria's Vent Terrace and hold its 14 m ring for 90 seconds",
+    "target": {
+      "place": "vent_terrace",
+      "seconds": 90,
+      "waves": [
+        { "atS": 2, "kind": "slagling", "count": 3 },
+        { "atS": 2, "kind": "kiln_hound", "count": 1 },
+        { "atS": 24, "kind": "kiln_hound", "count": 2 },
+        { "atS": 24, "kind": "bellows_priest", "count": 1 },
+        { "atS": 48, "kind": "glassback", "count": 2 },
+        { "atS": 48, "kind": "bellows_priest", "count": 1 },
+        { "atS": 70, "kind": "kiln_hound", "count": 2 },
+        { "atS": 70, "kind": "bellows_priest", "count": 2 }
+      ]
+    },
+    "recLevel": [14, 16],
+    "reward": {
+      "xp": 2800,
+      "coins": 450,
+      "items": [
+        { "id": "tonic_large", "tier": 1, "qty": 3 }
+      ]
+    },
+    "chain": "first_draft",
+    "step": 7,
+    "requires": "XW6",
+    "leadsTo": "Vent Terrace on Mount Bellows; bleeds off the surge, cools the Hall of Firsts ledger, and points groups down into the Crucible Hearth to face the Kilnwright.",
+    "lines": {
+      "offer": "The surge is peaking on Scoria! Light the Relief Beacon on Mount Bellows's Vent Terrace and hold ninety seconds!",
+      "accept": "Pack Large Tonics. Every Kilnborn on the slope will try to smother that vent.",
+      "progress": "Vent Terrace on Mount Bellows. Keep the Relief Beacon burning for ninety full seconds.",
+      "complete": "The ledger just cooled to warm gold! Nobody owns the First Light—it lives because travellers keep walking the roads.",
+      "after": "The worlds breathe steady again. If Mount Bellows ever runs hot, the Kilnwright still waits below for a bold crew."
+    }
+  }
+]

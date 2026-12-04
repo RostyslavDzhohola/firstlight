@@ -9,6 +9,8 @@
 .fl-hud[data-body="arcadia"] { --world: var(--arcadia); }
 .fl-hud[data-body="hollowmere"] { --world: var(--hollowmere-2); }
 .fl-hud[data-body="meridian"] { --world: var(--meridian-2); }
+.fl-hud[data-body="lumen"] { --world: var(--lumen); }
+.fl-hud[data-body="scoria"] { --world: var(--scoria); }
 
 /* One corner language for the HUD's holo frames (D-ui-6): the framed ones (missions, trial strip,
    banners) keep four ticks, every other holo surface gets two, top-left and bottom-right, all in the
@@ -45,6 +47,8 @@
 .fl-moment__t { font: 600 var(--t-xl)/1.05 var(--font-display); letter-spacing: .05em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fl-moment__r { display: flex; align-items: center; gap: calc(.4 * var(--u)); font: 500 var(--t-xs)/1.3 var(--font-body); color: var(--fog-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fl-moment__r .fl-key { flex: none; }
+/* A story step's moment carries its giver's whole line and the next giver (2026-11-23): it wraps. */
+.fl-moment.is-story .fl-moment__r { display: block; white-space: normal; max-width: calc(34 * var(--u)); }
 /* The light sweep: one pass of a soft bar across the frame. */
 .fl-moment__sweep { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; pointer-events: none; background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--accent) 26%, transparent) 45%, rgba(255, 255, 255, .2) 50%, color-mix(in srgb, var(--accent) 26%, transparent) 55%, transparent); transform: translateX(-110%); animation: fl-moment-sweep 900ms var(--ease-out) 180ms both; }
 @keyframes fl-moment-sweep { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
@@ -57,6 +61,7 @@
 .fl-moment.is-gleam { --accent: #9ff3ff; }
 .fl-moment.is-gleam .fl-moment__t { letter-spacing: .14em; text-transform: uppercase; font-weight: 500; }
 .fl-moment.is-vault, .fl-moment.is-medal { --accent: var(--hero-gold); }
+.fl-moment.is-event { --accent: #ff9a5c; }
 .fl-moment.is-medal .fl-moment__icon, .fl-moment.is-vault .fl-moment__icon { background: linear-gradient(180deg, rgba(70, 44, 14, .8), rgba(24, 16, 8, .8)); }
 
 /* ---------------------------------------------------------------- arrival title card (upper middle; never takes input) */
@@ -72,6 +77,8 @@
 .fl-arrive[data-body="arcadia"] { --c: var(--arcadia); }
 .fl-arrive[data-body="hollowmere"] { --c: var(--hollowmere-2); }
 .fl-arrive[data-body="meridian"] { --c: var(--meridian-2); }
+.fl-arrive[data-body="lumen"] { --c: var(--lumen); }
+.fl-arrive[data-body="scoria"] { --c: var(--scoria); }
 .fl-arrive.is-out { animation: fl-arrive-out 700ms var(--ease-in-out) both; }
 @keyframes fl-arrive-in { 0% { opacity: 0; } 10% { opacity: .75; } 16% { opacity: .25; } 34% { opacity: 1; } 100% { opacity: 1; } }
 @keyframes fl-arrive-out { to { opacity: 0; transform: translateX(-50%) translateY(-6px); } }
@@ -85,6 +92,11 @@
 .fl-arrive__sub { display: flex; align-items: center; gap: calc(.8 * var(--u)); font: 500 var(--t-md)/1.2 var(--font-body); color: var(--paper); text-shadow: var(--hud-text-shadow); animation: fl-rise-in 600ms var(--ease-out) 520ms both; }
 .fl-arrive__sub i { width: 5px; height: 5px; transform: rotate(45deg); background: var(--c); box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
 .fl-arrive__sub b { padding: calc(.3 * var(--u)) calc(.6 * var(--u)) calc(.3 * var(--u)) calc(.78 * var(--u)); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); border-radius: var(--r-1); background: rgba(4, 7, 11, .6); font: 600 var(--t-xs)/1 var(--font-display); letter-spacing: .18em; text-transform: uppercase; color: #fff; text-shadow: none; }
+
+/* A region inside the world (#7, game/regionCard.ts): the same card, smaller and higher, briefer. */
+.fl-arrive.is-region { top: 11%; gap: calc(.4 * var(--u)); padding: calc(1.2 * var(--u)) calc(4 * var(--u)); }
+.fl-arrive.is-region .fl-arrive__name { --wm-size: clamp(calc(1.6 * var(--u)), 3vw, calc(2.8 * var(--u))); }
+.fl-arrive.is-region .fl-arrive__sub { font-size: var(--t-sm); font-style: italic; }
 
 /* ---------------------------------------------------------------- event feed (right column, under the minimap) */
 /* Lines may run wider than the column (there is only sky to their left); they never push the column itself. */

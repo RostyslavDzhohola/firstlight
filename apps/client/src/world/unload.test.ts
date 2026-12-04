@@ -41,7 +41,16 @@ describe("QuestWorld", () => {
     const npcRoots = new Set(world.props.flatMap((p) => (p.npc ? [p.npc.root] : [])));
     const w = { all: new Set<object>(), disposed: new Set<object>() };
     for (const p of world.props) for (const c of p.root.children) if (!npcRoots.has(c as THREE.Group)) watchDisposals(c, w);
+    // The story cast's props hang on their avatars (storyCast.ts): built per figure, freed with the body.
+    const castProps = world.props.flatMap((p) => ((p as { castProp?: THREE.Object3D }).castProp ? [(p as { castProp: THREE.Object3D }).castProp] : []));
+    expect(castProps.length).toBeGreaterThan(0);
+    const cast = { all: new Set<object>(), disposed: new Set<object>() };
+    for (const c of castProps) watchDisposals(c, cast);
+    for (const c of castProps) watchDisposals(c, w);
     world.dispose();
+    const castGeos = [...cast.all].filter((x) => (x as THREE.BufferGeometry).isBufferGeometry);
+    expect(castGeos.length).toBeGreaterThan(0);
+    for (const g of castGeos) expect(cast.disposed.has(g)).toBe(true);
     expect(world.group.parent).toBeNull();
     const geometries = [...w.all].filter((x) => (x as THREE.BufferGeometry).isBufferGeometry);
     const textures = [...w.all].filter((x) => (x as THREE.Texture).isTexture);

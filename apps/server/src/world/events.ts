@@ -110,6 +110,14 @@ export interface PadDiscoveredEvent {
   pad: number;
 }
 
+/** A wild site found for the first time this life (content/wildSites.ts; discovery XP paid). */
+export interface SiteDiscoveredEvent {
+  type: "siteDiscovered";
+  playerId: string;
+  site: string;
+  xp: number;
+}
+
 /** A finished egg (the item is granted by the quests system). The NPC lane emits this for E3. */
 export interface SecretFoundEvent {
   type: "secretFound";
@@ -184,6 +192,51 @@ export interface SpellCastEvent {
   spell: string;
 }
 
+/** A player took a mission from its giver (quests/QuestSystem.ts; the funnel's first mission, #85). */
+export interface MissionAcceptedEvent {
+  type: "missionAccepted";
+  playerId: string;
+  missionId: string;
+}
+
+/** A build-tree node was taken (`node`) or the tree was cleared by a respec (`node` null; #81). */
+export interface TreeEvent {
+  type: "tree";
+  playerId: string;
+  node: string | null;
+}
+
+/**
+ * A world event (worldEvents.ts) changed state: started ("falling" / "waiting" / "live"), or ended
+ * ("done": `playerIds` are the sessions it paid; "failed"; "gone": nobody came). Story missions can
+ * listen for a kind finishing on a body, or for a player among `playerIds`.
+ */
+export interface WorldEventEvent {
+  type: "worldEvent";
+  eventId: string;
+  kind: "skyfall" | "surge" | "herd";
+  state: "falling" | "waiting" | "live" | "done" | "failed" | "gone";
+  pos: V3;
+  playerIds: string[];
+}
+
+/** An open race (races.ts) finished: the runner's time, and whether it beat their best on this body. */
+export interface RaceFinishedEvent {
+  type: "raceFinished";
+  playerId: string;
+  course: string;
+  ms: number;
+  best: boolean;
+}
+
+/** A duel in Portus' ring (duels.ts) ended: winner and loser sessions (null winner: a draw or a walk-out). */
+export interface DuelEndedEvent {
+  type: "duelEnded";
+  winnerId: string | null;
+  loserId: string | null;
+  reason: "ko" | "time" | "left";
+}
+
 export type GameEvent =
   | SpellCastEvent
   | KillEvent
@@ -200,7 +253,13 @@ export type GameEvent =
   | AdminActionEvent
   | MissionDoneEvent
   | MedalEvent
-  | SpawnRequestEvent;
+  | SpawnRequestEvent
+  | SiteDiscoveredEvent
+  | MissionAcceptedEvent
+  | TreeEvent
+  | WorldEventEvent
+  | RaceFinishedEvent
+  | DuelEndedEvent;
 
 export type GameEventHandler = (e: GameEvent) => void;
 

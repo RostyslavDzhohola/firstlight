@@ -17,20 +17,23 @@ import { BODY_IDS, type BodyId } from "@firstlight/shared";
 import { SHOP, itemName } from "@firstlight/shared/content/items";
 import { GLEAMS, gleamsWon } from "@firstlight/shared/content/gleams";
 import { isTrialType as isTrial, MISSION_BY_ID, missionGoal, missionsFrom, type MissionDef } from "@firstlight/shared/content/missions";
+import { canTake } from "@firstlight/shared/content/chains";
 import { AETHER, aetherAt, castBlock, FROSTBLOOM, SPELL_BY_ID, SPELL_INDEX, SPELLS, WISHFALL } from "@firstlight/shared/content/spells";
+import { buildStats, nodeLine, reloadMs, spellCooldownS, spendRefusal, TREE, weaponHeat } from "@firstlight/shared/content/tree";
 import { STARTER_STATS, starterMove } from "@firstlight/shared/content/starters";
 import { NF, NPC_DEFS } from "@firstlight/shared/content/npcs";
 import { towardDir } from "@firstlight/shared/content/places";
 import { STARTERS, WEAPON_BY_ID, WEAPONS, type TierStats, type WeaponDef } from "@firstlight/shared/content/weapons";
 import { AGENT_HEADER } from "@firstlight/shared/net/agents";
-import { NET, PHRASES, PROTOCOL_VERSION, type CastMsg, type InvItem, type PlayResponse, type SpellEvent, type TrialMsg, type YouState } from "@firstlight/shared/net/protocol";
+import { NET, PHRASES, PROTOCOL_VERSION, type CastMsg, type InvItem, type PlayResponse, type SpellEvent, type TrialMsg, type WorldEventMsg, type YouState } from "@firstlight/shared/net/protocol";
 import { PF } from "@firstlight/shared/net/schema";
 import { CLOSE } from "@firstlight/shared/net/social";
 import { PORTAL_REACH } from "@firstlight/shared/planet/portals";
 import { inReach } from "@firstlight/shared/content/world";
+import { worldEventKinds } from "@firstlight/shared/content/worldEvents";
 import { shopSpotAt } from "@firstlight/shared/content/shops";
 import { AgentError, claimName, fixedToken, guestSession, type TokenSource } from "./auth.ts";
-import { summarize, type Observation, type ObservedCreature, type ObservedItem, type ObservedMission, type ObservedPlace, type ObservedSpells, type ObservedTrial } from "./observe.ts";
+import { summarize, type Observation, type ObservedCreature, type ObservedItem, type ObservedMission, type ObservedPlace, type ObservedSpells, type ObservedTree, type ObservedTrial, type ObservedWorldEvent } from "./observe.ts";
 import { attackShape, bystanderAtRisk, type Bystander } from "./collateral.ts";
 import { addScaled, bearingOfDir, bearingTo, cross, dirOfBearing, dist, dot, groundDistance, len, norm, scale, sub, tangent, turn, type V3 } from "./vec.ts";
 import { createNavigator, type Navigator } from "./nav.ts";
@@ -46,7 +49,7 @@ export interface ConnectOptions {
   authOrigin?: string;
   /** Display name to ask for (3-16 letters, digits or _). The server may refuse it; you keep a generated one. */
   name?: string;
-  /** A new character's starter: index or id (hexwick, ash, kappa, unit7, ninja). */
+  /** A new character's starter: index or id (hexwick, ash, kappa, unit7, ninja, traveller). */
   starter?: number | string;
   look?: number;
   palette?: number;
@@ -60,6 +63,11 @@ export interface ConnectOptions {
   sessionFile?: string;
   /** One line per notable thing (joins, reconnects), for the caller's log. */
   log?: (line: string) => void;
+  /**
+   * Extra headers on every HTTP request the kit makes (sign-in, name, /api/play). The server's own
+   * gateway (apps/server/src/agents) uses them to say which address a seat is played from.
+   */
+  headers?: Record<string, string>;
 }
 
 export interface ActionResult {
@@ -69,6 +77,18 @@ export interface ActionResult {
   /** What to do about it. */
   hint?: string;
   [k: string]: unknown;
+}
+
+/** Something a player near you said: a phrase-wheel line (`phrase`) or a resident's line (`text`). */
+export interface Heard {
+  /** The speaker's session id (as in `observe().players[].id`). */
+  by: string;
+  name: string;
+  phrase?: string;
+  text?: string;
+  line?: string;
+  /** A resident's line addressed to you. */
+  toMe?: boolean;
 }
 
 export interface AgentEvent {
@@ -180,6 +200,8 @@ export class FirstlightAgent {
   private world: BodyWorld = bodyWorld("portus");
   private readonly walker = new Walker(this.world);
   private you: You | null = null;
+  /** World events on this body, by id (the `worldEvent` messages). */
+  private readonly worldEvents = new Map<string, { msg: WorldEventMsg; at: number }>();
   private displayName = "";
   private seq = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -229,12 +251,18 @@ export class FirstlightAgent {
     if (opts.token) this.tokens = fixedToken(opts.token);
     else if (opts.dev) this.tokens = fixedToken(`dev:agent${Math.random().toString(36).slice(2, 10)}:${opts.name ?? "Agent"}`);
     else {
-      this.tokens = guestSession(opts.authUrl ?? this.url, opts.sessionFile, opts.authOrigin, (why) => {
-        this.newGuest = true;
-        this.log(why);
-      });
+      this.tokens = guestSession(
+        opts.authUrl ?? this.url,
+        opts.sessionFile,
+        opts.authOrigin,
+        (why) => {
+          this.newGuest = true;
+          this.log(why);
+        },
+        opts.headers,
+      );
       if (opts.name) {
-        const r = await claimName(this.url, await this.tokens.get(), opts.name);
+        const r = await claimName(this.url, await this.tokens.get(), opts.name, opts.headers);
         if (!r.ok) nameNote = `name not set: ${r.message}`;
       }
     }
@@ -265,7 +293,7 @@ export class FirstlightAgent {
       const token = await tokens.get(fresh, sameSession);
       const res = await fetch(`${this.url}/api/play`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", [AGENT_HEADER]: "1" },
+        headers: { ...this.opts?.headers, Authorization: `Bearer ${token}`, "Content-Type": "application/json", [AGENT_HEADER]: "1" },
         body: JSON.stringify({ body, v: PROTOCOL_VERSION, starter: this.starter, palette: this.opts?.palette ?? 0, look: this.opts?.look ?? 0, agent: true }),
         signal: AbortSignal.timeout(20_000),
       });
@@ -324,9 +352,17 @@ export class FirstlightAgent {
       this.huntIds = new Set();
       this.trials.clear(); // an attempt doesn't outlive its room session (quests/trials.ts)
       this.claims.clear();
-      room.onMessage("*", (type: string | number, m: any) => this.onMessage(String(type), m));
+      // World events belong to one room copy (their ids restart in each): the new room's snapshot
+      // (`worldEvents`, on join and on the sync below) is the whole set.
+      this.worldEvents.clear();
+      // A room we left can still deliver a last message or patch: only the room we're in now counts.
+      room.onMessage("*", (type: string | number, m: any) => {
+        if (this.room === room) this.onMessage(String(type), m);
+      });
       this.lastPatchAt = Date.now();
-      room.onStateChange(() => (this.lastPatchAt = Date.now())); // the server's clock is in the state: a patch every tick
+      room.onStateChange(() => {
+        if (this.room === room) this.lastPatchAt = Date.now(); // the server's clock is in the state: a patch every tick
+      });
       room.onLeave((code: number) => this.onRoomClosed(room, code));
       // The character appears in the synced state a patch after the join.
       const t0 = Date.now();
@@ -358,6 +394,7 @@ export class FirstlightAgent {
       this.timer = setInterval(() => this.onTick(), TICK_MS);
       this.pingTimer = setInterval(() => room.send("ping", { t: Date.now() }), 5000);
       room.send("questSync", {});
+      if (worldEventKinds(body).length) room.send("worldEventSync", {}); // in case the join's snapshot beat the handler
       this.log(`joined ${body} as ${me.name}${me.agent ? " [AI]" : ""}`);
     } catch (e) {
       // A failed attach leaves nothing behind: the room is let go (ours only), no timers were started.
@@ -494,6 +531,12 @@ export class FirstlightAgent {
     return this.you?.selected ?? 0;
   }
 
+  /** The weapon in hand's reload time for this build (content/tree.ts reloadMs, as the server times it). */
+  private reloadMsNow(): number {
+    const w = this.weapon();
+    return reloadMs(w.def, w.tier, buildStats(this.you?.tree?.nodes));
+  }
+
   private weapon(): { def: WeaponDef; tier: TierStats; item: InvItem | null; slot: number } {
     const slot = this.selectedSlot();
     const item = this.you?.hotbar?.[slot] ?? null;
@@ -523,6 +566,15 @@ export class FirstlightAgent {
     const n = st?.npcs?.get(id);
     if (n) return NPC_DEFS[n.kind]?.name ?? "a creature";
     return this.kills.get(id)?.name ?? "something";
+  }
+
+  /** Public world events (the server's worldEvents.ts): kept until a few seconds after they end. */
+  private onWorldEvent(e: WorldEventMsg) {
+    const prev = this.worldEvents.get(e.id);
+    // A share paid to us alone, then the room-wide `done` without it: keep the share.
+    if (!(prev?.msg.xp !== undefined && e.state === "done" && e.xp === undefined)) this.worldEvents.set(e.id, { msg: e, at: Date.now() });
+    if (!prev && !["done", "failed", "gone"].includes(e.state)) this.note("toast", `world event: ${e.name} (${e.kind}, level ${e.level})${e.near ? ` near ${e.near}` : ""}`);
+    if (e.xp !== undefined && prev?.msg.xp === undefined) this.note("toast", `world event ${e.name} won: +${e.xp} XP, +${e.coins ?? 0} coins`);
   }
 
   private onMessage(type: string, m: any) {
@@ -555,6 +607,17 @@ export class FirstlightAgent {
       case "trial":
         this.onTrial(m as TrialMsg);
         break;
+      case "worldEvent":
+        this.onWorldEvent(m as WorldEventMsg);
+        break;
+      case "worldEvents": {
+        // The server's whole set (join, reconnect, sync): an event it no longer has is gone.
+        const list = ((m?.events ?? []) as WorldEventMsg[]);
+        const ids = new Set(list.map((e) => e.id));
+        for (const id of [...this.worldEvents.keys()]) if (!ids.has(id)) this.worldEvents.delete(id);
+        for (const e of list) this.onWorldEvent(e);
+        break;
+      }
       case "spell":
         this.onSpell(m as SpellEvent);
         break;
@@ -585,7 +648,7 @@ export class FirstlightAgent {
         break;
       case "denied":
         this.lastDenial = { action: m.action, reason: m.reason, at: Date.now() };
-        if (m.reason === "reloading" || m.reason === "empty") this.reloadUntil = Math.max(this.reloadUntil, Date.now() + (this.weapon().tier.reload ?? 1.5) * 1000);
+        if (m.reason === "reloading" || m.reason === "empty") this.reloadUntil = Math.max(this.reloadUntil, Date.now() + this.reloadMsNow());
         else if (m.reason === "overheated") this.overheatUntil = Math.max(this.overheatUntil, Date.now() + 1500);
         else this.note("denied", `refused: ${m.action} (${m.reason})`, { key: `denied:${m.action}:${m.reason}`, amount: 0 });
         break;
@@ -596,7 +659,16 @@ export class FirstlightAgent {
         this.huntIds = new Set(m.npcs as string[]);
         break;
       case "phrase":
-        if (m.by !== id) this.note("phrase", `${this.nameOf(m.by)} says "${PHRASES[m.id] ?? "…"}"`);
+        if (m.by !== id) {
+          this.note("phrase", `${this.nameOf(m.by)} says "${PHRASES[m.id] ?? "…"}"`);
+          this.hear({ by: m.by, name: this.nameOf(m.by), phrase: PHRASES[m.id] ?? "" });
+        }
+        break;
+      case "speech":
+        if (m.by !== id) {
+          this.note("phrase", `${this.nameOf(m.by)}: "${String(m.text)}"`);
+          this.hear({ by: m.by, name: this.nameOf(m.by), text: String(m.text), line: String(m.line), toMe: m.to === id });
+        }
         break;
       case "announce":
         this.note("info", `announcement: ${m.text}`);
@@ -835,9 +907,10 @@ export class FirstlightAgent {
         ...(timed ? { trial: this.observedTrial(m, def, now) } : {}),
       };
     });
-    const have = new Set((you?.missions ?? []).map((m) => m.id));
+    // Offers are what you could take now: a story chain's later steps wait for the one before (chains.ts).
+    const held = you?.missions ?? [];
     const offers = w.givers.flatMap((g) =>
-      missionsFrom(g.def.id).filter((m) => !have.has(m.id)).map((m) => ({ id: m.id as string, name: m.name, type: m.type as string, objective: m.objective, levels: `${m.recLevel[0]}-${m.recLevel[1]}`, from: g.def.name })),
+      missionsFrom(g.def.id).filter((m) => canTake(m, held)).map((m) => ({ id: m.id as string, name: m.name, type: m.type as string, objective: m.objective, levels: `${m.recLevel[0]}-${m.recLevel[1]}`, from: g.def.name })),
     );
     const hunt: Observation["hunt"] = {
       name: GLEAMS.name,
@@ -849,7 +922,8 @@ export class FirstlightAgent {
     };
     const level: number = you?.level ?? me?.level ?? 1;
     const starterIdx: number = me?.starter ?? this.starter;
-    const pace = starterMove(starterIdx);
+    const sm = starterMove(starterIdx), k = buildStats(you?.tree?.nodes).pace; // Long Stride (tree)
+    const pace = { run: sm.run * k, sprint: sm.sprint * k, dodgeCooldown: sm.dodgeCooldown };
 
     const fresh = this.events.filter((e) => e.at > this.seenEventAt).slice(-12);
     if (!o.peek && fresh.length) this.seenEventAt = fresh[fresh.length - 1]!.at;
@@ -898,6 +972,7 @@ export class FirstlightAgent {
         starter: STARTER_STATS[starterIdx]?.id ?? STARTERS[starterIdx]?.id ?? "unit7",
         speed: { run: round1(pace.run), sprint: round1(pace.sprint), dodgeCooldown: pace.dodgeCooldown },
         spells: this.observedSpells(level),
+        tree: this.observedTree(level, starterIdx),
       },
       creatures: creatures.slice(0, 8),
       players: players.slice(0, 8),
@@ -911,12 +986,38 @@ export class FirstlightAgent {
       offers,
       hunt,
       events: fresh.map((e) => ({ ago: round1((now - e.at) / 1000), type: e.type, text: e.text })),
+      worldEvents: this.observedWorldEvents(place, serverNow, now),
     };
     return { ...obs, summary: summarize(obs, o.maxSummaryBytes) };
   }
 
+  private observedWorldEvents(place: (id: string, name: string, at: readonly number[]) => ObservedPlace, serverNow: number, now: number): ObservedWorldEvent[] {
+    const out: ObservedWorldEvent[] = [];
+    for (const [id, e] of this.worldEvents) {
+      const m = e.msg;
+      const over = m.state === "done" || m.state === "failed" || m.state === "gone";
+      if (over && now - e.at > 10_000) {
+        this.worldEvents.delete(id);
+        continue;
+      }
+      if (over) continue;
+      const what = m.kind === "skyfall" ? (m.state === "falling" ? "a cache is falling here; guards come with it" : "kill the guards round the cache")
+        : m.kind === "surge" ? (m.state === "waiting" ? `step inside its ${m.radius} m ring to start the waves` : "stay in the ring and clear the waves")
+        : "kill the Dusk Wolves chasing the herd and stay near it until it arrives";
+      out.push({ ...place(`event:${id}`, m.name, m.pos), kind: m.kind, state: m.state, level: m.level, progress: m.progress, goal: m.goal, radius: m.radius, left: Math.max(0, Math.round((m.endsAt - serverNow) / 1000)), what });
+    }
+    return out.sort((a, b) => a.dist - b.dist);
+  }
+
   private safeSpot(pos: V3): { pos: V3; name: string } | null {
     return this.world.safeSpot(pos);
+  }
+
+  private observedTree(level: number, starter: number): ObservedTree {
+    const t = this.you?.tree;
+    const taken = t?.nodes ?? [];
+    const open = TREE.filter((n) => spendRefusal(level, taken, n.id) === null).map((n) => ({ id: n.id, name: n.name, branch: n.branch, cost: n.cost, what: nodeLine(n.id, { starter, level, tree: taken }) }));
+    return { points: t?.points ?? 0, taken: [...taken], open, respec: t?.respec ?? 0 };
   }
 
   private observedSpells(level: number): ObservedSpells {
@@ -930,7 +1031,7 @@ export class FirstlightAgent {
       list: SPELLS.map((sp, i) => {
         const unlocked = level >= sp.level;
         const readyIn = Math.max(0, Math.round((book?.ready[i] ?? 0) - sn));
-        return { id: sp.id, name: sp.name, level: sp.level, cost: sp.cost, cooldown: sp.cooldownS, unlocked, readyIn, ready: unlocked && readyIn === 0 && aether >= sp.cost, what: sp.blurb };
+        return { id: sp.id, name: sp.name, level: sp.level, cost: sp.cost, cooldown: spellCooldownS(sp, this.you?.tree?.nodes), unlocked, readyIn, ready: unlocked && readyIn === 0 && aether >= sp.cost, what: sp.blurb };
       }),
     };
   }
@@ -1041,6 +1142,15 @@ export class FirstlightAgent {
       case "safe": {
         const s = this.safeSpot(pos);
         return s ? fixed(s.pos, s.name, 2) : { error: { ok: false, reason: "no safe zone known" } };
+      }
+      case "event": {
+        const live = [...this.worldEvents.values()].map((e) => e.msg).filter((m) => m.state !== "done" && m.state !== "failed" && m.state !== "gone");
+        const ev = tail ? live.find((m) => m.id === tail) : nearest(live, (m) => m.pos);
+        if (!ev) return { error: { ok: false, reason: "no world event", hint: "observe().worldEvents lists the live ones; one starts every few minutes" } };
+        const eid = ev.id;
+        const room = this.room;
+        // A herd moves: follow its latest position, in this room only (another copy's `e1` is another event).
+        return { at: () => (this.room === room ? (this.worldEvents.get(eid)?.msg.pos ?? null) : null), label: ev.name, within: ev.kind === "surge" ? Math.max(2, ev.radius / 2) : 4 };
       }
       case "curator":
       case "sela":
@@ -1349,7 +1459,7 @@ export class FirstlightAgent {
             if (w.def.gravity && flight > 0) aim = addScaled(aim, up, 0.5 * w.def.gravity * flight * flight);
             const dir = norm(sub(aim, head));
             room.send("fire", { slot: w.slot, ox: head[0], oy: head[1], oz: head[2], dx: dir[0], dy: dir[1], dz: dir[2], t: now });
-            this.spendShot(w.tier, w.item, now);
+            this.spendShot(w.def, w.tier, w.item, now);
           }
         },
       };
@@ -1357,15 +1467,16 @@ export class FirstlightAgent {
   }
 
   /** Mirror the server's magazine and heat rules for a shot just sent (combat.ts consumeAttack). */
-  private spendShot(tier: TierStats, item: InvItem | null, now: number) {
+  private spendShot(def: WeaponDef, tier: TierStats, item: InvItem | null, now: number) {
+    const build = buildStats(this.you?.tree?.nodes);
     if (tier.mag !== undefined && item) {
       const mag = (item.mag ?? tier.mag) - 1;
       item.mag = mag <= 0 ? tier.mag : mag;
-      if (mag <= 0) this.reloadUntil = now + (tier.reload ?? 1.5) * 1000 + 120;
+      if (mag <= 0) this.reloadUntil = now + reloadMs(def, tier, build) + 120;
     }
     if (tier.heat !== undefined) {
       this.heat = Math.max(0, this.heat - (now - this.lastShotAt) / 1000) + 1;
-      if (this.heat >= tier.heat) {
+      if (this.heat >= weaponHeat(tier.heat, build)) {
         this.overheatUntil = now + 1500 + 120;
         this.heat = 0;
       }
@@ -1691,8 +1802,9 @@ export class FirstlightAgent {
     const w = this.weapon();
     if (w.tier.mag === undefined) return { ok: false, reason: "nothing to reload" };
     this.room!.send("reload", { slot: w.slot });
-    this.reloadUntil = Date.now() + (w.tier.reload ?? 1.5) * 1000 + 120;
-    return { ok: true, seconds: w.tier.reload ?? 1.5 };
+    const ms = this.reloadMsNow();
+    this.reloadUntil = Date.now() + ms + 120;
+    return { ok: true, seconds: ms / 1000 };
   }
 
   // ------------------------------------------------------------------------------------ the world's E key
@@ -1772,8 +1884,10 @@ export class FirstlightAgent {
     if (!w.givers.length) return { ok: false, reason: "no guide here" };
     const near = w.givers.map((g) => ({ g, d: groundDistance(this.walker.p, g.pos) })).sort((a, b) => a.d - b.d)[0]!;
     if (near.d > 2.8) return { ok: false, reason: "too far", distance: round1(near.d), hint: near.g.def.look === "guide" ? "moveTo('guide') first" : "moveTo('curator') first" };
-    const have = new Set((this.you?.missions ?? []).map((m) => m.id));
-    const want = missionsFrom(near.g.def.id).filter((m) => !have.has(m.id) && (!ids || ids.includes(m.id)));
+    const held = this.you?.missions ?? [];
+    const have = new Set(held.map((m) => m.id));
+    // All on offer (a chain's locked steps left out), or the ids asked for (the server answers a locked one).
+    const want = missionsFrom(near.g.def.id).filter((m) => (ids ? !have.has(m.id) && ids.includes(m.id) : canTake(m, held)));
     if (!want.length) return { ok: true, taken: [], note: "nothing new to take", active: this.guideTalk().active };
     const t0 = Date.now();
     for (const m of want) {
@@ -1800,6 +1914,46 @@ export class FirstlightAgent {
     const coins = you?.coins ?? 0;
     const sells = SHOP.filter((e) => e.category !== "cosmetics" && e.level <= level + 2).map((e) => ({ id: e.itemId, tier: e.tier, name: e.name, price: e.price, level: e.level, ok: e.level <= level && e.price <= coins }));
     return { ok: true, shop: spot.name, keeper: spot.keeper, coins, level, sells };
+  }
+
+  // ------------------------------------------------------------------------------------ build tree (#81)
+
+  private async treeOp(msg: { action: "spend"; node: string } | { action: "respec" }): Promise<ActionResult> {
+    const no = this.notPlaying();
+    if (no) return no;
+    const before = JSON.stringify(this.you?.tree ?? null);
+    const denied = this.waitFor<{ action: string; reason: string }>("denied", (m) => m.action === "tree", 2500);
+    this.room!.send("tree", msg);
+    const changed = this.until(() => JSON.stringify(this.you?.tree ?? null) !== before, 2500);
+    const r = await Promise.race([denied.then((d) => (d ? { denied: d.reason } : null)), changed.then((ok) => (ok ? { ok: true } : null))]);
+    if (r && "denied" in r) {
+      const hint: Record<string, string> = {
+        points: "not enough points: each level gives one; see self.tree.open",
+        locked: "take the node above it in the same branch first",
+        taken: "already taken",
+        "safe zone": "respec only in a safe zone: moveTo('safety') first",
+        coins: `a respec costs ${this.you?.tree?.respec ?? 0} coins`,
+        nothing: "nothing is spent",
+      };
+      return { ok: false, reason: r.denied, ...(hint[r.denied] ? { hint: hint[r.denied] } : {}) };
+    }
+    if (!r) return { ok: false, reason: "no answer", hint: "tree messages are limited to 5 a second" };
+    const t = this.you?.tree;
+    return { ok: true, points: t?.points ?? 0, taken: t?.nodes ?? [], coins: this.you?.coins ?? 0 };
+  }
+
+  /**
+   * Spend build points on a node of the build tree (content/tree.ts): any branch, top-down; deeper nodes
+   * cost more. `self.tree.open` lists what you can take now and what each does for you. The server decides.
+   */
+  spendPoint(node: string): Promise<ActionResult> {
+    if (!TREE.some((n) => n.id === node)) return Promise.resolve({ ok: false, reason: "no such node", hint: `nodes: ${TREE.map((n) => n.id).join(", ")}` });
+    return this.treeOp({ action: "spend", node });
+  }
+
+  /** Take every build point back, in a safe zone, for coins (`self.tree.respec`). */
+  respec(): Promise<ActionResult> {
+    return this.treeOp({ action: "respec" });
   }
 
   private async trade(action: "buy" | "sell", send: () => void): Promise<ActionResult> {
@@ -1905,6 +2059,35 @@ export class FirstlightAgent {
     if (!Number.isInteger(id) || id < 0 || id >= PHRASES.length) return { ok: false, reason: "no such phrase", hint: PHRASES.map((p, i) => `${i}: ${p}`).join(", ") };
     this.room!.send("phrase", { id });
     return { ok: true, said: PHRASES[id] };
+  }
+
+  /**
+   * Say an authored resident line (content/residentLines.ts) by id, as a speech bubble for everyone
+   * within 30 m. The server fills `{you}` (the player `to` answers) and `{me}`, and checks the
+   * place, distance and direction against its lists. Agents only, one line every 2 s.
+   */
+  async speak(line: string, slots: { to?: string; place?: string; dist?: number; dir?: string } = {}): Promise<ActionResult> {
+    const no = this.notPlaying();
+    if (no) return no;
+    this.room!.send("speak", { line, ...slots });
+    return { ok: true, line };
+  }
+
+  /** Hear what players near you say (phrase-wheel lines and resident lines). Returns the unsubscribe. */
+  onHeard(fn: (h: Heard) => void): () => void {
+    this.hearers.add(fn);
+    return () => this.hearers.delete(fn);
+  }
+
+  private hearers = new Set<(h: Heard) => void>();
+  private hear(h: Heard): void {
+    for (const fn of this.hearers) {
+      try {
+        fn(h);
+      } catch {
+        /* a listener's bug is its own */
+      }
+    }
   }
 
   /** Skip the Portus tutorial (three training dummies): it pays 50 XP when done, nothing when skipped. */

@@ -39,9 +39,12 @@ The models behind the tables were computed in this session. Section 1.1 gives th
 **Formula (new):** `XP_to_next(L) = round_to_5(50 × L^1.5)` for L = 1…19. Total to cap: **33,570 XP**.
 
 **Model assumptions (new):** 2.5 effective kills/min including travel; tier mix ×1.15; on-level kill
-XP `10 + 5E`; onboarding pays **50 XP** (3 dummies × 10 + 20 on completion; a character reborn mid-tutorial is topped up to 50 at completion, D-fixes-4), so **level 2 lands at
+XP `10 + 5E`; onboarding pays **50 XP** (since #68 the attack lesson is one left click: a training dummy it reaches falls for 10 XP and the completion tops a level-1 trainee up to 50, D-fixes-4; a swing that reaches no dummy pays the 50 at completion), so **level 2 lands at
 the end of the ~60 s tutorial**. That is also the moment the game offers "save your character" (D).
 Mission XP is credited at the level it is usually done. Boss XP is excluded, so it only speeds things up.
+Since D-balance-9 the route model (`pnpm balance`) also counts each mission's minutes, carries XP past a level into
+the next, and runs a second player who does the story (§5.2; its per-step floor and XP past the cap since D-balance-11): the table below is the original model's; the
+report's progression tables are the current ones.
 
 | L | XP to next | Cumulative at start of L | Model XP/min | Min at this L | Reached at (min) |
 |---:|---:|---:|---:|---:|---:|
@@ -131,8 +134,9 @@ removes every coin (D), so prices are set for one life.
 |---|---:|---|
 | Small Tonic (potion) | 10 | +40 HP over 3 s; 0.4 s drink; move at 70% while drinking; stack 10; 8 s shared tonic cooldown; damage does not interrupt (new) |
 | Large Tonic (potion) | 35 | +120 HP over 4 s; otherwise as above (new) |
+| Regeneration (no item, #77) | free | **1% of max HP a second** once you have neither taken nor dealt damage for **10 s** (the combat tag: `REGEN` in `progression.ts`); any hit or attack stops it. 0 to full: 100 s. Decided on the server; `pnpm balance` checks it never runs inside a creature fight (longest pause between a hostile's attacks 5.0 s, slowest starter swing 0.45 s). **Held for a whole boss fight and a whole defend attempt** (`REGEN.PAUSED_IN`, D-fixplay-2): their own pauses reach the delay (Tidewrath and the Receiver hold their attacks through an 8 s plate window: 10.4 s; the Hollow King's longest gap 9.0 s; H4's waves 23 s apart, T2's 25 s), so a boss's fighters (inside its arena, or hit it in the last few seconds) and a defend runner don't regenerate until 10 s after the encounter lets them go. The race (T1) and collect (T3) trials raise no encounter of their own: ordinary rule. `pnpm balance` lists every boss and trial and fails if one reaches the delay without being held |
 | Weapon T1 / T2 / T3 (standard families) | 60 / 300 / 900 | [r2-05] |
-| Stillshot Rifle, Comet Launcher T1 / T2 / T3 | 90 / 450 / 1,350 | ×1.5 heavy-weapon premium (new) |
+| Stillshot Rifle, Comet Launcher, Windlass Crossbow T1 / T2 / T3 | 90 / 450 / 1,350 | ×1.5 heavy-weapon premium (new; the crossbow 2026-11-13) |
 | Scrapburst Grenade T1 / T2 / T3 (each) | 15 / 40 / 90 | (new) |
 | Patchkit T1 / T2 / T3 (each) | 25 / 60 / 120 | (new) |
 | Prism Bubble T1 / T2 / T3 | 120 / 400 / 1,000 | (new) |
@@ -161,6 +165,49 @@ make them a coin faucet (F12 review).
 | Hit box | The rider can be shot in the saddle: the server lifts a mounted player's hit capsule 0.8 m (headshots land on the drawn head; shots at the horse's legs miss) |
 | The horse | Never a target, never saved. Leaves 30 s after you get off, and at once when you die, log out, drop your connection, travel (portal or pad fast travel; any teleport), or lose the whistle (sold, dropped). A rider who leaves outside a safe zone lingers on foot |
 | Coats | Six (chestnut, bay, grey, palomino, black, white), each with its own blanket colour; your coat is fixed by your account id |
+
+### 1.7 Build tree (issue #81; code: `packages/shared/src/content/tree.ts`) (new)
+
+Every level past the first gives **one point** (19 at level 20). Points go into five open branches in any
+mix; inside a branch the nodes are taken top-down (a node needs the one above it) and cost **1, 2, 3, 3**
+points by row, so the whole tree (39 points) is about twice what a level-20 character has: two branches to
+the bottom, or the top of everything. Points are lost with the level when you die (a rebirth has none).
+The server decides every spend and respec and saves the tree with the character (migration 13, table
+`character_tree`). Panel: **U**, or Esc → Build on any device.
+
+| Branch | Row | Node | Cost | Effect |
+|---|---|---|---|---|
+| Body | 1 | Hardy | 1 | Max HP ×1.06 (on the starter's level curve) |
+| Body | 2 | Second Roll | 2 | Hold **two** dodge rolls; each comes back one dodge cooldown after it was used (the movement budget holds a roll per charge); two rolls start at least 400 ms apart (`ROLL_GAP_MS`), so a roll's own packets spend one charge |
+| Body | 3 | Tonic Craft | 3 | Tonics heal ×1.2 and **end a running slow/chill and a burn** |
+| Body | 4 | Last Breath | 3 | A blow from someone that would kill leaves 1 HP instead, once per 90 s (falls are not saved). Regeneration is untouched: no Body node heals inside a fight (§1.1) |
+| Blade | 1 | Keen Edge | 1 | Melee damage ×1.08 |
+| Blade | 2 | Cleave | 2 | Each swing hits **one more** target, arc +30° |
+| Blade | 3 | Iron Guard | 3 | Block +5 points (a T1 Sunbrand blocks 75% instead of 70%, T2 80% instead of 75%), capped at 90% |
+| Blade | 4 | Riposte | 3 | Heavy-attack cooldowns ×0.65 (the axe's chop and the hammer's slam: 6 s → 3.9 s) |
+| Bow and gun | 1 | Steady Hands | 1 | Ranged-class damage ×1.08 (guns, bows, crossbow, kunai, launcher; not magic weapons) |
+| Bow and gun | 2 | Quick Hands | 2 | Reloads ×0.7, bow draw ×0.75 |
+| Bow and gun | 3 | Far Sight | 3 | Gun falloff starts ×1.4 farther and the hitscan reach stretches with it |
+| Magic | 1 | Attuned | 1 | Spell power ×1.08 (Frostbloom, Wishfall, the ward's shell), on top of the starter's |
+| Magic | 2 | Quickened | 2 | Spell cooldowns ×0.75 |
+| Magic | 3 | Deep Well | 3 | Aether refill ×1.4 (6 → 8.4 a second) |
+| Magic | 4 | Cool Head | 3 | Magic weapons fire ×1.5 shots before overheating (rounded) |
+| Travel | 1 | Long Stride | 1 | Run and sprint ×1.06 on foot |
+| Travel | 2 | Far Step | 2 | Skipstep reaches 15 m (base 10 m) |
+| Travel | 3 | Featherfall | 3 | Falls do no damage up to 14 m (base 8 m), then 8% a metre as before |
+
+**Respec:** in a safe zone (the Portus town or a pad ring, out of combat), **10 ◎ per point spent**;
+every point comes back at once. **Balance** (`pnpm balance`, "Build tree"): a plain build, a build focused on
+each branch first and a spread build, at levels 5, 10 and 20, each hold the D-balance-4 hard floor (no
+kill of the most fragile plain starter in under 0.75 s or in one hit, server cadence, heavies, specials and
+headshots) and a fight edge over plain of 1.00–1.45, in PvP (a plain attacker with each weapon family) and
+PvE (the level's creatures, packs as their attack tokens allow): best class damage × effective HP, with every
+defensive node counted (max HP, roll charges, the guard with each blocking weapon's tier, Last Breath as half
+a hit absorbed, the share of a large tonic that lands before the plain character would fall, a cleanse ending
+half a burn). Through a guard, the block nodes let at least half of what a plain guard lets through. Attuned
+keeps the spell one-shot and opening-pair checks. Hardy, Tonic Craft, Iron Guard, Keen Edge, Steady Hands and
+Attuned were cut (from ×1.12, ×1.4, +15 points and ×1.1) when the model first counted the defensive nodes
+(build tree review 4): the full Body branch with a guard weapon reached a 1.68 edge at level 20.
 
 ---
 
@@ -306,6 +353,15 @@ Heat = shots until a 1.5 s overheat lockout. Explosions fall off linearly from t
 | **Ember Seal** (the kunai's alt; not an item) | I | 1 | **30** (24 under D-balance-3, restored by D-balance-7) direct incl. blast; splash 20 in 2.5 m; burn 4/s × 3 s | cooldown | 30 m | fireball 24 m/s, straight | the kunai tier's cooldown | spends no kunai; the server times the 0.4 s seal; **no weak-point bonus (×1.0, an explosive, D-balance-8)** | heavy | – |
 | | II | 6 | **40** (32 under D-balance-3, restored); splash 27 in 2.75 m; burn 5/s | | same | same | | | heavy | – |
 | | III | 12 | **42** (was 52, D-balance-3, kept); splash 35 in 3.0 m; burn 6/s | | same | same | | | heavy | – |
+| **Winged Boarspear** short spear (melee; new 2026-11-13, sculpted) | I | 1 | 22 | 0.60 | 3.2 m | melee thrust: arc 40°, ≤ 2 targets (a line), windup 0.15 | none | knockback 1 m; RMB brace (block) 40% | light | 60 |
+| | II | 6 | 30 | 0.60 | 3.2 m | same | none | block 45% | light | 300 |
+| | III | 12 | 39 | 0.60 | 3.2 m | same | none | block 50% | light | 900 |
+| **Windlass Crossbow** heavy crossbow (ranged; new 2026-11-13, sculpted) | I | 1 | 50 body; head ×1.5 = 75 | 1.90 (reload) | 90 m | projectile 70 m/s, gravity 3 | mag 1, reload 1.9 s | RMB aim 2×; a burst family (§2.5, D-weapons-2): two bolts kill | light | 90 |
+| | II | 6 | 68 (head 102) | 1.80 | same | same | reload 1.8 s | | light | 450 |
+| | III | 12 | 84 (head 126) | 1.70 | same | same | reload 1.7 s | | light | 1,350 |
+| **Shepherd's Lantern** lantern staff (magic; new 2026-11-13, sculpted) | I | 1 | 17 | 0.55 | 30 m | projectile 22 m/s, straight (a slow drifting light) | heat 8 | pierces 2 (passes through a line of foes) | light | 60 |
+| | II | 6 | 23 | 0.55 | same | same | heat 9 | pierce 3 | light | 300 |
+| | III | 12 | 30 | 0.55 | same | same | heat 10 | pierce 4 | light | 900 |
 
 ### 2.4 Starter weapons (D)
 
@@ -316,6 +372,7 @@ Heat = shots until a 1.5 s overheat lockout. Explosions fall off linearly from t
 | Kappa | Riverstaff I (bo staff) | Fists |
 | Unit 7 | Pocket Carbine I (the blaster family) | Fists |
 | Hinoko (the ninja, 5th starter) | Ember Kunai I (with the Ember Seal) | Fists |
+| Traveller (the plain start, #80; listed first, a new player's default) | Sunbrand I | Fists |
 
 On rebirth: level 1, the chosen starter's T1 weapon, 0 coins (D).
 
@@ -614,7 +671,233 @@ Sixers' black-and-grey "6" look, IOI branding and Sorrento-like leaders [12].
 | Scrapburst Grenade (tier as weapon) | 1/25 from listed enemies |
 | Planet cosmetics (any eligible enemy on that planet) | Arcadia Messenger's Winged Cap 1/150 · Hollowmere Crowbeak Mask 1/100 · Meridian Hard Hat (Oversight Issue) 1/75; also Petalwake Mask 1/180 on Arcadia and Fenweave Cape 1/160 on Hollowmere; each guaranteed independently after 3× its expected kills in one life (pity) |
 
+### 3.7 Wild sites (new, 2026-11-13, lane world, issue #72; code `packages/shared/src/content/wildSites.ts`)
+
+Built places out in the wilds, three per planet, each with a level band, a guardian and its pack (member 0, the guardian, holds the chest's key: the chest's loot lands on the chest when it falls, rolled like a camp chest at the guardian's level), and a discovery: feet within the site's footprint + 10 m pay XP once per life (10 % of `xpToNext(band low)`, rounded to 5; 30 % in the first cut, see below) and add it to the map and the journal's Sites tab. Camp respawn (300 s). From each planet's easy site its landmark is in sight (under 300 m).
+
+| Site | Planet | Kind | Band | Guardian | Pack | Chest (coins · weapons · tonics · cosmetic) | Discovery XP |
+|---|---|---|---|---|---|---|---|
+| Bellwether Watch | Arcadia | watchtower (climb to the lookout, 6 m) | 2–3 | Linewyrm L3 | 2 Hopbit L2, 1 Sparkfly L3 | 25 · 0 · 1 | 15 |
+| Emberfall Keep | Arcadia | ruin | 4–5 | Pixel Lancer L5 | 1 Bomblet L4, 1 Hopbit L4, 1 Linewyrm L5 | 45 · 1 · 1 | 40 |
+| Skyhook Arch | Arcadia | landmark (24 m rock arch) | 6–7 | Cabinet Golem L7 | 2 Pixel Lancer L6, 2 Sparkfly L6, 1 Bomblet L7 | 80 · 1 · 2 · Voxel Visor 1/12 | 75 |
+| The Lantern Shrine | Hollowmere | shrine | 7–8 | Cantor L8 | 3 Bonewalker L7, 2 Marsh Wisp L7 | 70 · 0 · 1 · rare: Shepherd's Lantern 1/6 | 95 |
+| The Sunken Barrow | Hollowmere | cave you walk into | 9–11 | Crypt Sentinel L11 | 3 Bonewalker L10, 2 Bone Archer L9 | 120 · 1 · 2 | 135 |
+| The Hollow Elm | Hollowmere | landmark (37 m dead tree) | 12–13 | Crypt Sentinel L13 | 1 Cantor L12, 2 Bone Archer L12, 3 Gnawer L12 | 200 · 1 · 2 · Crowbeak Mask 1/12 | 210 |
+| Relay Mast Four | Meridian | watchtower (climb to the deck, 6 m) | 13–14 | Enforcer L14 | 3 Associate L13, 1 Collector L13 | 150 · 1 · 1 | 235 |
+| The Foreclosed Depot | Meridian | ruin | 15–17 | Compliance Officer L17 | 2 Enforcer L16, 3 Associate L15, 1 Auditor L16 | 260 · 1 · 2 | 290 |
+| The Long Haul wreck | Meridian | landmark (40 m freighter hull) | 19–20 | Compliance Officer L20 | 2 Enforcer L19, 2 Auditor L19, 1 Collector L20 | 420 · 2 · 2 · rare: Windlass Crossbow 1/6 | 415 |
+| Thistledown Mill (2026-11-23) | Arcadia | ruin (windmill) | 3–4 | Linewyrm L4 | 2 Hopbit L3, 1 Sparkfly L3 | 35 · 0 · 1 | 25 |
+| The Old Toll Hall (2026-11-23) | Arcadia | hall you walk into | 5–6 | Pixel Lancer L6 | 1 Bomblet L5, 1 Linewyrm L5, 2 Sparkfly L5 | 60 · 1 · 1 | 55 |
+| The Nine Stones (2026-11-23) | Hollowmere | shrine (stone circle) | 8–9 | Cantor L9 | 2 Bonewalker L8, 2 Marsh Wisp L8 | 95 · 0 · 1 | 115 |
+| The Weeping Crypt (2026-11-23) | Hollowmere | cave kind: a crypt hall you walk into | 10–12 | Crypt Sentinel L12 | 3 Bonewalker L10, 2 Gnawer L11 | 160 · 1 · 2 | 160 |
+| Pumpworks Nine (2026-11-23) | Meridian | ruin (pump station) | 14–15 | Enforcer L15 | 3 Associate L14, 1 Collector L14 | 200 · 1 · 1 | 260 |
+| Shelter Seventeen (2026-11-23) | Meridian | shelter you walk into | 17–19 | Compliance Officer L19 | 2 Enforcer L18, 2 Auditor L17 | 340 · 1 · 2 | 350 |
+| Stillwater Observatory (2026-11-23) | Lumen | domed hall you walk into | 7–8 | Cratermaw L8 | 2 Glimmerhop L7, 2 Dustmoth L7 | 80 · 1 · 1 | 95 |
+
+The seven of 2026-11-23 (lane worlds) stand in the emptiest stretches between pads (anchors between pad 0
+and a far pad, chosen for distance from every pad, site and camp) and were appended after the first ten,
+so those keep their places. With them on the route level 5 comes at 7.8 min and the cap at 74 min;
+every check is in band (`pnpm balance`).
+
+**On the route (`pnpm balance`, review 2026-11-13 finding 3).** The balance model's route does each site
+once at its band's lower level: the discovery, one clear of the guardian and its pack (each kill at the
+member's own level, no search between them) and the chest's coins (weapons and tonics not counted, like
+the camps'), plus 90 s for the trip. With them level 5 comes at 7.8 min and the cap at 78 min (86 without
+the sites); every check is in band. The first cut (discovery 30 % of a level, Bellwether with 4 Hopbits,
+Emberfall with 2 Bomblets and 3 Hopbits) put level 5 at 6.4 min (band 7–13) and level 11 at 2.3 times
+its neighbours (band ≤ 2): discovery is now a token on top of the fight, and the two easy Arcadia packs
+are smaller.
+
+| Site | Done at L | Discovery XP | Fight XP | Coins (chest + kills) | Minutes |
+|---|---:|---:|---:|---:|---:|
+| Bellwether Watch | 2 | 15 | 90 | 41 | 1.6 |
+| Emberfall Keep | 4 | 40 | 165 | 73 | 1.6 |
+| Skyhook Arch | 6 | 75 | 465 | 168 | 1.7 |
+| The Lantern Shrine | 7 | 95 | 275 | 110 | 1.6 |
+| The Sunken Barrow | 9 | 135 | 550 | 222 | 1.7 |
+| The Hollow Elm | 12 | 210 | 720 | 334 | 1.7 |
+| Relay Mast Four | 13 | 235 | 460 | 224 | 1.6 |
+| The Foreclosed Depot | 15 | 290 | 1,085 | 455 | 1.8 |
+| The Long Haul wreck | 19 | 415 | 1,180 | 630 | 1.8 |
+| Thistledown Mill | 3 | 25 | 105 | 52 | 1.6 |
+| The Old Toll Hall | 5 | 55 | 220 | 98 | 1.6 |
+| The Nine Stones | 8 | 115 | 255 | 128 | 1.6 |
+| The Weeping Crypt | 10 | 160 | 590 | 270 | 1.7 |
+| Pumpworks Nine | 14 | 260 | 490 | 280 | 1.7 |
+| Shelter Seventeen | 17 | 350 | 1,010 | 524 | 1.8 |
+| Stillwater Observatory | 7 | 95 | 380 | 154 | 1.6 |
+
+
+### 3.8 Lumen, Arcadia's moon (new, 2026-11-13, lane sky, issue #6): the Dustborn
+
+R 240 m, 12 pads (no outposts, shop, eggs or boss), levels 6–9, **gravity 4.5 m/s² (a quarter of the
+base 18)**: the same 6.6 m/s jump rises ~4.8 m and hangs ~2.9 s, and the server's jump envelope and
+fall damage use the body's pull (a drop hurts by its landing speed: 8 m of free fall here is 32 m).
+Reached through the moon portal across Dawnpad on Arcadia; Lumen's one portal goes back to Arcadia.
+No air: always clear, a black sky, Arcadia hanging still 36° up, about 20° across.
+
+| Area | Type | Enemy Lv | Spawns |
+|---|---|---|---|
+| Moonfall Pad (main pad, guide Surveyor Odile) | safe ring | – | none; 3 Glimmerhop L6 at 55 m |
+| the Hush | dry basin (mid of pads 3 and 7) | 7–9 | Glimmerhop packs of 3–5; Dustmoth pairs with 1–2 Glimmerhops |
+| wilds (density 0.22) | craters | 6–9 by distance | Glimmerhops 2–4, Dustmoth pairs, mixed |
+
+| Enemy | Tier | Lv | HP (HP1) | Attacks: damage at L1 (telegraph) | Behaviour | Pack | Drops |
+|---|---|---|---|---|---|---|---|
+| Glimmerhop | Regular | 6–9 | 64–78 (40) | Moon Leap 15 (0.8 s), a 9 m leap that lands in a 2 m circle; Nip 8 (0.5 s) | leaps in from range, then nips | 2–4 | coins; Small Tonic 1/10 |
+| Dustmoth | Regular | 6–9 | 42–51 (26) | Dust Spit 9 (0.6 s), 14 m/s bolt, chill 15% for 1.5 s | hovers 2.4 m up, keeps 9–14 m away | 2–3 | coins; grenade 1/25 |
+| Cratermaw | Elite | 8–9 | 350–372 (190) | Moonquake 24, 4.5 m ring + 4 m knockback (1.2 s); Maw 13 (0.6 s) | steadfast; guards the Quietfall Wreck | 1 | weapon 1/4 |
+
+Tonic on Lumen: Small Tonic 1/9. Planet cosmetic: Messenger's Winged Cap 1/150 (Arcadia's).
+
+| Site | Body | Kind | Band | Guardian | Pack | Chest | Discovery XP |
+|---|---|---|---|---|---|---|---|
+| The Quietfall Wreck | Lumen | landmark (the Long Haul hull prefab, broken across a crater) | 8–9 | Cratermaw L9 | 3 Glimmerhop L8, 2 Dustmoth L8 | 110 · 1 · 1 | 340 |
+
+Mission **L1 The Thing in the Wreck** (hunt, given by Lark on Arcadia, played on Lumen, rec. 6–9):
+the Cratermaw and 4 Glimmerhops; 650 XP, 110 coins, 1 Large Tonic.
+
+### 3.9 Scoria, the forge-world (new, 2026-11-23, lane planet, D-planet-1): the Kilnborn
+
+R 850 m, 12 pads (icosa), levels 8–16, base gravity. Reached through the ember portal on Portus'
+plaza (a plain ring on the paving, south-west of the pad); Scoria's portal home goes back to Portus.
+Black basalt plains over a lava level (lava is the body's water: about 15% of the surface), Mount
+Bellows (a 250 m volcano, its crater floor the Crucible Hearth, ~56 m across, ringed by a lava
+channel) 366 m from Anvil Rest, Crucible Lake (lava), Slagmere (a cooled glass lake, solid, 0.4 m
+over the lava), the Glasshorn Spires, two lava rivers (the Firerun, crossed dry by the Slag
+Causeway; the Cinder Vein). Every pad's ground stays above the lava out to 70 m (blending back by
+100 m), and Anvil Rest stands on a plateau level with its pad out to 44 m. Weather: ember-fall 45%,
+ash haze 30%, clear 25%; a low red sun; the sky glows red from below at night.
+
+**Lava** (server, `planet/lava.ts`, `world/lava.ts`): every 0.5 s, whoever has their feet in lava (on
+the ground there, or swimming in it) burns **12% of max HP a second wading, 22% swimming**;
+creatures burn 10% a second; **the Kilnborn (and Scoria's boss) are immune**. Safe zones protect as
+ever. The HUD edges the screen in ember light and says "You're in the lava"; a death in it is
+"Killed by the lava".
+
+| Area | Type | Enemy Lv | Spawns |
+|---|---|---|---|
+| Anvil Rest (main pad, guide Orla Clinker, shop The Cooling Rack, keeper Amos Tallow) | walled outpost, safe | – | none; 3 Slagling L8 at 66 m (33 m out of the north gate), 2 Kiln Hound L8 at 120 m (D-balance-10) |
+| Sootbough | petrified forest toward Crucible Lake | 8–12 | Slagling broods of 4–6; Kiln Hound pairs |
+| the Slag Causeway | the dry road over the Firerun | 10–14 | Kiln Hounds 2–3; a Glassback with 2–3 Slaglings |
+| Bellows' flank | the volcano's upper slopes over Anvil Rest | 14–16 | Glassbacks with Slaglings; Bellows Priests with hounds |
+| the Slagmere shore | round the glass lake | 11–13 | a Glassback with Slaglings; Kiln Hounds |
+| the Glasshorn Spires | obsidian spires (pads 1, 6, 7) | 12–15 | Bellows Priests with Slaglings; Kiln Hounds |
+| wilds (density 0.25, D-balance-10) | plains | 8–16 by distance | Slaglings 3–5, hounds 2–3, mixed broods |
+
+| Enemy | Tier | Lv | HP (HP1) | Attacks: damage at L1 (telegraph) | Behaviour | Pack | Drops |
+|---|---|---|---|---|---|---|---|
+| Slagling | Regular | 8–14 | 37–51 (20) | Slag Spatter 6 (0.5 s), a 3.5 m leap into a 1.4 m circle | **swarm**: a struck or alerted one rouses every Slagling within 24 m; coins ×0.5 | 4–7 | coins; Small Tonic 1/14 |
+| Kiln Hound | Regular | 9–15 | 86–118 (44) | Furnace Dash 11 (0.6 s), 14 m charge at 15 m/s; Sear Bite 8 (0.5 s) | **dash**: fast (6.8 m/s), howls before it engages | 2–3 | coins; Small Tonic 1/12 |
+| Glassback | Heavy | 10–16 | 187–252 (90), glass shell 146–196 (70) | Glass Ram 20 + 3 m knockback (1.0 s); Shard Spray 9, 3 m ring (0.6 s) | **armoured front**: frontal hits break its shell first; steadfast | 1–2 | coins; weapon 1/12 |
+| Bellows Priest | Regular | 11–16 | 84–106 (38) | Cinder Lob 13 ×2, 3 m circles that track until 0.5 s before (1.2 s); Ember Bolt 8 (0.6 s) | **ranged lob**: keeps 14–20 m, backs off inside 8 m | 1–2 | coins; Small Tonic 1/8, grenade 1/25 |
+
+Tonic on Scoria: Large Tonic 1/11. Planet cosmetic: Hard Hat 1/90 (Meridian's).
+
+Missions from Orla Clinker at Anvil Rest (docs/story BIBLE §5.1): **S1 Slag Clear** (hunt 8 Slaglings
+in Sootbough, rec. 8–11; 950 XP, 155 coins, 1 Large Tonic), **S2 The Cooling Hammer** (find the
+Forge-Scout's Hammer on the Slag Causeway, rec. 10–13; 1,350 XP, 210 coins), **S3 Over the Hearth**
+(reach the Vent Terrace on Bellows' crater rim, 8 m, rec. 12–15; 1,750 XP, 265 coins, 2 Large Tonics).
+
 ---
+
+### 3.9 Regions, ambient wildlife, the food chain and Granny Gust (new, 2026-11-14, lane wild, issues #7, #15, #2)
+
+**Regions (#7; code `packages/shared/src/planet/regions.ts`).** Every planet and the moon is cut into
+cells about 200 m apart (a jittered grid on the cube faces, nearest centre wins, borders wobbled by
+up to 45 m, looks blended over 28 m), each one region kind of its body; neighbouring cells take
+different kinds where possible, so a 500 m straight walk crosses at least two (tested: ≥ 95% of walks
+on each planet, ≥ 80% on the moon). Each kind pulls the ground colour, the grass's dryness and its
+flower drifts, and adds its own cosmetic undergrowth (walk-through kinds the planet already draws).
+
+| Body | Kinds (cells ≈ 96 / 216 / 384 / 24) |
+|---|---|
+| Arcadia | Clover Meadows (flowers ×1.8), Fernshade Wood (ferns, toadstools), Thistle Heath (straw, gorse), Sedge Marsh (wet teal ground) |
+| Hollowmere | Greyreed Fen (reeds), Inkwater Mire (ferns), Ashwood Barrens (bare grey), Glowcap Hollow (glowing fungi) |
+| Meridian | Cracked Flats, Pale Dunes (bare), Rust Steppe (scrub), Saltglass Pan (white, bare) |
+| Lumen | Dark Mare, Pale Uplands (no life) |
+
+**Ambient wildlife (#7; client-only, `apps/client/src/world/wildlife.ts`).** Four kinds per planet,
+none on Lumen or Portus: Arcadia Hedge Finch, Clover Kit, Lake Darter (fish rings), Lamplight Beetle
+(night); Hollowmere Fen Crow, Bog Hopper, Mere Eel, Ghost Moth (night); Meridian Dust Lark, Rock
+Skink, Brine Minnow, Ember Mite (night). Groups in 34 m world cells (32% hold one) within 85 m, gone
+past 115 m, drawn within 75 m, at most 18 groups and 110 animals. Birds lift at 7 m (13 m when you
+run, > 4.5 m/s) and land 4–7 s later further on; grazers keep 11 m off; fish rise every ~3 s and stop
+for 10 s when you wade within 4 m; insects drift and scatter within 2.5 m, only when night > 0.45.
+
+**Food chain (#15; `packages/shared/src/content/ecology.ts`, `apps/server/src/world/npc/ecology.ts`).**
+Woolbacks and Dusk Wolves in pack spawn points (no Golden Hopbit in them) follow one population per
+region cell; every other group (camps, beasts, bosses, eggs, arrival groups, Hopbits) keeps its timer.
+Per cell: capacity k = herd slots (min 4), kp = pack slots (min 1.5); a crowd raises k 25% per extra
+player (up to +75%). Per second: forage regrows 1/400·f(1−f) + 1/4000·(1−f), is eaten 1/600·(w/k)·f;
+Woolbacks are born 1/150·w·f·(1−w/k), starve 1/200 below forage 0.25; wolves kill 1/360·p·x/(x+0.5)
+(x = w/k) where no real pack is awake, breed 1/600 logistic toward kp·min(1, x/0.6), +0.1 per kill;
+both drift 1/600 toward the planet's mean, never stay under 15% (wanderers refill 1/300 of capacity per
+second) or over 140%. Model step 5 s. Settles at herds ≈ ¾ full, packs ≈ 9/10 (12 h test on all three
+planets); clearing a cell's wolves gives ≈ 20% more Woolbacks for ≈ 10 min; a wiped herd is back over
+half in 10 min. Near players: a herd spawns round(fill × slots) members, gains one about every 40 s
+while short, and once cleared comes back walking in from 22 m off, its countdown (120 s) running at
+fill/0.75 (max 1.5×) and stopped below fill 0.2. Calm wolves start a hunt about once per 50 s per wolf
+for a Woolback within 45 m; the pack runs it down (prey bolts within 14 m), gives up after 25 s, rests
+10 s after eating. Predator kills pay nobody. Counts are saved with the copy and run on while it is empty.
+
+**Granny Gust (#2; roaming mini-boss, Hollowmere, Whisper Fen; `apps/server/src/world/npc/granny.ts`).**
+Level 9, HP1 620, beast tier, 140 coins, weapon drop 1/2 (T2). Sight 45 m all round; roams at 3.2 m/s
+within 110 m of her spot; chases at 10.5 m/s (a sprint is 9). **Gale Dash**: charge, 0.9 s tell (a line
+of hers, then the red line), 16 m/s for 26 m, 15 damage, knockback 6, range 3–22 m, cooldown 2.2 s.
+**Cane Rap**: arc 100°, 2.2 m, 9 damage, 0.5 s tell. After 3 dashes she sits **winded 4.5 s** and takes
+×1.8 damage (×0.6 otherwise). Gives up on a target over 80 m away or out of reach for 5 s; after **45 s**
+of one chase with you alive she gives up on you (medal 22), and leaves you be 90 s. Regen is held for
+her quarry (REGEN.PAUSED_IN `miniboss`). Respawn: the beast timer (900 s).
+
+### 3.10 World events, open races and the duel ring (new, 2026-11-23, lane worlds)
+
+**World events** (`content/worldEvents.ts`, server `world/worldEvents.ts`). One scheduler per room on
+each body in `WORLD_EVENT_BODIES` (Arcadia, Hollowmere, Meridian: skyfall, surge, herd; Lumen and Scoria:
+skyfall, surge; Portus and any body without a row: none). The first event 90 s after a room opens, then one
+every 240–480 s after the last ends; one at a time. Each starts 45–85 m off a random wild site of the
+body, at that site's upper level, on dry ground (never in Scoria's lava), never within 60 m of a safe zone or within the arena
+radius + 40 m of the boss arena, never on a site's footprint.
+
+| Kind | Flow | Clocks | Paid to |
+|---|---|---|---|
+| Skyfall (Starcrate Fall, Lantern Coffer, Freight Pod Drop, Moonfall Shard, Cinder Coffer) | falls 20 s with a trail from 600 m up, lands with the body's 3–4 guards (captain at the event level, the rest one under) | gone after 300 s with nobody within 60 m (kept open while anyone is near), hard stop 900 s | everyone who hurt a guard (within 60 m) or stands within 30 m when the last guard falls |
+| Surge (Glitch Surge, Restless Night, Audit Sweep, Dust Surge, Slag Stir) | a 16 m ring waits; the first player in starts 4 waves, each `2 + 1 × players inside` (cap 8) of the body's wave creatures, the next 4 s after the last is cleared | gone after 300 s unstarted; failed when the ring is empty 15 s or past 300 s | all inside the ring at the end, and helpers within 24 m |
+| Herd (Woolback Migration) | 6 Woolbacks walk 170 m at 1.5 m/s with 3 Dusk Wolves 14 m behind; while any wolf lives one woolback falls every 13 s | failed below 3 woolbacks, done on arrival with 3+ (hard stop 360 s) | wolf hunters within 60 m and everyone within 30 m of the herd on arrival |
+
+Event creatures pay nothing per kill (no XP, coins, drops: `spawned.reason "event"`). Each paid player
+gets one share, saved on its own (a failed save is retried a few times, never paid twice), for the life that earned it: XP = share × XP from the level to the next (rounded to 5), coins = per-level × level.
+
+| Kind | XP share | Coins per level | Usual minutes (balance) | Level 3 / 7 / 9 / 13 / 17 |
+|---|---|---|---|---|
+| Skyfall | 0.60 | 6 | 3.5 | 155 / 555 / 810 / 1,405 / 2,105 XP |
+| Surge | 0.70 | 7 | 4 | 180 / 650 / 945 / 1,640 / 2,455 XP |
+| Herd | 0.65 | 6 | 4 | 170 / 600 / 880 / 1,525 / 2,280 XP |
+
+`pnpm balance` (`event.<kind>.rate`) holds a share per usual minute at 0.5–2× the best farming XP per
+minute at every level an event runs at (lowest 0.52, highest 1.74 after the 2026-11-23 integration). An event comes once every 4–8
+minutes per world copy, so the route's XP per hour stays in band.
+
+**Open races** (`content/races.ts`, server `world/races.ts`). One standing ring course per body:
+Brightfield Loop (Arcadia, beside pad 3), Fenrunner's Round (Hollowmere, pad 2), Salt Mile (Meridian,
+pad 6), Low-G Lap (Lumen, pad 1), Cinder Lap (Scoria, pad 2; 2026-11-23 integration). Each: a start
+ring 26 m from the pad, 9 rings round a 45–65 m loop (Cinder Lap 45 m, on a basalt shelf at least 3.8 m
+above the lava and dry 6 m either side), a finish ring 9 m beside the start (10 rings), radius 4.5 m
+(Lumen 5 m), called off after 150 s (Salt Mile 160 s, Cinder Lap 140 s). Judged like the race missions (`ringJudge.ts`). No reward but the clock: a
+person's best per course is saved (`race_time`, migration 15) and the top 10 shown at the start line;
+agents, test accounts, load bots and an admin's sandbox run but never rank. Being put somewhere by the server
+(a teleport, fast travel) mid-run ends it ("moved"); a Skipstep counts along its own path. Every world copy's
+board reads the saved times again when another copy saves a best or a ban changes, and at least every 30 s.
+The session board shows this copy's 5 fastest.
+
+**Duel ring** (`content/duels.ts`, server `world/duels.ts`). In Portus at town (−15, −23), radius 7 m.
+Exactly two players in the ring get an offer (20 s); both accept (**]** accepts, **[** declines: keys of
+their own, apart from the party invite's Y / N; each answer names its offer and counts only before the
+deadline with both still in the ring) → both healed, 3 s countdown, fight (90 s, then a draw). From the
+countdown on, a targeted Patchkit doesn't cross the duel's line: nobody outside heals a duellist and a
+duellist heals nobody outside, checked when the channel starts and when it lands. A blow that would kill knocks out (1 HP) and ends it; walking more than 1.5 m out
+of the ring or leaving forfeits. Both are healed and safe at once after; nothing drops, nobody dies.
+Wins this session on the board beside the ring (8 names).
 
 ## 4. Bosses
 
@@ -751,6 +1034,28 @@ All 9 lines total **289 characters**. ElevenLabs Voice Design (one original voic
 
 ---
 
+### 4.5 The Kilnwright, Scoria (foundry engine, level 16; D-planet-5, docs/story BIBLE §4)
+
+The Crucible Hearth: Mount Bellows' flat crater floor (~56 m across, engagement radius 26 m) ringed by
+the lava channel (it burns, §3.9). Shared rules as §4.1: HP₂ **24,000** (+35% per player past 2, up to
+8), 30 s empty reset, armour **25%** except while **Quenched**. **Cold Quench** (plates): two Sluice
+Valves 30 m apart on the floor, both held 3 s → Quenched 8 s (kneels, Crucible Core open ×1.5), valves
+lock 14 s; anti-solo regen 0.25%/s after 45 s without a Quench.
+
+| Phase | HP | Attacks (fixed damage, telegraph) |
+|---|---|---|
+| P1 Stoking | 100–60% | Ladle Slam 85, 14 × 5 m line + 4 m knockback (1.1 s); Cinder Spray 5 × 26 bolts (0.8 s); Slag Pool 3 × 50, 3 m circles + 30% slow 2 s (1.2 s) |
+| P2 The Pour | 60–25% | + Slag Pour (split) 300 true damage, 4.5 m, every 22 s (2.0 s); Bellows Exhale 90° 20 m, 25 per 0.5 s × 4 (1.1 s); Kiln Shift: 3 Slaglings L14 every 28 s |
+| P3 White Heat | < 25% | Slag Pour every 18 s; Tongs Sweep 80, 7 m ring + 5 m knockback (1.1 s); no Kiln Shift |
+
+Loot (each eligible player): 400 coins, 3,600 XP, a random T3 weapon, 2 Large Tonics; 1/3 an extra T2
+weapon. Cover: six Ingot Stacks (750 HP, heavy hits or the boss's own; they block Cinder Spray and
+Bellows Exhale) and three Slag Pylons (1,000 HP; a broken one topples its mould: 100 to players in the
+line, 1,500 and a 3 s stagger with the core open on the Kilnwright). In P3 Ladle Slam strikes a second
+time down the same line 0.7 s later. Not yet in: the cosmetic rolls (Slagplate Apron, Damper Visor,
+Crucible Pack: no models yet). The model stands 10.5 m (the bible's 6.5 m scaled up to read from the
+arena's edge, lead review 2026-12-01).
+
 ## 5. Missions (3 per planet, from the guide NPC at the main pad) (new)
 
 Rules (new):
@@ -778,7 +1083,8 @@ first ring), `defend` (E lights a beacon; hold its ring while waves arrive; outs
 the grace the attempt fails) and `collect` (walk over every piece; optionally timed from the first). Failing
 (time, death, leaving the ring, a dropped connection) ends the attempt; the mission stays accepted, so you try again. Waves pay nothing
 and belong to their runner: they come straight for the defender (sensed through cover within 60 m), never target or hurt
-anyone else, and nobody else's hits land on them.
+anyone else, and nobody else's hits land on them. A room holds at most 18 wave creatures (all defenders together):
+when a wave doesn't fit, the rest rise as space frees up and the hold clock waits meanwhile (the strip says so).
 
 | # | Planet / giver | Type | Name | Exact objective | Rec. Lv | Reward | Routes the player toward |
 |---|---|---|---|---|---|---|---|
@@ -830,6 +1136,75 @@ Her lines: "Three gleams of the first light, one on each world. The vault rememb
 opens for you." · "The vault hums when you come near. It can feel what you carry. Bring the rest." · "All
 three. Go on, the vault is listening." · "The vault knows your face now. Win them again in another life and
 it will open again."
+
+
+### 5.2 Mission chains: the writer's story (2026-11-23, lane story-build; code `packages/shared/src/content/chains.ts`, `storyMissions.ts`, `storyWorld.ts`; script `docs/story/`)
+
+Rules:
+- A chain step is a mission with `chain`, `step` and `requires`. The step's giver refuses it (`denied {reason: "requires", needs}`) until the step it requires is done **in this life**; like every mission it resets on rebirth, so a new life starts each chain over. Steps are saved with the character like other missions.
+- A step can be given by a character on another world than the one it is played on (Maren Kettle and Bramwell Holt in Portus, like Sela's trials), and a chain can hand off between givers (the main quest: Bramwell → Tomas Kerr on Lumen → Bramwell → Nadia Pelham on Meridian).
+- **The Draft of First Light** is the main quest. A player who finishes the tutorial is pointed at Bramwell Holt (end card arrow, compass, map) until its first step is taken, then at the Arcadia portal. The journal's **Story** tab shows every chain with its steps (done, on it, open, locked, or waiting for a world that isn't open yet) and who gives the next one where. Finishing a step shows a story moment with the giver's completion line (spoken by them) and who gives the next step where.
+- A story character with a step you can take now has a gold marker over their head. Pressing E at one: the offer of that step, else the progress line of the step you're on, else the after line of the last one you finished, else an idle line. Characters who give nothing still talk.
+
+| # | Chain · step | Giver (where) | Played on | Type | Name | Objective | Rec. Lv | Reward |
+|---|---|---|---|---|---|---|---|---|
+| P1 | The Cracked Arch · 1/4 | Maren Kettle (Portus) | Arcadia | collect | Dew-Cut Quartz | 5 quartz chips on Glasswater Lake's south meadow shore (untimed) | 2–5 | 70 XP (was 150; 40 at a quarter), 50 coins |
+| P2 | The Cracked Arch · 2/4 | Maren Kettle (Portus) | Hollowmere | find | Fen-Silt Putty | The tin of bog-silt on the path down to the Fen jetty | 7–10 | 190 XP (was 750), 130 coins |
+| P4 | The Cracked Arch · 4/4 | Maren Kettle (Portus) | Meridian | defend | A Borrowed Spark | Annealing beacon on Brinewater Lake's shore, 14 m ring, 60 s (10 s grace); waves at L14: 2 Associates at 2 s, 2 Collectors at 22 s, 2 Associates and an Enforcer at 42 s | 13–16 | 550 XP (was 2,200), 320 coins, 2 Large Tonics |
+| AC1 | The Singing Bricks · 1/3 | Rowan Bale (Dawnpad) | Arcadia | hunt | Stone-Eaters | Kill 5 Sparkflies in Pinewhistle Wood | 2–4 | 30 XP (was 110), 40 coins, 2 Small Tonics |
+| AC2 | The Singing Bricks · 2/3 | Rowan Bale | Arcadia | find | The Plumb-Cube | The Surveyor's Plumb-Cube in the rubble on Highscore Hill's west slope | 4–6 | 85 XP (was 240; 60 at a quarter), 70 coins |
+| AC3 | The Singing Bricks · 3/3 | Rowan Bale | Arcadia | defend | Hold the Wall | Boundary lantern 55 m from Blockyard Camp, 14 m ring, 60 s; waves at L6: 3 Hopbits at 2 s, 2 Sparkflies at 22 s, a Pixel Lancer and 2 Hopbits at 42 s | 5–7 | 165 XP (was 380; 95 at a quarter), 100 coins, 1 Large Tonic |
+| HM1 | The Unrung Note · 1/3 | Maud Corbel (Lanternfall) | Hollowmere | collect | Cracked Clappers | 5 bronze clappers across Whisper Fen (untimed) | 6–9 | 235 XP (was 650; 165 at a quarter), 115 coins |
+| HM2 | The Unrung Note · 2/3 | Maud Corbel | Hollowmere | hunt | Dampening the Choir | Kill 6 Bonewalkers (anywhere on Hollowmere) and 2 Bone Archers at Saint Orrin's ruin | 8–11 | 230 XP (was 920), 155 coins, 1 Large Tonic |
+| HM3 | The Unrung Note · 3/3 | Maud Corbel | Hollowmere | reach | The Low Pitch | The 8 m trigger at the ruined choir-arch on Mourning Mere's shore (new place `choir_arch`) | 10–13 | 300 XP (was 1,200), 195 coins |
+| LM1 | Dead Weight · 1/3 | Tomas Kerr (Moonfall Pad) | Lumen | collect | Scattered Ballast | 6 hull-plates 22–30 m round Moonfall Pad, within 150 s of the first | 6–8 | 225 XP (was 550; 140 at a quarter), 100 coins |
+| LM2 | Dead Weight · 2/3 | Tomas Kerr | Lumen | race | Low-G Relay | 7 rings on a 55 m loop round the Hush (~345 m), in order, within 70 s of ring 1 | 7–9 | 175 XP (was 700), 125 coins |
+| LM3 | Dead Weight · 3/3 | Tomas Kerr | Lumen | hunt | Clear the Hold | Kill 5 Dustmoths and 4 Glimmerhops (the pointer leads to the Quietfall Wreck) | 8–9 | 215 XP (was 850), 145 coins, 1 Large Tonic |
+| MR1 | Off the Ledger · 1/4 | Nadia Pelham (Waystation Nine) | Meridian | hunt | Line Inspection | Kill 6 Associates and 2 Collectors in the Cinder Canyons | 12–15 | 465 XP (was 1,850), 280 coins |
+| MR2 | Off the Ledger · 2/4 | Nadia Pelham | Meridian | collect | Unfiled Requisitions | 6 relay-cards 30–50 m round the Foreclosed Depot, within 180 s of the first | 14–17 | 590 XP (was 2,350), 345 coins |
+| MR3 | Off the Ledger · 3/4 | Nadia Pelham | Meridian | find | The Siphon Blueprint | The copper routing-ledger at the foot of the Chrome Spires (Waystation side) | 15–18 | 665 XP (was 2,650), 380 coins, 2 Large Tonics |
+| MR4 | Off the Ledger · 4/4 | Nadia Pelham | Meridian | defend | Void the Invoice | Jammer beacon on the Glasspan Salt Flats, 14 m ring, 75 s; waves at L17: 3 Associates at 2 s, 2 Auditors at 22 s, an Enforcer and 2 Associates at 42 s, a Compliance Officer and 2 Collectors at 58 s | 16–19 | 750 XP (was 3,000), 430 coins, 2 Large Tonics |
+| XW1 | The Draft of First Light · 1/7 | Bramwell Holt (Portus) | Arcadia | find | The Scorched Margin | The Brass Survey Pin in the clover 33 m west of the lone oak | 3–6 | 60 XP (was 220; 55 at a quarter), 65 coins |
+| XW2 | The Draft of First Light · 2/7 | Tomas Kerr (Lumen) | Lumen | reach | What Ticks in the Hush | The 10 m trigger at the centre of the Hush | 6–9 | 165 XP (was 650), 115 coins, 1 Large Tonic |
+| XW3 | The Draft of First Light · 3/7 | Bramwell Holt (Portus) | Hollowmere | find | The Borrowed Bell | The Foundry Tuning-Plate on the Tolling Tower's hill, 15 m below its top | 8–11 | 240 XP (was 950), 160 coins |
+| XW5 | The Draft of First Light · 5/7 | Bramwell Holt (Portus) | Meridian | hunt | The Siphon Trunk | Kill 4 Auditors on The Last Billboard mesa and 2 Enforcers under the Chrome Spires | 13–16 | 525 XP (was 2,100), 310 coins |
+| XW6 | The Draft of First Light · 6/7 | Nadia Pelham (Meridian) | Meridian | race | The Original Invoice | 8 breaker-rings in a line down the Cinder Canyons (~315 m), in order, within 85 s of ring 1 | 14–17 | 625 XP (was 2,500), 365 coins, 2 Large Tonics |
+| P3 | The Cracked Arch · 3/4 | Maren Kettle (Portus) | Scoria | collect | Cold Black Glass | 6 obsidian slivers on a 40 m circle across Slagmere, within 180 s of the first | 10–13 | 365 XP (was 1,450), 225 coins |
+| XW4 | The Draft of First Light · 4/7 | Bramwell Holt (Portus) | Scoria | collect | Follow the Heat | 5 signal-spikes on the Glasshorn Spires' flanks (40–65 m from the peak), within 180 s of the first | 10–13 | 375 XP (was 1,500), 230 coins |
+| XW7 | The Draft of First Light · 7/7 | Bramwell Holt (Portus) | Scoria | defend | Steady the Draft | The Relief Beacon on Mount Bellows' shoulder 80 m below the Vent Terrace, 14 m ring, 90 s; waves at L15: 3 Slaglings and a Kiln Hound at 2 s, 2 Kiln Hounds and a Bellows Priest at 24 s, 2 Glassbacks and a Bellows Priest at 48 s, 2 Kiln Hounds and 2 Bellows Priests at 70 s | 14–16 | 700 XP (was 2,800), 450 coins, 3 Large Tonics |
+| SC1 | The Maker's Stamp · 1/4 | Marta Braze (Anvil Rest) | Scoria | find | The First Rubbing | The stamped cast-plate at the Glasshorn Spires' foot (Anvil Rest side) | 9–12 | 275 XP (was 1,100), 175 coins |
+| SC2 | The Maker's Stamp · 2/4 | Marta Braze | Scoria | hunt | Stoked to Burst | Kill 4 Kiln Hounds and 2 Glassbacks on the Slag Causeway | 10–13 | 365 XP (was 1,450), 225 coins, 1 Large Tonic |
+| SC3 | The Maker's Stamp · 3/4 | Marta Braze | Scoria | race | The Ember Run | 8 rings on a 48 m loop round Slagmere (~300 m), in order, within 80 s of ring 1 | 11–14 | 415 XP (was 1,650), 250 coins |
+| SC4 | The Maker's Stamp · 4/4 | Marta Braze | Scoria | defend | Read the Mould | Survey brazier on Crucible Lake's north shore, 14 m ring, 75 s; waves at L14: 3 Slaglings at 2 s, 2 Kiln Hounds at 20 s, a Glassback and a Bellows Priest at 40 s, 2 Kiln Hounds and a Bellows Priest at 58 s | 13–16 | 540 XP (was 2,150), 320 coins, 2 Large Tonics |
+
+The story on Scoria (2026-12-01): P3, XW4, XW7 and The Maker's Stamp (SC1–SC4) above; Orla Clinker's S1–S3 (§5, the planet lane's) speak the script's accept, progress, complete and after lines. P4 requires P3 and XW5 requires XW4; no step waits for a world. The main quest's finale points down to **the Kilnwright** (its epilogue, said in XW7's moment and the journal): "The Kilnwright still hammers in the Crucible Hearth below the Vent Terrace. Bring a crew."
+
+**Totals (D-balance-11, superseding D-balance-9's flat scale; D-balance-9 superseded D-story-4):** the 28 story steps pay **9,590 XP and 5,870 coins per life** (the 21 off Scoria 6,555 XP and 3,995 coins, the 7 on it 3,035 and 1,875); all 46 missions **29,230 XP and 9,005 coins**. The script's XP (37,070 for the story, 56,710 for all 46, against 33,570 XP from level 1 to the cap, §1.1) is scaled by 0.25 and rounded to 5; coins and items are the script's. `pnpm balance` now runs two players (`tools/balance/model.ts` `ROUTES`): one who skips the story (the nine guide missions and the wild sites) and one who also does every chain step from the low end of its recommended range (never before the step it requires). Missions take time on both routes: a hunt is its kills; anything else 90 s out from the giver and then its task (a defend its hold, a race or timed collect 0.6 of its limit, an untimed collect 20 s a piece). With the script's XP the story player reached the cap at 87.5 min with six steps still to do (SC4, MR2, XW6, XW7, MR3, MR4: 15,450 of the story's XP landing at the cap, where it counts for nothing). With a quarter, the largest round scale at which no step's XP lands at the cap, the story player reaches level 5 at 13.3 min and the cap at 112 min with MR4 the step that takes it there; the missions it does (the guides' 10,280 and the story's 9,305) are 58% of the XP to the cap. The player who skips the story reaches level 5 at 10.6 min and the cap at 76 min.
+
+**The farming floor (D-balance-11):** each step pays at least **0.38 ×** what farming the best area for the level the story player does it at pays in the step's minutes (its turn-in plus a hunt's kills; `pnpm balance` `xp.story.floor`), and never less than D-balance-9's quarter. Six early steps sat under the floor at a quarter and are raised to the smallest multiple of 5 that meets it: P1 40 → 70, XW1 55 → 60, AC2 60 → 85, AC3 95 → 165, HM1 165 → 235, LM1 140 → 225 (+285 XP). Every other step keeps its quarter. The late steps can't rise: the story player never farms (the nine guides and the twenty wild sites already pay it 24,250 XP, 72% of the 33,570 to the cap), so every XP added to a step is one more XP past the cap. The quarter already left 3,055 XP there (two wild sites done at the cap) and 0.27 puts MR4 at it; the story player's XP past the cap is held at ≤ 3,360 (`xp.story.wasted`), and the floor's 285 XP take it to 3,340. With it the story player reaches level 5 at 13.3 min and the cap at 112.3 min (MR4 takes it there), its missions are 59% of the XP to the cap, and the lowest step (AC2, AC3, HM1) pays 0.38 of its farming against 0.22 before (P1, AC3); the player who skips the story is unchanged (10.6 and 75.9 min).
+
+| Chain | Steps | XP before | XP now | Coins |
+|---|---|---:|---:|---:|
+| The Cracked Arch (Maren Kettle) | P1–P4 | 4,550 | 1,175 | 725 |
+| The Singing Bricks (Rowan Bale) | AC1–AC3 | 730 | 280 | 210 |
+| The Unrung Note (Maud Corbel) | HM1–HM3 | 2,770 | 765 | 465 |
+| Dead Weight (Tomas Kerr) | LM1–LM3 | 2,100 | 615 | 370 |
+| Off the Ledger (Nadia Pelham) | MR1–MR4 | 9,850 | 2,470 | 1,435 |
+| The Draft of First Light (main quest) | XW1–XW7 | 10,720 | 2,690 | 1,695 |
+| The Maker's Stamp (Marta Braze) | SC1–SC4 | 6,350 | 1,595 | 970 |
+| **All 28 steps** | | **37,070** | **9,590** | **5,870** |
+
+**Changes from the script, each the smallest that keeps the beat** (the script: `docs/story/missions.json`):
+- XW7: the Vent Terrace is 60 m from the Crucible Hearth's centre, inside the Kilnwright's reach and well within the 100 m every trial site keeps beyond a boss arena, so the Relief Beacon stands on Mount Bellows' shoulder 80 m below the terrace toward Anvil Rest; the objective says so ("below the Vent Terrace"), the spoken lines still say "Vent Terrace". Its waves are L15 (the step's 14–16).
+- SC4's brazier is on Crucible Lake's north shore 110 m from its centre (the lake is lava); SC1's plate is at the Glasshorn Spires' foot 78 m from the peak toward Anvil Rest; P3's slivers and SC3's rings are on Slagmere's cooled glass (dry ground, no lava within 4 m); XW4's spikes on the spires' flanks.
+- P2's tin, XW1's pin and AC2's cube would sit within 30 m of an Easter-egg part (the ghost ferry at the Fen jetty, the burrow at the lone oak, the riddle cabinet on Highscore Hill): moved to 33–36 m away on the side toward the pad, objectives reworded ("on the path down to the Fen jetty", "in the clover west of the lone oak", "on Highscore Hill's west slope"); the spoken lines are unchanged.
+- HM2: Saint Orrin's camp holds 3 Bonewalkers (a camp respawns in 300 s), so the 6 Bonewalkers count anywhere on Hollowmere; the 2 Bone Archers still count only at the ruin.
+- XW5: no Enforcer spawns on The Last Billboard mesa (only Auditors), so its 2 Enforcers count in the Chrome Spires / Oversight Lobby area; the 4 Auditors still count on the mesa.
+- LM3 counts Dustmoths and Glimmerhops anywhere on Lumen and points to the Quietfall Wreck (a wild site, not a spawn area), like L1.
+- XW3's plate "at the base of the Tolling Tower" sits 15 m from the tower's top on its hill (the tower top is the place's centre, H3's reach).
+- HM3's "ruined choir-arch" is a new place on a dry rise of Mourning Mere's shore (the mere's centre is water), 105 m out toward Lanternfall.
+- The defend beacons' 14 m rings and the waves' levels (AC3 L6, P4 L14, MR4 L17: each step's recommended low end) are the trials' (§5); the script gave no wave level.
+- MR2's relay-cards sit 30–50 m round the Foreclosed Depot wild site, placed from the Cinder Canyons' centre (checked against the site's position in `story.test.ts`).
 
 ---
 
@@ -893,6 +1268,8 @@ since the last rebirth; "account" means cumulative.
 | 19 | With Friends Like These | joke | Be killed by a member of your current party | account | Trusting |
 | 20 | Own Goal | joke | Die to your own Comet rocket, Scrapburst or Emberglass splash | account | Self-Starter |
 | 21 | The Three Gleams | feat | Win all three trials of the Three Gleams in one life and open the Gleam Vault (§5.1) | life (earned once per account) | Gleamkeeper |
+| 22 | Not Today, Nana | survival | Survive one of Granny Gust's chases on Hollowmere: 45 s in her sights without falling (§3.9) | account | Light on My Feet |
+| 23 | Grounded | feat | Be loot-eligible on a Granny Gust kill (§3.9) | account | Gust Breaker |
 | H1–H9 | the original 9 egg medals in §6 | hidden | Claim that egg's item | account | same as the medal name |
 | H10 | Tended the Dawn | hidden | Claim the Dewdial Crown | account | Dawn Tender |
 | H11 | Kept the Wicks | hidden | Claim the Wickfloat Mantle | account | Wick Keeper |
@@ -1036,6 +1413,7 @@ spell numbers are in §2.7). Magic pips: Hexwick 5, Hinoko 4, Kappa 3, Unit 7 2,
 | Kappa | 1.00 (100 / 290) | 6.24 / 9.36 | 1.0 s | 1.00 | Balanced, Best dodge | crowd clear, evasion |
 | Unit 7 | 1.00 (100 / 290) | 6 / 9 | 1.25 s | 0.95 | Steady aim, Slow roll | duels (the reference body; pays with the roll, crowd clear and spell power) |
 | Hinoko | 0.88 (88 / 255) | 6.6 / 9.9 | 1.1 s | 1.05 | Fast, Fragile | mobility |
+| Traveller (#80) | 1.00 (100 / 290) | 6 / 9 | 1.2 s | 1.00 | Plain, Build it up | none by design: the base numbers, built up through the tree (#81); Brother Ash's body until it has its own |
 
 The calls made for issue #9's open questions (the owner hasn't answered; D-balance-4): (1) max HP, run/sprint
 and dodge cooldown vary (no stamina exists; carry slots, jump and fall damage stay shared); (2) a light layer,
@@ -1059,6 +1437,60 @@ leads at least one role and none leads all, and that no starter duel is more lop
 | Touch look | 0.0058 rad per px at sensitivity 1 (the mouse sensitivity setting scales it) |
 
 ---
+
+### 8.7 Residents who talk (#82, D-agents-3; code `packages/shared/src/content/residentLines.ts`, `apps/server/src/world/residentSpeech.ts`, `tools/agent/resident-talk.ts`)
+
+| Number | Value |
+| --- | --- |
+| A resident line is heard within | 30 m (speech bubble; a subtitle too for the person it answers) |
+| Lines per speaker | one every 2 s, at most 12 a minute (agents only) |
+| A resident greets a person within | 6 m, once per person every 5 min (greeting, then what it is doing) |
+| It answers phrase-wheel lines said within | 15 m; the nearest resident answers, the rest stay quiet |
+| Between two lines of one answer | 2.6 s |
+| Bubble time | 2.5 s + 45 ms per character, at most 9 s |
+| Lines | 12 voices, one per resident of the cast (2026-11-13; a resident in another role, and names past the cast, speak with the role's: the first four), 9 topics, 186 lines, each at most 140 characters; lines without slots are also spoken aloud (§8.8) |
+| Model brain defaults | one call per 6 s at most (whole run), 120 calls and 100,000 tokens per rolling hour, 80 output tokens, 8 s timeout |
+
+### 8.8 Spoken lines and music (2026-11-13, D-voice-1–4; code `packages/shared/src/content/dialogue.ts`, `apps/client/src/audio/speech.ts`, `game/npcTalk.ts`, `audio/music.ts`, `tools/voice`)
+
+| Number | Value |
+| --- | --- |
+| Spoken lines | 497: guides, Sela, four shopkeepers (greet, farewell, idle), 15 mission offers, Sela's 5, 9 boss lines, residents' slot-free lines; since 2026-11-23 (§5.2, §8.9) the story cast's 55 idle lines, the 21 story steps' offers and their 84 accept / progress / complete / after lines, and 12 resident rumours; Scoria's (planet lane: Orla Clinker, Amos Tallow, S1–S3, the Kilnwright); since 2026-12-01 the story on Scoria: Marta, Kester and Ruth's 15 idle lines, the 7 Scoria steps' offers and 28 other lines, and Orla's 12 S1–S3 lines (accept / progress / complete / after). 3,077,370 bytes in all as 9 kbps Opus (D-integration-2) |
+| Recording | Kokoro-82M v1.0, mono 24 kHz MP3 at 24 kbps, levelled to −17 LUFS under a −1.5 dBFS limiter (lowered when the encoder overshoots); about 3.2 MB in all. Measured 2026-11-14 (`tools/voice/check.ts`): 1.9–7.8 s (median 4.1), −18.7 to −17.3 LUFS (median −17.9), peaks −5.0 to −1.0 dBFS, pauses inside at most 1.2 s (Nell's cut to 0.55 s) |
+| Speech is heard | from the speaker's head (1.6 m), full level within 3 m, fading out by 45 m (inverse rolloff 1.4); bosses everywhere |
+| Music under speech | about −6 dB while a line plays, back over 0.5 s |
+| Subtitle time | shown at once for the recording + 0.9 s, at least 2.5 s + 45 ms per character, at most 9 s; held again when the recording starts, for its length + 0.9 s (D-voice-fix-1); text only: the reading time |
+| Decoded speech cache | 32 MiB, least recently used out first, never a line that is playing (D-voice-fix-2) |
+| Music scheduling | 250 ms ahead on a 50 ms timer; a late tick skips what went by, at most 24 sources a tick (D-voice-fix-3) |
+| Idle remarks | the nearest character 3.5–12 m away, not before 6 s on a body, each character at most every 50 s, anyone at most every 18 s, never with a panel open |
+| Voices volume | default 90 % (Settings → Audio); Subtitles on by default |
+| Music combat layer | in when you hit something or something hits you, out 5 s after the last hit (fades over about 1 s) |
+| Music night variant | follows the sky's night factor: pad cutoff −45 %, theme an octave lower and 35 % softer, arpeggio −60 %, high bells |
+
+### 8.9 The story cast (2026-11-23, lane story-build; code `packages/shared/src/content/storyWorld.ts`, `dialogue.ts` STORY_CAST, client `apps/client/src/world/storyCast.ts`; script `docs/story/characters.json`)
+
+Fourteen characters, each inside the safe ring where the script puts them, on clear floor ≥ 8 m from the pad centre, off paths and stalls, ≥ 7 m from portals and ≥ 4 m from every other character and object you use (checked in `packages/shared/src/content/story.test.ts`). Each wears the shared humanoid rig with a palette, a starter body, catalogue cosmetics and one prop of primitives; the label's second line is their role. E talks (§5.2); five idle lines each (the nearest within 12 m says one now and then, §8.8). Voices: `tools/voice/cast.ts`, each unlike whoever stands near them.
+
+| Character | Where (place: east, north m) | Look: palette · body · wears · prop | Voice (Kokoro) | Gives |
+|---|---|---|---|---|
+| Bramwell Holt, Keeper of the Hall of Firsts | Portus Plaza −16, −7 (steps of the Hall) | Ivory · Hexwick · brass loupe on the brow | bm_george + bm_lewis, 0.98 | The Draft of First Light 1, 3, 5 |
+| Maren Kettle, Portal Glazier | Portus Plaza −20.4, 12.3 (Hollowmere portal court) | Ember · Hexwick · a pane of teal glass | af_jessica, 1.05 | The Cracked Arch |
+| Davy Calkin, Harbour Bell-Runner | Portus Plaza 21.3, 10.8 (toward the East Gate) | Sand · Hinoko · Woolly Beanie, canvas messenger bag | am_michael + am_puck, 1.14 | — |
+| Rowan Bale, Fence-Mender | Dawnpad 22.7, 16.5 (wall toward Clover Fields) | Moss · Kappa · wooden mallet | am_onyx + am_fenrir, 0.88 | The Singing Bricks |
+| Pippa Fallow, Woolback Dyer and Kite-Tailor | Dawnpad −6.3, −12.2 (by the Trading Post) | Ivory · Hinoko · marigold-and-indigo kite on her back | af_river, 1.02 | — |
+| Maud Corbel, Bell-Tuner | Lanternfall 9, −4 (near Sexton Mabry) | Dusk · Hexwick · bronze tuning fork | bf_alice + bf_lily, 0.94 | The Unrung Note |
+| Gideon Rush, Retired Fen-Boatman | Lanternfall −30.7, −22.3 (Whisper Fen side) | Sand · Brother Ash · Wide Straw Hat, punting-pole with a brass hook | bm_daniel + am_fenrir, 0.90 | — |
+| Tomas Kerr, Salvage Mechanic | Moonfall Pad −4, −9 (near Odile) | Ivory · Unit 7 Scout · heavy wrench | am_eric + am_onyx, 1.00 | Dead Weight; The Draft of First Light 2 |
+| Vera Halstead, Sky-Counter | Moonfall Pad 8, 7 (the rim, watching Arcadia) | Midnight · Hexwick · brass quadrant | af_nova, 0.92 | — |
+| Nadia Pelham, Former Oversight Line-Auditor | Waystation Nine −18.5, 9 (behind Waystation Supply) | Midnight · Hexwick (a woman in a stripped slate jacket; Unit 7's armour until 2026-12-01) · steel clipboard | af_alloy, 1.05 | Off the Ledger; The Draft of First Light 6 |
+| Harlan Croft, Salt-Hauler | Waystation Nine −12, −5.5 (pad rim) | Sand · Brother Ash · amber twin-lens goggles | am_fenrir + am_echo, 0.88 | — |
+| Marta Braze, Foundry Scholar | Anvil Rest −13.1, 3.6 (by the Forge Hall) | Ember · Hinoko · a leather tube of rubbing-paper on her back | af_kore + af_jessica, 1.10 | The Maker's Stamp |
+| Kester Shale, Obsidian Harvester | Anvil Rest −18, 21 (toward Slagmere, beside the north gate) | Dusk · Hinoko · a shard of black core-glass | am_liam + am_echo, 0.90 | — |
+| Ruth Sinter, Heat-Watcher | Anvil Rest −18, −21 (the rim over Crucible Lake, beside the south gate) | Ivory · Brother Ash · a brass pressure-whistle | bf_emma + bf_isabella, 1.00 | — |
+
+On Scoria, Orla Clinker (the guide) and Amos Tallow (the Cooling Rack) are the planet lane's (D-planet-1); Marta, Kester and Ruth are the story's.
+
+**Portus rumours:** the script's eight rumours are resident lines on a new `rumour` topic (residentLines.ts STORY_RUMOURS; one per resident voice, the first four twice). In Portus a resident's greeting is followed half the time by a rumour instead of what it is doing (`tools/agent/resident-talk.ts`).
 
 ## 9. Asset sources
 
@@ -1116,7 +1548,9 @@ not a trademark search.
 | Group | Names | Result |
 |---|---|---|
 | Decided (D) | FIRSTLIGHT, Portus, Arcadia, Hollowmere, Meridian, Hall of Firsts, Hexwick, Brother Ash, Unit 7, Hexquill, Sunbrand, Pocket Carbine, Woolback, Dusk Wolf, Tidewrath, The Receiver, Meridian Oversight, Hollow Court | OK, with flags: **Hollow King** is one word from *Hollow Knight* (Team Cherry); keep, with fallback "the Barrow King". **Kappa** is folklore (fine), but also an apparel trademark and a Twitch emote; low risk in games. **Tidewrath** is flagged Y in [r2-04] because of the kaiju archetype; mitigated by the design rules in 4.2 |
+| Wild lane (2026-11-14) | Clover Meadows, Fernshade Wood, Thistle Heath, Sedge Marsh, Greyreed Fen, Inkwater Mire, Ashwood Barrens, Glowcap Hollow, Cracked Flats, Pale Dunes, Rust Steppe, Saltglass Pan, Dark Mare, Pale Uplands; Hedge Finch, Clover Kit, Lake Darter, Lamplight Beetle, Fen Crow, Bog Hopper, Mere Eel, Ghost Moth, Dust Lark, Rock Skink, Brine Minnow, Ember Mite; Granny Gust, Gale Dash, Cane Rap; medals Not Today, Nana and Grounded | OK (generic words). Granny Gust builds on the folklore of a speeding old-woman ghost (issue #2); deliberately not "Turbo Granny"/"Turbo Baba" and nothing of any manga or anime version: her look (lantern, cane, teal shawl, white bun, a wisp for feet), lines and mechanics are our own |
 | Starter looks (new, round 2) | River ninja, Wayfarer (Kappa); Trooper, Scout (Unit 7) | OK (generic words) |
+| Plain starter (new, #80) | Traveller | OK (a generic word; wears Brother Ash's existing body, no new look) |
 | Ninja starter (new, 6h) | Hinoko, Ember Kunai, Ember Seal | OK. "Hinoko" is the Japanese common noun for flying sparks (火の粉); no franchise character of that name known to us. "Ember Seal" and "Ember Kunai" are generic words (a kunai is a real tool). Rejected: "Kage", "Rin", "Hotaru", "Homura", "Hibana", "Kitsune"/fox motifs (all close to famous anime characters or the nine-tailed fox), "Wren" (already the example player name in UI copy and tests). Reasoned check only |
 | Weapons (new / [05]) | Riverstaff, Bearded Axe, Quarry Hammer, Emberglass Staff [05], Stormcoil, Scatterpipe [05], Yew Longbow, Stillshot Rifle, Comet Launcher, Scrapburst Grenade [05], Patchkit [05], Prism Bubble, Radio, Small/Large Tonic, Ferryman's Oar | OK. I rejected "Skyhammer" (Warhammer), "Boomtube" (DC's "Boom Tube"), "Farsight" (Warhammer 40k) and "Stonemaul" (WoW) |
 | Arcadia creatures (new) | Brightbits (faction), Hopbit, Golden Hopbit, Sparkfly, Linewyrm, Bomblet, Pixel Lancer, Cabinet Golem | OK, except "Hopbit": one letter from a franchise word, which this section's own rule bans; owner decision, still open (display name only, the id can stay). Silhouettes must follow the avoid list in 3.2 |
@@ -1136,6 +1570,11 @@ not a trademark search.
 | The Three Gleams (2026-11-12) | Sela Marchbank, the Three Gleams, the Swift / Steadfast / Patient Gleam, gleam shard, the Gleam Vault, Gleamweave Cape, Gleamkeeper; Kite Season, The Long Vigil, vigil lamp | Original. Deliberately no keys, gates, egg-hunt or scoreboard-book wording from the well-known contest novel and film, and no names from it. Rejected: "Dawnshard" (a published novella), "Vaultwarden" (a software product), "Vance" and "Teague" as surnames (game and film characters), "Merriweather" (a film character). Reasoned check only |
 | Spells (new, 2026-11-12) | Aether; Skipstep, Frostbloom, Wishfall, Glasswing Ward | OK. "Aether" is the old word for the upper air (generic; many games use it as a common noun). "Glasswing" is a real butterfly. Rejected: "Starfall" (a World of Warcraft druid spell and a Warcraft III ability), "Blink" (Dota and Warcraft ability name), "Frost Nova" (Warcraft and Diablo), "Mana" (generic but every other game's word). Reasoned check only |
 | AI residents (2026-11-12, `tools/agent/residents.ts`) | Brindle_Oake, Tamsin_Hollis, Marlo_Thistle, Juniper_Fenn, Garnet_Moss, Hesper_Dunn, Sable_Finch, Corbin_Reed, Wendell_Crane, Odessa_Larch, Ptolemy_Birch, Isla_Thornby | OK (ordinary given names with plant, bird and tree surnames; none shares a word with a name already in the game, which `apps/server/test/residents.test.ts` checks). Rejected: "Fennick Shaw" (one step from a Star Wars bounty hunter), "Odessa Quill" (a Marvel surname), "Juniper Vane" (too close to Juno Vale, the Portus keeper), anything with "Wren" (the example player name) |
+| Wild sites (2026-11-13, §3.7) | Bellwether Watch, Emberfall Keep, Skyhook Arch, the Lantern Shrine, the Sunken Barrow, the Hollow Elm, Relay Mast Four, the Foreclosed Depot, the Long Haul wreck | OK. Plain English words and compounds; "skyhook" and "long haul" are generic terms, not titles; none names a known game, film or franchise place. |
+| Lumen (lane sky, 2026-11-13) | Lumen, the Dustborn, Glimmerhop, Dustmoth, Cratermaw, Surveyor Odile, Moonfall Pad, the Hush, the Quietfall Wreck, The Thing in the Wreck | Original or ordinary words; "Lumen" is a common Latin word for light (also a unit of light), no franchise moon or character of that name known to us. Reasoned check only |
+| Weapons (2026-11-13, lane weapons) | Winged Boarspear, Windlass Crossbow, Shepherd's Lantern | OK: ordinary words for real tools (a boar spear has wings; a windlass spans a crossbow; a shepherd carries a lantern on a crook). Rejected "Mothlight" (an experimental film title) and "Thornreach" (too close to Thornwood). The looks avoid the red-tasselled opera spear, repeating and wrist crossbows, a crozier spiral and any soul-in-a-lantern or green ring-lantern (recipe headers in `tools/blender/props3d/items`). |
+| The writer's story (2026-11-23, `docs/story/BIBLE.md` §7) | Bramwell Holt, Maren Kettle, Davy Calkin, Rowan Bale, Pippa Fallow, Maud Corbel, Gideon Rush, Tomas Kerr, Vera Halstead, Nadia Pelham, Harlan Croft; Orla Clinker, Amos Tallow, Marta Braze, Kester Shale, Ruth Sinter, The Cooling Rack; Sootbough, The Slag Causeway, The Vent Terrace, The Crucible Hearth, the ruined choir-arch; The Kilnwright; The Light-Draft, Pour-Tender, Slag-Skimmer; chains The Draft of First Light, The Cracked Arch, The Singing Bricks, The Unrung Note, Dead Weight, The Maker's Stamp, Off the Ledger; missions Dew-Cut Quartz, Fen-Silt Putty, Cold Black Glass, A Borrowed Spark, Stone-Eaters, The Plumb-Cube, Hold the Wall, Cracked Clappers, Dampening the Choir, The Low Pitch, Scattered Ballast, Low-G Relay, Clear the Hold, The First Rubbing, Stoked to Burst, The Ember Run, Read the Mould, Line Inspection, Unfiled Requisitions, The Siphon Blueprint, Void the Invoice, The Scorched Margin, What Ticks in the Hush, The Borrowed Bell, Follow the Heat, The Siphon Trunk, The Original Invoice, Steady the Draft | OK, the writer's reasoned check (BIBLE.md §7: ordinary given names with trade, craft and nature surnames; original compounds; no keys, gates, egg-hunt or scoreboard-book wording). Rejected in drafting: Toby Pike, Pippa Wren, Hester Vane, Nadia Kestrel, Vera Lune, Torin Slag, Finnick/Soren Tallow, Selma Braze, Cinderwood/Ashwood/Emberwood, Vulcan/Surtr/Ragnaros/Embermaw (reasons in BIBLE.md). Built so far: everything but the Scoria names, which come with the planet lane |
+| World events, races, duel ring, sites (2026-11-23, lane worlds, §3.7, §3.10) | Thistledown Mill, the Old Toll Hall, the Nine Stones, the Weeping Crypt, Pumpworks Nine, Shelter Seventeen, Stillwater Observatory, Starcrate Fall, Lantern Coffer, Freight Pod Drop, Moonfall Shard, Cinder Coffer, Glitch Surge, Restless Night, Audit Sweep, Dust Surge, Slag Stir, Woolback Migration, Brightfield Loop, Fenrunner's Round, Salt Mile, Low-G Lap, Cinder Lap, the Duel ring | OK: plain English, descriptive; no franchise names or near-misses |
 
 ---
 

@@ -54,7 +54,7 @@ export interface PhotoEnv {
 }
 
 /** Weather choices cycled with O ("planet" = the live sky). */
-export const PHOTO_WEATHERS: (Weather | null)[] = [null, "clear", "rain", "storm", "drizzle", "fog", "dust"];
+export const PHOTO_WEATHERS: (Weather | null)[] = [null, "clear", "rain", "storm", "drizzle", "fog", "dust", "embers", "ash"];
 
 /** Step a time of day by `delta` (wraps 0..1). */
 export function stepTime(t: number, delta: number): number {

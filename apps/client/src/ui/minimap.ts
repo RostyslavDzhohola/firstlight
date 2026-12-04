@@ -14,7 +14,7 @@ import { PARTY_COLOURS } from "../social/compass.ts";
 import { partyState } from "../social/store.ts";
 import { el } from "./dom.ts";
 import { mapAtlas, type ViewImage } from "./mapAtlas.ts";
-import { missionTargets, staticMarkers, type MapMarker } from "./mapMarkers.ts";
+import { currentMapGuides, missionTargets, staticMarkers, type MapMarker } from "./mapMarkers.ts";
 import { guideTargets } from "../game/onboardingTargets.ts";
 import { mapView, project, screenAngle, type MapView, type Projected } from "./mapView.ts";
 import { minimapRange, minimapSize, preferredMinimapSize } from "./minimapLayout.ts";
@@ -143,9 +143,9 @@ export class Minimap {
     // Active mission targets (recomputed when the `you` state changes).
     if (g.hud.you !== this.targetsFor) {
       this.targetsFor = g.hud.you;
-      this.targets = missionTargets(body, g.hud.you?.missions ?? []);
+      this.targets = missionTargets(body, g.hud.you?.missions ?? [], g.planet.terrain);
     }
-    drawMissionStars(ctx, v, me, [...this.targets, ...guideTargets.current()], R, range, rim);
+    drawMissionStars(ctx, v, me, [...this.targets, ...guideTargets.current(), ...currentMapGuides()], R, range, rim);
     this.drawNpcs(v, half, rim);
     drawPartyMarkers(ctx, v, me, this.partyMembers(), R, range, rim);
     ctx.restore();

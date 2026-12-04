@@ -54,6 +54,26 @@ const PALETTES: Record<Exclude<BodyId, "portus">, Palette> = {
     cover: 0xc0583a, cover2: 0x3fa8b0,
     woodIn: 0x9aa2ac, stoneIn: 0xd8d0c4, metalIn: 0xdfe4ea, coverIn: 0xb8bec6,
   },
+  // Lumen: survey crates and pale regolith stone.
+  lumen: {
+    wood: 0x8a8e96, wood2: 0x7a7e86, frame: 0xd8e2f0,
+    barrel: 0xc8d4e8, barrel2: 0xb4c0d4, band: 0x2a2e36,
+    stone: 0xb8b4ac, stone2: 0xa8a49c, joint: 0x7a766e,
+    figure: 0xd8dce4, figure2: 0x9fb8ff,
+    wall: [0xb4b0a8, 0xa6a29a, 0xc0bcb4], wallJoint: 0x6a665e,
+    cover: 0x9fb8ff, cover2: 0xe8eeff,
+    woodIn: 0xc0c4cc, stoneIn: 0xe0dcd4, metalIn: 0xe4e8ee, coverIn: 0xe8eeff,
+  },
+  // Scoria: charred timber, iron-banded slag casks, basalt blocks with ember-orange seams.
+  scoria: {
+    wood: 0x4a3a30, wood2: 0x3a2e26, frame: 0x6a4a30,
+    barrel: 0x3a3430, barrel2: 0x2e2a26, band: 0xff7a2a,
+    stone: 0x3a3634, stone2: 0x2e2a28, joint: 0xa03a10,
+    figure: 0x8a8480, figure2: 0xff8a3a,
+    wall: [0x34302e, 0x2a2624, 0x3e3836, 0x5a2a18], wallJoint: 0xb04a14,
+    cover: 0x5a3a2a, cover2: 0xff8a3a,
+    woodIn: 0x8a6a50, stoneIn: 0x8a8480, metalIn: 0xb8b0a8, coverIn: 0xffb070,
+  },
 };
 const HAZARD = [0xffc23a, 0x26262a];
 

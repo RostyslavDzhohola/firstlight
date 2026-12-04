@@ -11,11 +11,14 @@ import { COSMETIC_BY_ID, COSMETIC_SLOTS, isEggItem, isExtraCosmetic, itemName, i
 import { MEDAL_BY_ID, MEDAL_RULES } from "@firstlight/shared/content/medals";
 import { ERRAND_MISSIONS, huntCredit, huntTargetIndex, MISSION_BY_ID, missionGiver, missionGoal, trackedMission, type MissionDef } from "@firstlight/shared/content/missions";
 import { GLEAMS, gleamsWon } from "@firstlight/shared/content/gleams";
+import { requirementMet } from "@firstlight/shared/content/chains";
 import { offsetDir, padName, placeDir } from "@firstlight/shared/content/places";
 import { BOSS_FIRSTS, EGG_BY_ID, type EggId } from "@firstlight/shared/content/secrets";
 import { buyBlock, SHOP_SPOTS, shopSpotAt, type ShopSpot } from "@firstlight/shared/content/shops";
 import { inReach, objectPos, objectsOn, surfaceDistance, WORLD_OBJECT_BY_ID, type WorldObjectDef } from "@firstlight/shared/content/world";
 import { WEAPON_BY_ID, WEAPONS } from "@firstlight/shared/content/weapons";
+import { SITE_DISCOVER_MARGIN, siteDiscoveryXp } from "@firstlight/shared/content/wildSites";
+import { wildSiteAt } from "@firstlight/shared/planet/wildSites";
 import { NPC_DEFS, NPC_INDEX, defLevels, type PlanetId } from "@firstlight/shared/content/npcs";
 import type { BossId } from "@firstlight/shared/content/places";
 import type { InvItem, YouState } from "@firstlight/shared/net/protocol";
@@ -29,7 +32,6 @@ import type { BodyRoom } from "../BodyRoom.ts";
 import { emitGameEvent, onGameEvent, type DamageEvent, type DeathEvent, type GameEvent, type KillEvent, type SpawnRequestEvent } from "../events.ts";
 import { npcSystemOf, onNpcEvent, type NpcEvent } from "../npc/index.ts";
 import { dist3, type V3 } from "../geometry.ts";
-import { groundMotion } from "../movement.ts";
 import type { RoomSystem } from "../systems.ts";
 import { EGG_LIMITS, EggLogic } from "./eggs.ts";
 import { engrave, hallLines, onHallChanged } from "./hall.ts";
@@ -155,6 +157,8 @@ export class QuestSystem implements RoomSystem {
   private lastSweep = 0;
   /** The last huntTargets each player was sent (only changes go out). */
   private readonly huntSent = new WeakMap<PlayerActor, string>();
+  /** The mission each player chose to track (#69), if any. */
+  private readonly tracked = new WeakMap<PlayerActor, string>();
 
   constructor(room: BodyRoom) {
     this.room = room;
@@ -177,6 +181,22 @@ export class QuestSystem implements RoomSystem {
     room.onMessage("title", z.object({ medalId: z.string().max(40).nullable() }), (c, m) => this.setTitle(c, m.medalId));
     room.onMessage("interact", z.object({ target: z.string().max(40), code: z.string().max(8).optional() }), (c, m) => this.interact(c, m.target, m.code));
     room.onMessage("questSync", z.object({}).passthrough().optional(), (c) => this.sync(c));
+    // The mission the player tracks (#69): the hunt pointer's targets follow it. Session-only (the
+    // client keeps the choice and sends it again after each join). Shares the quest-op budget: a
+    // throttled change is refused with `denied`, an accepted one acknowledged with `tracked`, so the
+    // client knows to retry its latest choice (review 2026-11-13 #3).
+    room.onMessage("track", z.object({ id: z.string().max(8).nullable() }), (c, m) => {
+      const a = this.room.playerById(c.sessionId);
+      if (!a) return;
+      const live = !a.dead && !a.superseded;
+      if (!this.allowOp(a)) {
+        if (live) c.send("denied", { action: "track", reason: "slow down" });
+        return;
+      }
+      if (m.id) this.tracked.set(a, m.id);
+      else this.tracked.delete(a);
+      c.send("tracked", { id: m.id });
+    });
     this.unsubs.push(onGameEvent(room, (e) => this.onEvent(e)));
     this.unsubs.push(onNpcEvent((e) => this.onNpcEvent(e)));
     this.unsubs.push(onHallChanged((lines) => this.room.broadcast("hall" as never, { lines } as never)));
@@ -305,21 +325,10 @@ export class QuestSystem implements RoomSystem {
     a.client.send("toast", { text, kind });
   }
 
-  /** Move a player (server-authoritative), like the admin teleport: on clear ground (placeBody). */
+  /** Move a player (server-authoritative), like the admin teleport: on clear ground (BodyRoom.relocate). */
   teleport(a: PlayerActor, at: readonly number[]) {
     this.qp(a).reachArmed.clear();
-    const p = this.room.placeBody(at, a.id);
-    a.state.x = a.lastX = p[0];
-    a.state.y = a.lastY = p[1];
-    a.state.z = a.lastZ = p[2];
-    a.lastMoveAt = Date.now();
-    a.history.length = 0;
-    // Placed on the ground: no fall in progress, a fresh jump envelope (like the admin teleport).
-    const len = Math.hypot(p[0], p[1], p[2]);
-    a.airborne = false;
-    a.peakRadius = len;
-    groundMotion(a, len, a.lastMoveAt);
-    a.client.send("correct", { x: p[0], y: p[1], z: p[2], seq: a.state.seq });
+    this.room.relocate(a, at);
   }
 
   /** Surface point `metres` from a direction at a stable bearing (for arrivals and formations). */
@@ -446,6 +455,7 @@ export class QuestSystem implements RoomSystem {
     you.title = q.title;
     you.cosmeticsExtras = env.cosmeticsExtras;
     you.gleamVault = !!this.life(a).gleamVault;
+    you.sites = [...(this.life(a).sites ?? [])];
     you.worn = { ...(a.char.worn ?? {}) };
   }
 
@@ -472,6 +482,7 @@ export class QuestSystem implements RoomSystem {
       const q = this.qp(a);
       if (this.room.bodyDef.padLayout !== "none") this.touchPads(a, q);
       this.checkReach(a, q);
+      this.touchSites(a);
       this.trials.tickPlayer(a, now);
       if (a.dead) continue;
       this.eggs.tickPlayer(a, q, now);
@@ -505,7 +516,7 @@ export class QuestSystem implements RoomSystem {
    * client's mission pointer follows these (D-zones-2). Sent when the list changes.
    */
   private sendHuntTargets(a: PlayerActor) {
-    const m = trackedMission(a.char.missions, this.body);
+    const m = trackedMission(a.char.missions, this.body, this.tracked.get(a) ?? null);
     const def = m ? MISSION_BY_ID.get(m.id) : undefined;
     const hunt = !!m && !!def?.hunt && def.body === this.body;
     const ids: string[] = [];
@@ -714,16 +725,21 @@ export class QuestSystem implements RoomSystem {
       this.toast(a, `Mission abandoned: ${def.name}`, "info");
       return;
     }
-    // The giver hands it out: the planet's guide, or Sela Marchbank in Portus for the Three Gleams.
+    // The giver hands it out: the planet's guide, Sela Marchbank in Portus for the Three Gleams, or a
+    // story character (storyWorld.ts) for a chain step, wherever the step is played.
     const giver = WORLD_OBJECT_BY_ID.get(missionGiver(def))!;
-    if (giver.body !== this.body) return c.send("denied", { action: "mission", reason: def.giver ? "giver elsewhere" : "wrong planet" });
-    if (!this.near(a, giver, 3)) return c.send("denied", { action: "mission", reason: def.giver ? "giver too far" : "too far" });
+    const who = { who: giver.name, where: giver.body };
+    if (giver.body !== this.body) return c.send("denied", { action: "mission", reason: def.giver ? "giver elsewhere" : "wrong planet", ...who });
+    if (!this.near(a, giver, 3)) return c.send("denied", { action: "mission", reason: def.giver ? "giver too far" : "too far", ...who });
     if (have) return c.send("denied", { action: "mission", reason: have.done ? "done this life" : "active" });
+    // A chain step (chains.ts) waits for the step it requires, done in this life.
+    if (!requirementMet(def, list)) return c.send("denied", { action: "mission", reason: "requires", needs: MISSION_BY_ID.get(def.requires!)?.name ?? def.requires });
     const counts = def.hunt ? def.hunt.targets.map(() => 0) : def.collect ? def.collect.pieces.map(() => 0) : null;
     list.push({ id, progress: 0, done: false, ...(counts ? { counts } : {}) });
     a.youDirty = true;
     this.toast(a, `Mission accepted: ${def.name} — ${def.objective}`, "info");
     this.room.saveActor(a);
+    emitGameEvent(this.room, { type: "missionAccepted", playerId: a.id, missionId: id });
   }
 
   activeMissions(a: PlayerActor): { m: CharacterMission; def: MissionDef }[] {
@@ -795,6 +811,30 @@ export class QuestSystem implements RoomSystem {
   }
 
   private readonly reachTargets = new Map<string, V3>();
+
+  /**
+   * Wild sites (content/wildSites.ts): feet within a site's footprint plus SITE_DISCOVER_MARGIN find
+   * it. The first time this life: the discovery XP, saved with the life flag in one transaction (a
+   * failed save leaves it unfound, to try again on the next tick), a toast and the journal line (you.sites).
+   */
+  private touchSites(a: PlayerActor) {
+    if (a.identity.loadtest || !this.room.terrain) return;
+    const p = actorPos(a);
+    const at = wildSiteAt(this.room.terrain, p[0], p[1], p[2], SITE_DISCOVER_MARGIN);
+    if (!at) return;
+    const life = this.life(a);
+    if (life.sites?.includes(at.site.id)) return;
+    const xp = siteDiscoveryXp(at.site);
+    let showXp = (): void => {};
+    const paid = this.grant(a, [], () => {
+      (life.sites ??= []).push(at.site.id);
+      showXp = this.room.addXp(a, xp);
+    });
+    if (!paid) return;
+    showXp();
+    this.toast(a, `Site discovered: ${at.site.name} · levels ${at.site.levels[0]}–${at.site.levels[1]} · +${xp} XP`, "xp");
+    emitGameEvent(this.room, { type: "siteDiscovered", playerId: a.id, site: at.site.id, xp });
+  }
 
   private checkReach(a: PlayerActor, q: QuestPlayer) {
     for (const { m, def } of this.activeMissions(a)) {
@@ -1033,7 +1073,7 @@ export class QuestSystem implements RoomSystem {
     const killer = e.killerId ? this.actor(e.killerId) : undefined;
     if (killer && e.pos && this.official() && this.firedStillshot(killer) && dist3(actorPos(killer), e.pos) >= MEDAL_RULES.LONG_SHOT_METRES) this.award(killer, "long_shot");
     if (!e.bossId) return;
-    const medal = e.bossId === "tidewrath" ? "tide_turner" : e.bossId === "hollow_king" ? "regicide" : "decommissioned";
+    const medal = BOSS_MEDAL[e.bossId];
     const eligible = (e.creditIds ?? (e.killerId ? [e.killerId] : [])).map((id) => this.actor(id)).filter((a): a is PlayerActor => !!a);
     if (!this.official({ boss: true })) {
       // Staged scene or admin-assisted fight: loot as usual, but nothing permanent.
@@ -1045,7 +1085,7 @@ export class QuestSystem implements RoomSystem {
       return;
     }
     for (const a of eligible) {
-      this.award(a, medal);
+      if (medal) this.award(a, medal);
       const life = this.life(a);
       if (!life.bosses.includes(e.bossId)) life.bosses.push(e.bossId);
       if (["tidewrath", "hollow_king", "receiver"].every((b) => life.bosses.includes(b))) this.award(a, "triple_crown");
@@ -1098,6 +1138,16 @@ export class QuestSystem implements RoomSystem {
     if (e.kind === "kill") {
       const credit = here(e.players);
       if (credit.length) emitGameEvent(this.room, { type: "kill", npcKind: e.def, killerId: null, creditIds: credit, level: e.npcLevel, ...(e.area ? { area: e.area } : {}) });
+      // Granny Gust (#2): everyone loot-eligible on her kill.
+      if (e.def === "granny_gust") for (const id of credit) {
+        const a = this.actor(id);
+        if (a) this.award(a, "grounded_granny");
+      }
+    } else if (e.kind === "granny") {
+      for (const id of here(e.sessionIds)) {
+        const a = this.actor(id);
+        if (a) this.award(a, "outran_granny");
+      }
     } else if (e.kind === "bossKill") {
       const credit = here(e.sessionIds);
       const bossId = BOSS_OF_NPC[e.boss];
@@ -1221,7 +1271,11 @@ type CharacterMission = PlayerActor["char"]["missions"][number];
 const STAGE_PROOF: ReadonlySet<string> = new Set(["spark"]);
 
 /** NPC lane boss def ids → quests boss ids. */
-const BOSS_OF_NPC: Record<string, BossId> = { tidewrath: "tidewrath", hollow_king: "hollow_king", the_receiver: "receiver" };
+const BOSS_OF_NPC: Record<string, BossId> = { tidewrath: "tidewrath", hollow_king: "hollow_king", the_receiver: "receiver", kilnwright: "kilnwright" };
+
+/** Each boss's own kill medal (content/medals.ts). A boss without one (the Kilnwright) awards none:
+ * a new boss must not fall through to another boss's medal. */
+const BOSS_MEDAL: Partial<Record<BossId, string>> = { tidewrath: "tide_turner", hollow_king: "regicide", receiver: "decommissioned" };
 
 export function createQuestSystem(room: BodyRoom): RoomSystem {
   return new QuestSystem(room);

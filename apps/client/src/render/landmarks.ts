@@ -5,6 +5,7 @@
 //   Hollowmere  a broken stone ring round the planet, and a second shattered arc crossing it
 //   Meridian    orbital yards: truss frames with panel arrays, strobes, and tethers hung with
 //               warning lights that blink in sequence
+//   Scoria      Mount Bellows' smoke plume, lit from beneath, and two lesser vents' plumes
 // Fixed to the planet, so they pass through the sky as you walk and work as bearings. Each body's
 // set is one merged, flat-shaded mesh and one draw, lit by the scene's sun and sky like everything
 // else and fogged by the scene fog, so the far ones sink into the haze. Loaded terrain ends 520 m
@@ -14,7 +15,7 @@
 
 import * as THREE from "three/webgpu";
 import { attribute, cameraPosition, clamp, dot, float, fract, length, max, positionWorld, sin, smoothstep, step, time, vertexColor } from "three/tsl";
-import { BODIES, padDirs, type BodyId } from "@firstlight/shared";
+import { anchorDir, BODIES, padDirs, type BodyId } from "@firstlight/shared";
 import { atmo } from "./atmosphere.ts";
 import type { ResolvedSettings } from "./quality.ts";
 
@@ -392,7 +393,126 @@ function meridian(radius: number): SilhouetteBuilder {
   return b;
 }
 
-const BUILDERS: Partial<Record<BodyId, (radius: number) => SilhouetteBuilder>> = { arcadia, hollowmere, meridian };
+// ------------------------------------------------------------------------------------- Scoria
+
+/** A low-poly puff (a once-subdivided octahedron, squashed by `squash`) in a frame, shaded top to bottom. */
+function puff(b: SilhouetteBuilder, f: Frame, cx: number, cy: number, cz: number, rad: number, squash: number, top: V3, bottom: V3, glowBottom: V3 = [0, 0, 0], r: () => number = Math.random) {
+  const P: V3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  const F: [number, number, number][] = [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [4, 3, 0], [1, 3, 4], [5, 3, 1], [0, 3, 5]];
+  const jit = P.map(() => 0.85 + r() * 0.3);
+  const at = (v: V3, k: number): V3 => f.at(cx + v[0] * rad * k, cy + v[1] * rad * squash * k, cz + v[2] * rad * k);
+  const shade = (v: V3): V3 => {
+    const t = (v[1] + 1) / 2;
+    return [bottom[0] + (top[0] - bottom[0]) * t, bottom[1] + (top[1] - bottom[1]) * t, bottom[2] + (top[2] - bottom[2]) * t];
+  };
+  const gl = (v: V3): V3 => (v[1] < -0.2 ? glowBottom : [0, 0, 0]);
+  for (const [i, j, k] of F) {
+    const a = P[i]!, c = P[j]!, d = P[k]!;
+    const m = (x: V3, y: V3): V3 => norm([x[0] + y[0], x[1] + y[1], x[2] + y[2]]);
+    const ab = m(a, c), bc = m(c, d), ca = m(d, a);
+    const ka = jit[i]!, kb = jit[j]!, kc = jit[k]!, km = (ka + kb + kc) / 3;
+    for (const [x, y, z, kx, ky, kz] of [[a, ab, ca, ka, km, km], [ab, c, bc, km, kb, km], [ca, bc, d, km, km, kc], [ab, bc, ca, km, km, km]] as [V3, V3, V3, number, number, number][]) {
+      b.tri(at(x, kx), at(y, ky), at(z, kz), shade(x), shade(y), shade(z), gl(x), gl(y), gl(z));
+    }
+  }
+}
+
+/**
+ * Scoria (D-planet-1): Mount Bellows' smoke plume. A leaning column of billows from the crater up to
+ * ~1 km, lit orange from beneath by the crater, then spreading into a flat ash cloud downwind; it
+ * shows over the horizon from most of the planet, so you always know where the volcano is. Two lesser
+ * vents smoke over the Glasshorn Spires and Crucible Lake.
+ */
+function scoria(radius: number): SilhouetteBuilder {
+  const b = new SilhouetteBuilder();
+  const r = rng(0x5c0a1a);
+  const def = BODIES.scoria;
+  const plume = (dir: V3, base: number, height: number, width: number, lean: number, big = false) => {
+    const f = new Frame(dir, radius, base, r() * 6.28);
+    const n = Math.round(height / (width * 0.55));
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const y = t * height;
+      const w = width * (0.45 + t * 1.1) * (0.85 + r() * 0.3);
+      const x = lean * t * t * height + (r() - 0.5) * w * 0.4, z = (r() - 0.5) * w * 0.4;
+      // Lit from beneath by the crater: hot at the foot, an ember glow fading up the lower half.
+      const hot = Math.max(0, 1 - t * (big ? 1.5 : 4));
+      const low = rgb(0x6a2a18, 1), mid = rgb(0x3a3230), high = rgb(0x5a5450);
+      const top = t < 0.3 ? mid : high, bottom = hot > 0.25 ? rgb(0xc8501e) : t < 0.15 ? low : mid;
+      puff(b, f, x, y, z, w, 0.7, top, bottom, hot > 0 ? [3.2 * hot, 0, STEADY] : [0, 0, 0], r);
+      if (hot > 0) b.tri(f.at(-w * 0.5, y - w * 0.4, 0), f.at(w * 0.5, y - w * 0.4, 0), f.at(0, y - w * 0.4, w * 0.5), rgb(0xff7a2a), rgb(0xff7a2a), rgb(0xff7a2a), [3, 0, STEADY]);
+    }
+    // The anvil: a flat ash cloud spreading downwind at the top.
+    for (let k = 0; k < 7; k++) {
+      const x = lean * height + (k - 2) * width * 1.2, z = (r() - 0.5) * width * 2.4;
+      puff(b, f, x, height + (r() - 0.5) * width * 0.3, z, width * (1.4 + r() * 0.8), 0.35, rgb(0x5e5854), rgb(0x2e2826), [0, 0, 0], r);
+    }
+  };
+  const bellows = norm([...anchorDirOf(def.peaks[0]!.at)] as V3);
+  // Its foot clear above the crater rim (~190 m): the Hearth and the Vent Terrace stay out of it. Tall
+  // and wide enough to stand over the horizon from the far pads (1.2–1.4 km off), glowing at its foot.
+  plume(bellows, 235, 1400, 95, 0.3, true);
+  plume(norm([...anchorDirOf(def.peaks[1]!.at)] as V3), 90, 380, 34, -0.3);
+  plume(norm([...anchorDirOf(def.lakes[0]!.at)] as V3), 0, 300, 30, 0.25);
+  return b;
+}
+const anchorDirOf = (at: Parameters<typeof anchorDir>[1]) => anchorDir(BODIES.scoria, at);
+
+/** Past this distance (m) from Mount Bellows its skyline silhouette shows; nearer, the real terrain peak does. */
+export const BELLOWS_FAR = 540;
+
+/**
+ * Mount Bellows' far silhouette (lead review, 2026-12-01): on an 850 m sphere a 250 m peak drops below
+ * the horizon ~550 m out, and the terrain is drawn to 520 m. From farther away this stands in for it:
+ * a dark cone ~800 m tall with lava runs flowing down its flanks and its summit lit by a glowing crater
+ * under the plume, so the volcano owns the skyline from the far pads (only drawn beyond BELLOWS_FAR).
+ */
+export function buildBellowsFar(radius: number): SilhouetteBuilder {
+  const b = new SilhouetteBuilder();
+  const dir = norm([...anchorDirOf(BODIES.scoria.peaks[0]!.at)] as V3);
+  const f = new Frame(dir, radius, -30, 0);
+  const N = 48, H = 1050, RB = 520, RT = 64, CR = 48;
+  const rock = rgb(0x221c1a), rockHi = rgb(0x3e3430), ash = rgb(0x5a504a), ember = rgb(0xff6a1a), white = rgb(0xffc060);
+  const r = rng(0xbe110);
+  const jag = Array.from({ length: N }, () => 0.92 + r() * 0.16);
+  // A concave stratovolcano profile, steep at the top: (radius share, height share) from the foot to the rim.
+  // Broad high up: from the far pads only its top ~400 m clears the horizon, and that must read as a volcano.
+  const prof: [number, number][] = [[1, 0], [0.72, 0.3], [0.47, 0.6], [0.26, 0.86], [RT / RB, 1]];
+  const at = (k: number, i: number): V3 => {
+    const a = ((i % N) / N) * Math.PI * 2, [rr, hh] = prof[k]!;
+    const j = k === 0 || k === prof.length - 1 ? 1 : jag[i % N]!;
+    return f.at(Math.cos(a) * RB * rr * j, H * hh, Math.sin(a) * RB * rr * j);
+  };
+  const shade = [rock, rock, rockHi, rockHi, ash];
+  const NONE: V3 = [0, 0, 0];
+  // Glow per ring on the lava-run segments (they flow down from the rim) and round the summit (lit
+  // from the crater: what a far viewer sees, since the crater itself is above their eye line only up close).
+  const runGlow = (k: number): V3 => [2.6, k * 1.3, FLOW];
+  const lip = (i: number): V3 => { const a = ((i % N) / N) * Math.PI * 2; return f.at(Math.cos(a) * CR, H - 50, Math.sin(a) * CR); };
+  // A point on the cone surface at a fractional segment `u` (0..N) and ring k, lifted `lift` off it.
+  const on = (k: number, u: number, lift = 1): V3 => {
+    const i = Math.floor(u), t = u - i, p0 = at(k, i), p1 = at(k, i + 1);
+    const q: V3 = [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, p0[2] + (p1[2] - p0[2]) * t];
+    const o = f.o;
+    return [o[0] + (q[0] - o[0]) * lift, o[1] + (q[1] - o[1]) * lift, o[2] + (q[2] - o[2]) * lift];
+  };
+  for (let i = 0; i < N; i++) {
+    for (let k = 0; k + 1 < prof.length; k++) {
+      const summit = k === prof.length - 2;
+      const c0 = shade[k]!, c1 = summit ? ember : shade[k + 1]!;
+      const g1 = summit ? ([2.2, 0, STEADY] as V3) : NONE;
+      b.quad(at(k, i), at(k, i + 1), at(k + 1, i + 1), at(k + 1, i), c0, c0, c1, c1, NONE, NONE, g1, g1);
+      // Lava runs: a narrow glowing ribbon down the middle of every eighth segment, just proud of it.
+      if (i % 8 === 3) b.quad(on(k, i + 0.44, 1.003), on(k, i + 0.56, 1.003), on(k + 1, i + 0.53, 1.003), on(k + 1, i + 0.47, 1.003), ember, ember, ember, ember, runGlow(k), runGlow(k), runGlow(k + 1), runGlow(k + 1));
+    }
+    // The crater: its inner wall glowing down to a white-hot floor under the plume.
+    b.quad(at(prof.length - 1, i), at(prof.length - 1, i + 1), lip(i + 1), lip(i), ember, ember, ember, ember, [3, 0, STEADY], [3, 0, STEADY], [3.4, 0, STEADY], [3.4, 0, STEADY]);
+    b.tri(lip(i), lip(i + 1), f.at(0, H - 50, 0), white, white, white, [3.8, 0, STEADY]);
+  }
+  return b;
+}
+
+const BUILDERS: Partial<Record<BodyId, (radius: number) => SilhouetteBuilder>> = { arcadia, hollowmere, meridian, scoria };
 
 /** The landmark soup of a body (null: the hub has none), for the mesh and the tests. */
 export function buildLandmarks(body: BodyId): SilhouetteBuilder | null {
@@ -443,9 +563,23 @@ export class Landmarks {
   mesh: THREE.Mesh | null = null;
   private readonly body: BodyId;
 
+  /** Scoria: Mount Bellows' far silhouette, shown only from beyond BELLOWS_FAR (update). */
+  private far: { mesh: THREE.Mesh; at: THREE.Vector3 } | null = null;
+
   constructor(body: BodyId, _radius: number) {
     this.group.name = "landmarks";
     this.body = body;
+    if (body === "scoria") {
+      const mesh = new THREE.Mesh(buildBellowsFar(_radius).geometry(), landmarkMaterial());
+      sharedUsers++;
+      mesh.name = "landmarks:bellowsFar";
+      mesh.matrixAutoUpdate = false;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      const d = anchorDirOf(BODIES.scoria.peaks[0]!.at);
+      this.far = { mesh, at: new THREE.Vector3(d[0], d[1], d[2]).multiplyScalar(_radius) };
+      this.group.add(mesh);
+    }
     let entry = geometries.get(body);
     if (!entry) {
       const b = buildLandmarks(body);
@@ -471,8 +605,9 @@ export class Landmarks {
     this.group.visible = s.on.landmarks;
   }
 
-  update(_camera: THREE.Camera) {
-    /* planet-fixed: nothing moves on the CPU */
+  update(camera: THREE.Camera) {
+    // Planet-fixed; only Bellows' far silhouette switches with the camera's distance from the volcano.
+    if (this.far) this.far.mesh.visible = camera.position.distanceTo(this.far.at) > BELLOWS_FAR;
   }
 
   /**
@@ -482,6 +617,17 @@ export class Landmarks {
    */
   dispose() {
     this.group.removeFromParent();
+    if (this.far) {
+      this.group.remove(this.far.mesh);
+      this.far.mesh.geometry.dispose();
+      this.far.mesh.dispose();
+      this.far = null;
+      if (--sharedUsers <= 0) {
+        sharedUsers = 0;
+        shared?.dispose();
+        shared = null;
+      }
+    }
     const mesh = this.mesh;
     if (!mesh) return;
     this.mesh = null;

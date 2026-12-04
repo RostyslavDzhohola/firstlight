@@ -21,8 +21,10 @@ import { skyPlanetsFor, type SkyPlanets } from "../render/skyPlanets.ts";
 import { localFrame, type V3 } from "../render/sunFrame.ts";
 import { applyGroundLook, applyTerrainSettings, terrainMaterialFor, terrainUniforms } from "../render/terrainMaterial.ts";
 import { applyWaterLook, createWaterMesh, waterMaterialFor } from "../render/water.ts";
+import { lavaChannelMesh, lavaMaterialFor } from "../render/lava.ts";
 import type { WorldBuild } from "../game/worldReady.ts";
 import { SiteTown } from "./SiteTown.ts";
+import { WildSites } from "./WildSites.ts";
 import { siteGrassMask } from "./siteGrass.ts";
 
 export { LOOKS, type BodyLook };
@@ -80,6 +82,8 @@ export class Planet {
   readonly props: PropSystem;
   /** The body's structure site: the Portus castle town (D38) or the planet's pad-0 outpost (D42). */
   readonly town: SiteTown | null;
+  /** The planet's wild sites (content/wildSites.ts): Blender-built ruins, towers, caves and landmarks. */
+  readonly wildSites: WildSites | null;
   readonly waterGroup = new THREE.Group();
   private readonly scene: THREE.Scene;
   private readonly chunkInfos: ChunkInfo[] = [];
@@ -89,6 +93,8 @@ export class Planet {
   private reqId = 0;
   private material: THREE.MeshStandardNodeMaterial;
   private waterMaterial: THREE.MeshBasicNodeMaterial;
+  /** The Crucible Hearth's lava channel (Scoria), or null. */
+  private readonly lavaChannel: THREE.Mesh | null;
   private readonly waterDummy: THREE.Mesh;
   private settings: ResolvedSettings;
   private lastStream = 0;
@@ -162,18 +168,22 @@ export class Planet {
     this.skyPlanets = skyPlanetsFor(this.scene, this.look.skyPlanets);
     const hub = this.body.terrain.kind === "hub";
     // No blade roots on the site's paving, paths or footprints (townGround.ts, outpostGround.ts).
-    const grassMask = siteGrassMask(this.body);
+    const grassMask = siteGrassMask(this.terrain);
     // The hub's lawns stay single blades: its look is the castle town's, and it is the busiest scene.
     this.grass = new GrassSystem(this.body.radius, n, hub ? [] : padDirs(this.body), grassMask, !hub);
     this.group.add(this.grass.group);
     this.landmarks = new Landmarks(bodyId, this.body.radius);
+    this.lavaChannel = lavaChannelMesh(this.terrain);
+    if (this.lavaChannel) this.group.add(this.lavaChannel);
     this.group.add(this.landmarks.group);
     this.props = new PropSystem(bodyId);
     this.group.add(this.props.group);
     this.town = hub || bodyId in OUTPOSTS ? new SiteTown(this.terrain, this.settings) : null;
     if (this.town) this.group.add(this.town.group);
+    this.wildSites = hub ? null : new WildSites(this.terrain, this.settings);
+    if (this.wildSites) this.group.add(this.wildSites.group);
     this.material = terrainMaterialFor(this.settings);
-    this.waterMaterial = waterMaterialFor(this.settings.on.waterfx ? this.settings.water : 0);
+    this.waterMaterial = this.liquidFor(this.settings);
     // A hidden one-triangle water patch at the planet centre: the warm-up protocol shows hidden
     // objects, so the water shader compiles even when no lake is in range yet.
     this.waterDummy = createWaterMesh(
@@ -195,6 +205,12 @@ export class Planet {
   }
   get hemi(): THREE.HemisphereLight {
     return this.rig.hemi;
+  }
+
+  /** The body's water patches: water, or lava on a lava body (Scoria, D-planet-1; always drawn: it's the danger). */
+  private liquidFor(s: ResolvedSettings): THREE.MeshBasicNodeMaterial {
+    if (this.body.lava) return lavaMaterialFor(s.on.waterfx ? s.water : 0);
+    return waterMaterialFor(s.on.waterfx ? s.water : 0);
   }
 
   applySettings(s: ResolvedSettings) {
@@ -219,18 +235,19 @@ export class Planet {
       this.material = mat;
       for (const c of this.loaded.values()) if (c.mesh) c.mesh.material = mat;
     }
-    const wm = waterMaterialFor(s.on.waterfx ? s.water : 0);
+    const wm = this.liquidFor(s);
     if (wm !== this.waterMaterial) {
       this.waterMaterial = wm;
       for (const c of this.loaded.values()) if (c.water) c.water.material = wm;
       this.waterDummy.material = wm;
     }
-    this.waterGroup.visible = s.on.water;
+    this.waterGroup.visible = s.on.water || !!this.body.lava;
     this.rig.applySettings(s);
     this.skyPlanets.applySettings(s);
     this.grass.applySettings(s);
     this.props.applySettings(s);
     this.town?.applySettings(s);
+    this.wildSites?.applySettings(s);
   }
 
   /**
@@ -242,7 +259,7 @@ export class Planet {
     const ux = px / l, uy = py / l, uz = pz / l;
     this.focus.set(px, py, pz);
     this.rig.update(this.focus, dt);
-    this.skyPlanets.update(camera);
+    this.skyPlanets.update(camera, this.rig.sky.bodies);
     localFrame(ux, uy, uz, this.east, this.north);
     this.grass.setWind(this.wind.set(this.east[0] * 0.8 + this.north[0] * 0.6, this.east[1] * 0.8 + this.north[1] * 0.6, this.east[2] * 0.8 + this.north[2] * 0.6).normalize());
     this.cullHorizon(camera.position);
@@ -250,6 +267,7 @@ export class Planet {
     this.props.update(camera.position, now);
     this.landmarks.update(camera);
     this.town?.update(camera);
+    this.wildSites?.update(camera);
 
     if (!this.eager && now - this.lastStream < 200) return this.pendingNear(ux, uy, uz);
     this.lastStream = now;
@@ -450,8 +468,10 @@ export class Planet {
     for (const c of [...this.loaded.values()]) this.unload(c);
     this.grass.dispose();
     this.landmarks.dispose();
+    this.lavaChannel?.geometry.dispose();
     this.props.dispose();
     this.town?.dispose();
+    this.wildSites?.dispose();
     // The sun rig and sky planets are shared across bodies (re-skinned by the next Planet).
     this.waterDummy.geometry.dispose();
     this.scene.remove(this.group);

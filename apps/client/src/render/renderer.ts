@@ -11,6 +11,7 @@ import {
 } from "./quality.ts";
 import { createFramePath } from "./frameSize.ts";
 import { startRenderer, type BackendStatus, type StartStage } from "./rendererStart.ts";
+import { shareInstancingPrograms } from "./sharedPrograms.ts";
 import { GpuTimer, ResolutionLadder } from "./timing.ts";
 import { compileForPass, passCallDepth, saveRenderState, type CompileProgress, type GuardedRenderer, type PassCompileRenderer } from "./compilePass.ts";
 import { frameCounterDraw, frameCounterTick } from "./frameCounter.ts";
@@ -139,6 +140,8 @@ export async function createRenderer(container: HTMLElement, opts: { onStage?: (
   // The sun shadow pass without its second matrix walk and its per-frame cache-key churn (#49,
   // D-framerate-2). `?oldshadowpass` keeps three's own pass (A/B runs).
   if (!flags.has("oldshadowpass")) installShadowPass();
+  // One vertex program per material shape for instanced and skinned meshes, not one per mesh (D-perf-4).
+  if (!flags.has("uboinstancing")) shareInstancingPrograms(renderer);
   // `?gltrace` (#39 diagnostics): log the WebGL calls that block on the GPU process.
   const traceGl = (renderer.backend as { gl?: object }).gl;
   if (flags.has("gltrace") && !webgpu && traceGl) traceGlCalls(traceGl);
@@ -189,7 +192,7 @@ export async function createRenderer(container: HTMLElement, opts: { onStage?: (
   const killsNow = (): Set<Feature> => (benchOff.size ? new Set([...kills, ...benchOff]) : kills);
 
   const postKeyOf = (s: ResolvedSettings) =>
-    [s.on.bloom, s.on.ao, s.on.traa, s.on.fxaa, s.on.grade, s.on.grain, s.on.vignette, s.post.ao, s.post.bloomScale, photo, aoOverride ? `${aoOverride.samples}@${aoOverride.scale}` : ""].join(",");
+    [s.on.bloom, s.on.ao, s.on.traa, s.on.fxaa, s.on.grade, s.on.grain, s.on.vignette, s.post.ao, s.post.bloomScale, photo, aoOverride ? `${aoOverride.samples}@${aoOverride.scale}/${aoOverride.denoise ?? ""}` : ""].join(",");
 
   /** Build the post pipeline for the current settings (`force`: also when they haven't changed). */
   function rebuildPost(force = false) {

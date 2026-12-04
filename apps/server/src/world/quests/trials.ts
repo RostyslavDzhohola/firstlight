@@ -15,8 +15,10 @@ import { inReach } from "@firstlight/shared/content/world";
 import type { TrialMsg } from "@firstlight/shared/net/protocol";
 import { PF } from "@firstlight/shared/net/schema";
 import { actorPos, type PlayerActor } from "../actors.ts";
+import { holdRegen } from "../combat.ts";
 import type { V3 } from "../geometry.ts";
 import { npcSystemOf } from "../npc/index.ts";
+import { ringCentre, ringPassedAt } from "../ringJudge.ts";
 import type { QuestSystem } from "./QuestSystem.ts";
 
 export const TRIAL_RULES = {
@@ -46,6 +48,13 @@ interface Run {
   heldMs: number;
   outsideSince: number;
   waves: number;
+  /**
+   * defend: creatures of a raised wave the room had no space for (TRIAL_RULES.MAX_WAVE_NPCS, all
+   * players together). While any are owed the hold clock stands still and each tick tries again.
+   */
+  owed: { npcKind: string; count: number } | null;
+  /** defend: the clock is held for a crowded room (told to the client as paused, reason "crowded"). */
+  crowded: boolean;
   npcIds: string[];
   lastAt: number;
   paused: boolean;
@@ -215,37 +224,13 @@ export class TrialLogic {
     else this.racers.delete(a.id);
   }
 
-  /** Index of the first segment of `pts` (from `from`) that passes through the ring at `c`, or -1. */
+  /** Index of the first segment of `pts` (from `from`) that passes through the ring at `c`, or -1 (ringJudge.ts). */
   private passedAt(c: V3, pts: readonly V3[], from: number, radius: number): number {
-    for (let i = Math.max(1, from); i < pts.length; i++) if (this.passes(c, pts[i - 1]!, pts[i]!, radius)) return i;
-    return -1;
+    return ringPassedAt(c, pts, from, radius, TRIAL_RULES.RING_LIFT);
   }
 
   private ringAt(id: string): V3 {
-    const g = this.q.pos(id);
-    const l = Math.hypot(g[0], g[1], g[2]);
-    const k = (l + TRIAL_RULES.RING_LIFT) / l;
-    return [g[0] * k, g[1] * k, g[2] * k];
-  }
-
-  /** Did the feet move through (or stand in) the ring at `c` between `a` and `b`? */
-  private passes(c: V3, a: V3, b: V3, radius: number): boolean {
-    // Feet are about RING_LIFT below the ring's centre when running through it: compare at chest height.
-    const lift = (v: V3): V3 => {
-      const l = Math.hypot(v[0], v[1], v[2]) || 1;
-      const k = (l + TRIAL_RULES.RING_LIFT) / l;
-      return [v[0] * k, v[1] * k, v[2] * k];
-    };
-    const A = lift(a);
-    const B = lift(b);
-    const d: V3 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
-    const dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-    let t = dd > 1e-9 ? ((c[0] - A[0]) * d[0] + (c[1] - A[1]) * d[1] + (c[2] - A[2]) * d[2]) / dd : 0;
-    t = Math.max(0, Math.min(1, t));
-    const x = A[0] + d[0] * t - c[0];
-    const y = A[1] + d[1] * t - c[1];
-    const z = A[2] + d[2] * t - c[2];
-    return Math.hypot(x, y, z) <= radius;
+    return ringCentre(this.q.pos(id), TRIAL_RULES.RING_LIFT);
   }
 
   private tickRace(a: PlayerActor, m: Mission, def: MissionDef, pts: readonly V3[], now: number) {
@@ -361,6 +346,7 @@ export class TrialLogic {
     const run = this.runs.get(a.id);
     if (!run || run.id !== def.id) return;
     if (run.complete) return this.finish(a, m, def, run);
+    holdRegen(a, "defend", now); // D-fixplay-2: the gaps between waves outlast regen's delay
     const dt = Math.max(0, now - run.lastAt);
     run.lastAt = now;
     const inside = inReach(this.q.pos(d.beacon), p, d.radius, 0);
@@ -378,10 +364,24 @@ export class TrialLogic {
     if (run.outsideSince) {
       run.outsideSince = 0;
       run.paused = false;
+      if (!run.crowded) this.send(a, def, m, "running");
+    }
+    // A wave the room couldn't fit in full: raise the rest as space frees up, and hold the clock
+    // meanwhile, so a crowded room never lets the hold run out on enemies that never came.
+    if (run.owed) this.raiseWave(a, run, run.owed, d.level, now);
+    if (run.owed) {
+      if (!run.crowded) {
+        run.crowded = true;
+        this.send(a, def, m, "paused", "crowded");
+      }
+      return;
+    }
+    if (run.crowded) {
+      run.crowded = false;
       this.send(a, def, m, "running");
     }
     run.heldMs += dt;
-    while (run.waves < d.waves.length && run.heldMs >= this.scaled(d.waves[run.waves]!.atS)) this.raiseWave(a, run, d.waves[run.waves++]!, d.level, now);
+    while (!run.owed && run.waves < d.waves.length && run.heldMs >= this.scaled(d.waves[run.waves]!.atS)) this.raiseWave(a, run, d.waves[run.waves++]!, d.level, now);
     const held = Math.min(d.holdS, Math.floor(run.heldMs / Math.max(1, this.scaled(1))));
     if (held !== m.progress) {
       m.progress = held;
@@ -393,12 +393,17 @@ export class TrialLogic {
     }
   }
 
+  /** Raise `w` round the defender, as many as the room's trial cap allows; the rest are owed (run.owed). */
   private raiseWave(a: PlayerActor, run: Run, w: { npcKind: string; count: number }, level: number, now: number) {
     const npcs = npcSystemOf(this.q.room);
     const idx = NPC_INDEX.get(w.npcKind);
-    if (!npcs || idx === undefined || !NPC_DEFS[idx]) return;
+    if (!npcs || idx === undefined || !NPC_DEFS[idx]) {
+      run.owed = null;
+      return;
+    }
     const room = Math.max(0, TRIAL_RULES.MAX_WAVE_NPCS - npcs.spawnedCount("trial"));
     const count = Math.min(w.count, room);
+    run.owed = count < w.count ? { npcKind: w.npcKind, count: w.count - count } : null;
     const p = actorPos(a);
     const def = MISSION_BY_ID.get(run.id)!;
     const ttlMs = this.scaled(def.defend!.holdS) + this.scaled(def.defend!.graceS) + TRIAL_RULES.WAVE_TTL_EXTRA_MS;
@@ -428,7 +433,7 @@ export class TrialLogic {
   }
 
   private newRun(def: MissionDef, kind: Kind, now: number): Run {
-    return { id: def.id, kind, startedAt: now, deadline: 0, next: 0, heldMs: 0, outsideSince: 0, waves: 0, npcIds: [], lastAt: now, paused: false, complete: false };
+    return { id: def.id, kind, startedAt: now, deadline: 0, next: 0, heldMs: 0, outsideSince: 0, waves: 0, owed: null, crowded: false, npcIds: [], lastAt: now, paused: false, complete: false };
   }
 
   private dissolveWaves(run: Run) {

@@ -27,6 +27,8 @@ export const SHOP_SPOTS: readonly ShopSpot[] = [
   { id: "shop_arcadia", body: "arcadia", pos: [271.0583, 420.186, -17.8155], radius: 6, name: "Dawnpad Trading Post", keeper: "Pell Hayward" },
   { id: "shop_hollowmere", body: "hollowmere", pos: [395.6749, 638.2762, -19.3793], radius: 6, name: "Lanternfall Stall", keeper: "Nell Ashgrove" },
   { id: "shop_meridian", body: "meridian", pos: [368.7293, 930.8119, 6.6748], radius: 6, name: "Waystation Supply", keeper: "Clerk Ostrow" },
+  // Anvil Rest on Scoria (D-planet-1; docs/story BIBLE §2): behind the Cooling Rack's counter (scoriaOutpost.ts shop.at).
+  { id: "shop_scoria", body: "scoria", pos: [441.7799, 731.1609, -14.8845], radius: 6, name: "The Cooling Rack", keeper: "Amos Tallow" },
 ];
 
 export const SHOP_SPOT_BY_ID: ReadonlyMap<string, ShopSpot> = new Map(SHOP_SPOTS.map((s) => [s.id, s]));

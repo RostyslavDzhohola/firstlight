@@ -4,8 +4,9 @@ import { OUTPOSTS } from "@firstlight/shared/content/padOutposts";
 import { PAD_APRON_RADIUS } from "@firstlight/shared/planet/outpostGround";
 import { outpostAnchor, siteDir } from "@firstlight/shared/planet/sites";
 import { padGrassMask, PALETTES, terrainColor } from "./palette.ts";
-import type { Region } from "../render/regionNoise.ts";
+import type { Region } from "@firstlight/shared/planet/regionNoise";
 import { siteGrassMask } from "./siteGrass.ts";
+import { prefabPoint, wildSitePlacements } from "@firstlight/shared/planet/wildSites";
 
 describe("grass around landing pads (live smoke test: blades grew through Dawnpad)", () => {
   const arcadia = BODIES.arcadia;
@@ -36,7 +37,7 @@ describe("grass round a pad outpost (D42)", () => {
   it("doesn't grow on the outpost's paths or under its buildings, and grows away from them", () => {
     for (const body of ["arcadia", "hollowmere", "meridian"] as const) {
       const def = BODIES[body];
-      const mask = siteGrassMask(def)!;
+      const mask = siteGrassMask(createTerrain(body))!;
       const a = outpostAnchor(createTerrain(body));
       const at = (e: number, n: number) => mask(...siteDir(a, e, n, def.radius));
       for (const pa of OUTPOSTS[body].paths) for (const [e, n] of pa.pts) expect(at(e, n), `${body} path`).toBe(0);
@@ -47,7 +48,30 @@ describe("grass round a pad outpost (D42)", () => {
       const p0 = padDirs(def)[0]!;
       expect(mask(-p0[0], -p0[1], -p0[2])).toBe(1);
     }
-    expect(siteGrassMask(BODIES.portus)).not.toBeNull();
+    expect(siteGrassMask(createTerrain("portus"))).not.toBeNull();
+  });
+});
+
+describe("grass round the wild sites (lane sitefix: it grew through every hall's floor)", () => {
+  it("doesn't grow on any site's floors or under its walls, on every body, and grows a little way off", () => {
+    let floors = 0;
+    for (const body of ["arcadia", "hollowmere", "meridian", "lumen"] as const) {
+      const t = createTerrain(body);
+      const mask = siteGrassMask(t)!;
+      for (const p of wildSitePlacements(t)) {
+        const at = (x: number, z: number) => mask(...prefabPoint(p.frame, x, z, 0));
+        for (const [, cx, cz, hx, hz] of p.prefab.floors ?? []) {
+          floors++;
+          expect(at(cx, cz), `${p.site.id} floor centre`).toBe(0);
+          // Near the floor's corners too (shrunk a little: a disc's corner is outside it).
+          expect(at(cx + hx * 0.6, cz + hz * 0.6), `${p.site.id} floor edge`).toBe(0);
+        }
+        for (const [, cx, cz, , , y0] of p.prefab.solids) if (y0 <= 0.3) expect(at(cx, cz), `${p.site.id} solid`).toBe(0);
+        expect(at(p.prefab.foot + 8, 0), `${p.site.id} outside`).toBe(1);
+      }
+    }
+    // Every walk-in site has a floor: the three halls, the barrow, the observatory, the pump station's pad.
+    expect(floors).toBeGreaterThanOrEqual(6);
   });
 });
 

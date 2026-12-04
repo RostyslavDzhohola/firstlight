@@ -1,4 +1,5 @@
-// One meshopt GLB and one embedded PNG atlas, loaded before the quality probe and shader warm-up.
+// One meshopt GLB with its two embedded atlases (lossless WebP: D-perf-2), loaded before the quality
+// probe and shader warm-up.
 import * as THREE from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -8,6 +9,7 @@ import { vegetationModels } from "./vegetationModels.ts";
 import { config } from "../config.ts";
 import { atmo } from "./atmosphere.ts";
 import { PROP_PALETTES } from "./propGeometry.ts";
+import { applyLodFade } from "./lodFade.ts";
 import { applyOccluderFade } from "./occluderFade.ts";
 import type { TextureSlot } from "./artpacks/ArtPacks.ts";
 import { mossy } from "./meadow.ts";
@@ -18,6 +20,8 @@ export interface VegetationAssets {
   geometry: Map<string, THREE.BufferGeometry>;
   atlas: THREE.Texture;
   impostors?: THREE.Texture;
+  /** Bodies' own scatter sets, already loaded (render/scatter.ts; tests). Missing: PropSystem fetches its body's. */
+  scatter?: Partial<Record<BodyId, Map<string, THREE.BufferGeometry>>>;
 }
 let promise: Promise<VegetationAssets | null> | null = null;
 let loaded: VegetationAssets | null = null;
@@ -329,8 +333,10 @@ export function vegetationMaterial(kind: PropKind, atlas: THREE.Texture, imposto
     const tangent = normalize(cross(ref, up));
     m.positionNode = positionLocal.add(tangent.mul(sway));
   }
-  // Trunks, crowns and rocks between the camera and the player dissolve (occluderFade.ts).
+  // Trunks, crowns and rocks between the camera and the player dissolve (occluderFade.ts), and the
+  // near mesh and far card share the pixels of an instance in the cross-fade band (lodFade.ts, #74).
   applyOccluderFade(m);
+  applyLodFade(m);
   materials.set(key, m);
   return m;
 }

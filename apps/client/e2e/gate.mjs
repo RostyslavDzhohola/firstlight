@@ -11,8 +11,8 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { gates } = JSON.parse(readFileSync(path.join(here, "gates.json"), "utf8"));
-if (!Array.isArray(gates) || gates.some((g) => !/^J\d+\.\d+$|^smoke$/.test(g.id) || !Array.isArray(g.projects) || !g.projects.length)) {
-  console.error("gates.json: every gate needs an id like J2.4 (or smoke) and a non-empty projects list");
+if (!Array.isArray(gates) || gates.some((g) => !/^J(\d+|fail|W)\.\d+$|^J-[a-z]+$|^smoke$/.test(g.id) || !Array.isArray(g.projects) || !g.projects.length)) {
+  console.error("gates.json: every gate needs an id like J2.4, Jfail.3, JW.1 or J-story (or smoke) and a non-empty projects list");
   process.exit(2);
 }
 if (!gates.length) {

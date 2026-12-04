@@ -4,10 +4,12 @@
 
 import { SHOP_SPOTS } from "@firstlight/shared/content/shops";
 import { BODIES, padDirs, portalSpots, type BodyId, type Terrain } from "@firstlight/shared";
-import { GUIDES, MISSION_BY_ID } from "@firstlight/shared/content/missions";
+import { wildSitePlacements } from "@firstlight/shared/planet/wildSites";
+import { GUIDES, MISSION_BY_ID, MISSIONS } from "@firstlight/shared/content/missions";
+import { CHAIN_BY_ID } from "@firstlight/shared/content/chains";
 import { anchorDir } from "@firstlight/shared/planet/pads";
 import { BOSS_LAIRS, padName, place, placeDir, placesOn } from "@firstlight/shared/content/places";
-import { objectDir, WORLD_OBJECT_BY_ID } from "@firstlight/shared/content/world";
+import { objectDir, WORLD_OBJECT_BY_ID, WORLD_OBJECTS } from "@firstlight/shared/content/world";
 import { townDir } from "@firstlight/shared/planet/townFrame";
 import type { V3 } from "../social/compassMath.ts";
 
@@ -28,7 +30,6 @@ export interface MapMarker {
   area?: number;
 }
 
-const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 /** Portus landmarks in the town frame (east, north metres), from the town layout. */
 const PORTUS_SPOTS: readonly [string, number, number][] = [
@@ -78,14 +79,20 @@ export function staticMarkers(body: BodyId, terrain: Terrain): MapMarker[] {
     if (sela) out.push({ id: "guide:curator_sela", kind: "guide", dir: objectDir(sela), label: "Sela Marchbank · the Three Gleams", priority: 2 });
     for (const [name, e, n] of PORTUS_SPOTS) out.push({ id: `town:${name}`, kind: "town", dir: townDir(e, n, def.radius), label: name, priority: 1 });
   }
+  // The story's chain givers (2026-11-23, storyWorld.ts): who to talk to for which chain.
+  for (const o of WORLD_OBJECTS) {
+    if (o.body !== body || o.look !== "character") continue;
+    const chains = [...new Set(MISSIONS.filter((m) => m.giver === o.id && m.chain).map((m) => CHAIN_BY_ID.get(m.chain!)!.name))];
+    if (chains.length) out.push({ id: `guide:${o.id}`, kind: "guide", dir: objectDir(o), label: `${o.name} · ${chains.join(", ")}`, priority: 2 });
+  }
   for (const s of portalSpots(def, terrain)) {
-    out.push({ id: `portal:${s.to}`, kind: "portal", dir: s.dir, label: body === "portus" ? `${cap(s.to)} portal` : "Portal to Portus", priority: 3, to: s.to });
+    out.push({ id: `portal:${s.to}`, kind: "portal", dir: s.dir, label: body === "portus" ? `${BODIES[s.to].name} portal` : `Portal to ${BODIES[s.to].name}`, priority: 3, to: s.to });
   }
   return out;
 }
 
 /** Where each active mission on this body points (the mission tracker's targets). */
-export function missionTargets(body: BodyId, missions: readonly { id: string; done?: boolean; counts?: readonly number[] }[]): { id: string; dir: V3; label: string }[] {
+export function missionTargets(body: BodyId, missions: readonly { id: string; done?: boolean; counts?: readonly number[] }[], terrain?: Terrain): { id: string; dir: V3; label: string }[] {
   const out: { id: string; dir: V3; label: string }[] = [];
   for (const m of missions) {
     if (m.done) continue;
@@ -104,8 +111,27 @@ export function missionTargets(body: BodyId, missions: readonly { id: string; do
       continue;
     }
     const obj = md.find ? WORLD_OBJECT_BY_ID.get(md.find.object) : undefined;
-    const dir = md.reach ? placeDir(md.reach.place) : obj ? objectDir(obj) : md.hunt?.place ? placeDir(md.hunt.place) : null;
+    // A hunt that leads to a wild site (L1: the Quietfall Wreck) is marked there (needs the terrain).
+    const site = md.hunt?.site && terrain ? wildSitePlacements(terrain).find((w) => w.site.id === md.hunt!.site) : undefined;
+    const dir = md.reach ? placeDir(md.reach.place) : obj ? objectDir(obj) : md.hunt?.place ? placeDir(md.hunt.place) : site ? site.dir : null;
     if (dir) out.push({ id: md.id, dir, label: md.name });
   }
+  return out;
+}
+
+/**
+ * Stars other systems put on the map and the minimap (world events, open races, the duel ring):
+ * each source returns its targets when the map draws; `colour` tints the star.
+ */
+export interface MapGuide {
+  id: string;
+  dir: V3;
+  label: string;
+  colour: string;
+}
+export const mapGuides = new Set<() => MapGuide[]>();
+export function currentMapGuides(): MapGuide[] {
+  const out: MapGuide[] = [];
+  for (const g of mapGuides) out.push(...g());
   return out;
 }

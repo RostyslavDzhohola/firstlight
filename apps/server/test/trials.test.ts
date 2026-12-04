@@ -3,8 +3,6 @@
 // client sees. Trial clocks run at TRIAL_RULES.timeScale (shrunk here, restored after each test).
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Client } from "@colyseus/sdk";
-import { PF } from "@firstlight/shared/net/schema";
 import { GLEAMS } from "@firstlight/shared/content/gleams";
 import { MISSION_BY_ID } from "@firstlight/shared/content/missions";
 import type { BodyId } from "@firstlight/shared";
@@ -18,7 +16,7 @@ import { NF } from "@firstlight/shared/content/npcs";
 import { spawnNpc } from "./npc-bots.ts";
 import { characterRepo } from "../src/world/characters.ts";
 import { safeLeave, startServer, waitFor } from "./helpers.ts";
-import { bot, dieAndRejoin, ground, harness, invIds, me, objAt, offPad, serverRoom, sleep, tpAndWait, until, wrapRoom, type Bot } from "./quest-helpers.ts";
+import { bot, dieAndRejoin, dropSocket, ground, harness, invIds, me, objAt, offPad, serverRoom, sleep, tpAndWait, until, type Bot } from "./quest-helpers.ts";
 
 const SCALE = TRIAL_RULES.timeScale;
 const CALLS = PLAY_LIMITS.userCalls;
@@ -75,26 +73,6 @@ async function gather(b: Bot, id: string, from = 0, to?: number) {
 const trialNpcs = (b: Bot) => npcSystemOf(serverRoom(b))!.spawnedCount("trial");
 const actor = (b: Bot) => serverRoom(b).actors.get(b.id)!;
 const questsOf = (room: ReturnType<typeof serverRoom>) => room.systems.find((s): s is QuestSystem => s instanceof QuestSystem)!;
-
-/**
- * Drop the bot's socket the way a lost network does (not a consented leave: the server keeps the body
- * for the reconnection window and runs onDrop), wait until the server has noticed, and return a
- * function that reconnects with the room's token as a fresh client.
- */
-async function dropSocket(b: Bot): Promise<() => Promise<Bot>> {
-  const token = b.room.reconnectionToken;
-  const room = serverRoom(b);
-  const a = actor(b);
-  b.room.reconnection.enabled = false; // we reconnect by hand, with the token
-  b.room.connection.close(3000, "network lost (test)");
-  await until("server saw the drop", () => (a.state.flags & PF.LINGER) !== 0);
-  return async () => {
-    const r = await new Client(`http://127.0.0.1:${harness.game!.port}`).reconnect(token);
-    const nb = await wrapRoom(r);
-    await until("same body back", () => room.actors.get(nb.id) === a && (a.state.flags & PF.LINGER) === 0);
-    return nb;
-  };
-}
 
 describe("race (T1, The Swift Gleam)", () => {
   it("starts at the first ring, takes them in order, pays on the last; two runners at once", async () => {
@@ -213,6 +191,35 @@ describe("defend (T2, The Steadfast Gleam; H4, The Long Vigil)", () => {
     }
   });
 
+  it("a crowded room holds the clock until the rest of a wave can rise, then raises it (no enemies skipped)", async () => {
+    TRIAL_RULES.timeScale = 0.3; // 27 s hold; the first wave (2 Bonewalkers) at 0.6 s
+    const cap = TRIAL_RULES.MAX_WAVE_NPCS;
+    TRIAL_RULES.MAX_WAVE_NPCS = 1; // room for one of the two
+    try {
+      const a = await take("crowded_t2", ["T2"], "hollowmere");
+      a.send("npc", { cmd: "ambient", on: false });
+      await tpAndWait(a, objAt("t2_beacon"));
+      a.send("admin", { cmd: "unprotect" });
+      a.send("interact", { target: "t2_beacon" });
+      await until("crowded", () => lastTrial(a, "T2")?.state === "paused" && lastTrial(a, "T2").reason === "crowded", 4000);
+      expect(trialNpcs(a)).toBe(1);
+      const run = questsOf(serverRoom(a)).trials.run(actor(a))!;
+      const held = run.heldMs;
+      await sleep(800);
+      expect(run.heldMs).toBe(held); // the clock stands while a creature is owed
+      expect(run.waves).toBe(1); // and no later wave jumps the queue
+      const npcs = npcSystemOf(serverRoom(a))!;
+      const first = [...npcs.npcs.values()].find((n) => n.spawned?.reason === "trial")!;
+      await until("risen", () => (first.state.flags & NF.INVULN) === 0);
+      a.send("npc", { cmd: "hurt", id: first.id, as: a.id, amount: 5000 });
+      await until("the owed one rises", () => [...npcs.npcs.values()].some((n) => n.spawned?.reason === "trial" && !n.dead && n.id !== first.id));
+      await until("running again", () => lastTrial(a, "T2")?.state === "running");
+      await until("the clock moves", () => run.heldMs > held);
+    } finally {
+      TRIAL_RULES.MAX_WAVE_NPCS = cap;
+    }
+  });
+
   it("leaving the ring pauses the clock, and staying out past the grace fails it", async () => {
     TRIAL_RULES.timeScale = 0.1; // 6 s hold, 1 s grace
     const a = await take("wanderer_h4", ["H4"], "hollowmere");
@@ -232,6 +239,27 @@ describe("defend (T2, The Steadfast Gleam; H4, The Long Vigil)", () => {
     a.send("interact", { target: "h4_lamp" });
     await until("held", () => mission(a, "H4").done, 12000);
     expect(a.last("missionDone")).toEqual({ id: "H4", xp: 900, coins: 150 });
+  });
+
+  // D-fixplay-2: a defend attempt's waves come 20–25 s apart, longer than regeneration's delay, so its
+  // runner doesn't regenerate until the attempt ends, however long since the last hit.
+  it("holds out-of-combat regeneration while a defend attempt runs", async () => {
+    TRIAL_RULES.timeScale = 10; // the first wave at 20 s: no hits during the check
+    const a = await take("vigil_mender", ["H4"], "hollowmere");
+    await tpAndWait(a, objAt("h4_lamp"));
+    a.send("interact", { target: "h4_lamp" });
+    await until("running", () => lastTrial(a, "H4")?.state === "running");
+    a.send("admin", { cmd: "unprotect" });
+    await sleep(120);
+    a.send("admin", { cmd: "damage", args: { target: a.id, amount: 50 } });
+    await until("hurt", () => me(a).hp < me(a).maxHp);
+    const hurt = me(a).hp;
+    const actor = serverRoom(a).actors.get(a.id)!;
+    for (let i = 0; i < 20; i++) {
+      actor.combatUntil = Date.now(); // as if the last hit were long ago
+      await sleep(100);
+    }
+    expect(me(a).hp).toBe(hurt);
   });
 
   it("a dropped socket ends the attempt at once: no hold time while away, the waves go, idle on reconnect", async () => {

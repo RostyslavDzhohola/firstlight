@@ -6,6 +6,7 @@ import type { BodyId } from "../planet/bodies.ts";
 import type { CosmeticSlot } from "../content/items.ts";
 import type { HallLine } from "../content/secrets.ts";
 import type { SpellId, SpellsYou } from "../content/spells.ts";
+import type { TreeYou } from "../content/tree.ts";
 
 export const NET = {
   TICK_MS: 50, // 20 Hz simulation and patches
@@ -38,7 +39,20 @@ export const NET = {
 // corrected as Hinoko, Kappa or Brother Ash), the spellbook (`cast`, Skipstep moves the body on the
 // server), trials (`trial` messages, wave creatures), new world objects, the agent flag in the synced
 // player state, and play tokens bound to their session (D-security).
-export const PROTOCOL_VERSION = 6;
+// 7: the 2026-11-13 run, shared by all of its lanes: the wild sites (D-world-1..3: nine sites whose
+// walls and steps the server blocks movement, shots and NPC sight at, which an older client neither
+// has nor draws, and `you.sites`), out-of-combat regeneration decided by the server, the relaxed
+// tutorial's steps, the tracked mission (`track`), the residents' `speak` / `speech` messages, the moon
+// Lumen (D-sky-1..3: a fifth body id in travel, its own gravity the server validates jumps and falls
+// against, three creature kinds, mission L1), three weapon families appended to the catalogue, and the
+// build tree (#81: `tree` messages, movement bonuses the server derives from the saved nodes).
+// 8: the 2026-11-23 expansion run, shared by all of its lanes: the writer's story (21 story missions,
+// mission chains, eleven new characters and their world objects), the worlds lane (regions, wildlife,
+// Granny Gust appended to the NPC catalogue, public world events, open races, the Portus duel ring, seven
+// more wild sites the server collides with) and the sixth body Scoria (D-planet-1: a new body id in
+// travel, lava burns the server applies, five Kilnborn kinds incl. the Kilnwright boss, missions S1–S3,
+// three wild sites). An older client has none of these ids, kinds or messages.
+export const PROTOCOL_VERSION = 8;
 
 // ---- HTTP: entering the world -------------------------------------------------------------
 
@@ -163,7 +177,41 @@ export type ClientMessages = {
    * `supportSync`): each Glasswing Ward that is up comes back as a `spell` event with `late`.
    */
   spellSync: Record<string, never>;
+  /**
+   * An AI agent (a resident) says an authored line (content/residentLines.ts) by id; the server
+   * fills its slots and checks them (no free text: DECISIONS "No text chat"). `to`: the session it
+   * answers. Agents only; at most one line every 2 s.
+   */
+  speak: SpeakMsg;
+  /** The mission the player tracks (#69; null: none chosen). The hunt pointer's `huntTargets` follow it. Session-only, at most 5 quest ops a second. */
+  track: { id: string | null };
+  /**
+   * The build tree (content/tree.ts, #81; at most 5 a second): take a node, or clear the tree for
+   * coins in a safe zone. Refusals answer `denied {action: "tree", reason}`: "unknown", "taken",
+   * "locked" (the node above isn't taken), "points", "dead", "nothing", "safe zone", "coins", "try again" (the save failed; nothing changed).
+   */
+  tree: { action: "spend"; node: string } | { action: "respec" };
+  /**
+   * The duel ring in Portus (content/duels.ts; at most 5 a second): accept or decline the offer you were
+   * made. `offer` is the offer's id from the `duel` message: an answer to an older offer, one past its
+   * deadline, or one while either player has stepped out of the ring is refused (`denied {action: "duel"}`).
+   */
+  duel: { action: "accept" | "decline"; offer: number };
+  /** Ask again for what was sent on join before the handlers existed (at most 2 a second each): your race and the course's board. */
+  raceSync: Record<string, never>;
+  /** The duel ring's state and board. */
+  duelSync: Record<string, never>;
+  /** Every world event on the body, as one `worldEvents` snapshot. */
+  worldEventSync: Record<string, never>;
 };
+
+export interface SpeakMsg {
+  line: string;
+  to?: string;
+  place?: string;
+  dist?: number;
+  dir?: string;
+}
 
 /**
  * Cast a spell. The server checks the level gate, aether, cooldown and the attack rules (not dead,
@@ -239,7 +287,7 @@ export type ServerMessages = {
   swing: { by: string; weapon: number; heavy: boolean; hits: number };
   /** The server refused an action (`reason` is short and human-readable). */
   /** A request was refused. `req`: the number a `cast` was sent with, when it had one. */
-  denied: { action: string; reason: string; req?: number };
+  denied: { action: string; reason: string; req?: number; /** mission refusals: the giver's name and body (2026-11-23) */ who?: string; where?: string; /** "requires": the step to finish first */ needs?: string };
   /** Admins: the real character is saved and may move into the sandbox now (join it through /api/play with `sandbox`). */
   sandbox: { home: BodyId };
   /** To the attacker only: a hit landed on an NPC that took no damage (spawning, evading, a shield). */
@@ -274,6 +322,8 @@ export type ServerMessages = {
   missionDone: { id: string; xp: number; coins: number };
   /** The tracked hunt mission's NPCs within reach whose kill would count (missions.ts huntCredit): what the mission pointer follows. Sent when the list changes. */
   huntTargets: { id: string; npcs: string[] };
+  /** A `track` was accepted: the hunt targets follow `id` from now on (a throttled one is `denied {action: "track"}`). */
+  tracked: { id: string | null };
   /** Result of buy/sell/wear (a toast carries the human text). */
   shop: { ok: boolean; action: "buy" | "sell" | "wear"; reason?: string };
   /** A personal puzzle light changed state, for its solver only. */
@@ -297,7 +347,98 @@ export type ServerMessages = {
    * (`mission`: T1–T3) or opened the Gleam Vault. Display name only. Older clients ignore it.
    */
   news: { kind: "gleam" | "vault"; name: string; mission?: string };
+  /** A resident said a line (`speak`), rendered by the server, to everyone within 30 m. `to`: the session it answers. Older clients ignore it. */
+  speech: { by: string; text: string; to?: string; line: string };
+  /** A world event (content/worldEvents.ts) started, moved, changed or ended. Older clients ignore it. */
+  worldEvent: WorldEventMsg;
+  /**
+   * Every world event on the body (live ones and those just finished): on join, on reconnect and on
+   * `worldEventSync`. It replaces the client's set: an event not in it is gone.
+   */
+  worldEvents: { events: WorldEventMsg[] };
+  /** Your run on the body's open race course (content/races.ts), on every ring and at the end. Older clients ignore it. */
+  race: RaceMsg;
+  /** The open race course's board: the saved best times (people only) and this world copy's session bests. On join and on change. */
+  raceBoard: RaceBoardMsg;
+  /** The duel ring in Portus: its state for everyone on the body (offer, countdown, fight, over, idle). Older clients ignore it. */
+  duel: DuelMsg;
+  /** The duel ring's board: wins this session, most first. */
+  duelBoard: { rows: { name: string; wins: number }[] };
 };
+
+/**
+ * The duel ring's state. `a` and `b` are the two in it (session ids and names); `accepted` lists who
+ * has accepted an offer; `at` is the server time (ms epoch) the countdown ends (countdown) or the
+ * offer / fight runs out (offer, fight). `over`: `winner` (null: a draw), `reason`.
+ */
+export interface DuelMsg {
+  state: "idle" | "offer" | "countdown" | "fight" | "over";
+  /** The offer's id (offer, countdown, fight, over): a `duel` answer names it. */
+  offer?: number;
+  a?: { id: string; name: string };
+  b?: { id: string; name: string };
+  accepted?: string[];
+  at?: number;
+  winner?: string | null;
+  reason?: "ko" | "time" | "left" | "declined";
+}
+
+/**
+ * A run on the open race course. `next` is the index of the ring to pass next (of `of` rings),
+ * `startedAt` the server time (ms epoch) the clock started, `ms` the finished time, `best` whether it
+ * beat your saved best, `ranked` whether it can be on the board (agents and test accounts can't).
+ */
+export interface RaceMsg {
+  course: string;
+  /** "idle": no run of yours on the course (on reconnect and on `raceSync`; the strip clears). */
+  state: "running" | "done" | "failed" | "idle";
+  next: number;
+  of: number;
+  startedAt: number;
+  limitMs: number;
+  ms?: number;
+  best?: boolean;
+  ranked?: boolean;
+  /** Failed: "time", "died", "left", "moved" (the server put you somewhere: a teleport, fast travel). */
+  reason?: string;
+}
+
+export interface RaceBoardMsg {
+  course: string;
+  name: string;
+  rows: { name: string; ms: number }[];
+  /** Fastest runs in this world copy since it opened (agents marked). */
+  session: { name: string; ms: number; agent?: boolean }[];
+}
+
+/**
+ * One world event as everyone on the body sees it. `pos` is where it is now (the landing spot, the
+ * ring's centre, the herd's middle); `from` is where a skyfall's trail starts, `to` a herd's goal.
+ * `endsAt` (server ms epoch): when a falling cache lands, or when the event ends if nobody comes.
+ * `progress`/`goal`: guards down, waves cleared, or herd left of how many. `xp`/`coins`: on `done`,
+ * sent to each paid player alone, their share.
+ */
+export interface WorldEventMsg {
+  id: string;
+  kind: "skyfall" | "surge" | "herd";
+  name: string;
+  blurb: string;
+  state: "falling" | "waiting" | "live" | "done" | "failed" | "gone";
+  pos: [number, number, number];
+  radius: number;
+  level: number;
+  /** The wild site it is near (its name), if any. */
+  near: string | null;
+  endsAt: number;
+  progress: number;
+  goal: number;
+  /** Surge: players inside the ring now. */
+  inside?: number;
+  from?: [number, number, number];
+  to?: [number, number, number];
+  xp?: number;
+  coins?: number;
+}
 
 /**
  * A timed-objective attempt (missions race / defend / collect). `leftMs` is the clock left when sent
@@ -350,6 +491,10 @@ export interface YouState {
   adminMode?: AdminModeState;
   /** The spellbook: aether, cooldowns and an active ward (content/spells.ts; set by the spell system). */
   spells?: SpellsYou;
+  /** Wild sites this life has found (content/wildSites.ts ids, every body): the map and journal show them. */
+  sites?: string[];
+  /** The build tree (content/tree.ts, #81): nodes taken, points left, what a respec costs. Set by the tree system. */
+  tree?: TreeYou;
 }
 
 export interface InvItem {

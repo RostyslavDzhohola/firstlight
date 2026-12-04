@@ -2,6 +2,7 @@
 // auth.db and game.db so the databases don't grow without bound and their display names are released.
 // Runs at boot and daily.
 
+import { bestRaceTime, recordRaceTime } from "../src/db/raceTimes.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { awardMedal, getAccount, listMedals, loadCharacter, saveCharacter, type CharacterData } from "../src/db/index.ts";
 import { stmt } from "../src/db/game-db.ts";
@@ -66,6 +67,8 @@ describe("guest pruning", () => {
     const savedId = String(decodeJwt((await saved.b.client.token()).data!.token).sub);
     stmt(s.accounts.db, "UPDATE character SET level = 1, xp = 0 WHERE user_id = ?").run(savedId);
     const kept = [levelled.id, level3.id, medalled.id, sparkPlus.id, savedId];
+    recordRaceTime(s.accounts.db, "arcadia_loop", gone.id, "Squatter", 60_000, 1); // its race best goes with it
+    recordRaceTime(s.accounts.db, "arcadia_loop", level3.id, "Kept", 61_000, 2);
     for (const id of [gone.id, trainee.id, ...kept]) age(s, id, GUEST_PRUNE.INACTIVE_DAYS + 1);
     age(s, recent.id, GUEST_PRUNE.INACTIVE_DAYS - 1);
 
@@ -78,6 +81,8 @@ describe("guest pruning", () => {
       expect((await play(s, g.token)).status).toBe(401);
     }
     expect(listMedals(s.accounts.db, trainee.id)).toEqual([]);
+    expect(bestRaceTime(s.accounts.db, "arcadia_loop", gone.id)).toBeNull();
+    expect(bestRaceTime(s.accounts.db, "arcadia_loop", level3.id)).toBe(61_000);
     // The names are free again.
     const other = await guest(s, "198.51.100.75");
     expect((await api(s, "/api/account/name", other.token, { body: { name: "Squatter" } })).json).toEqual({ ok: true, name: "Squatter" });

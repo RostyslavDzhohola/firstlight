@@ -10,7 +10,7 @@ import type { WorldObjectDef } from "@firstlight/shared/content/world";
  */
 export function worldPrompt(o: Pick<WorldObjectDef, "id" | "look" | "name">, you: { missions?: readonly { id: string; done: boolean }[]; gleamVault?: unknown } | null): string {
   if (o.look === "keeper") return `E — Trade with ${SHOP_SPOT_BY_ID.get(o.id)?.keeper ?? o.name}`;
-  if (o.look === "guide" || o.look === "curator") return `E — Talk to ${o.name}`;
+  if (o.look === "guide" || o.look === "curator" || o.look === "character") return `E — Talk to ${o.name}`;
   if (o.look === "vault" && !you?.gleamVault) {
     const won = gleamsWon(you?.missions ?? []);
     if (won < GLEAMS.trials.length) return `E — Gleam Vault · ${won} of ${GLEAMS.trials.length} gleams`;

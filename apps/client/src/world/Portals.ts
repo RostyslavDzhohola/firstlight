@@ -9,7 +9,7 @@
 import * as THREE from "three/webgpu";
 import { atan, float, length, materialColor, mix, positionLocal, sin, smoothstep, time, vec2 } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { BODIES, padDirs, PAD_SAFE_RADIUS, portalSpots, TOWN_SAFE, type BodyId, type PortalSpot, type Terrain } from "@firstlight/shared";
+import { BODIES, HUB_COURT_PORTALS, padDirs, PAD_SAFE_RADIUS, portalSpots, TOWN_SAFE, type BodyId, type PortalSpot, type Terrain } from "@firstlight/shared";
 import { OUTPOSTS, type OutpostBody } from "@firstlight/shared/content/padOutposts";
 import { townDir, townFrame, type TownPlacement } from "@firstlight/shared/planet/townFrame";
 import { atmo } from "../render/atmosphere.ts";
@@ -27,6 +27,8 @@ export const PORTAL_COLORS: Record<BodyId, number> = {
   arcadia: 0x36f9f6,
   hollowmere: 0xb48cff,
   meridian: 0xff7a4a,
+  lumen: 0xe8eeff, // pearl
+  scoria: 0xff5a1a, // ember
 };
 
 /** Portal ring brightness in Portus (the planets' portal homes use 4). */
@@ -44,6 +46,8 @@ export const PORTAL_GATES: Record<BodyId, { style: "arch" | "ring"; base: number
   meridian: { style: "arch", base: 0.2, spring: 5.06, half: 1.93 },
   arcadia: { style: "ring", base: 0, spring: 0, half: 0 },
   hollowmere: { style: "ring", base: 0, spring: 0, half: 0 },
+  lumen: { style: "ring", base: 0, spring: 0, half: 0 },
+  scoria: { style: "ring", base: 0, spring: 0, half: 0 },
 };
 
 /** The arched membrane's outline in the portal's frame (x right, y up from the portal's base). */
@@ -121,8 +125,10 @@ export class Portals {
     // Portus' rings stand in the town's masonry courts: at the planets' strength their bloom washed out
     // the arches round them by day (browser round 1). Still over the bloom threshold, so they glow.
     const ringK = def.terrain.kind === "hub" ? PORTUS_RING_GLOW : 4;
-    const gate = PORTAL_GATES[body];
     const addPortal = (to: BodyId, dir: THREE.Vector3, h: number, faceDir: THREE.Vector3) => {
+      // A later Portus portal (Scoria's) has no court: a ring on its own base, like a planet's.
+      const courtless = def.terrain.kind === "hub" && !HUB_COURT_PORTALS.includes(to);
+      const gate = courtless ? PORTAL_GATES.scoria : PORTAL_GATES[body];
       const color = PORTAL_COLORS[to];
       const g = new THREE.Group();
       const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.16, 12, 48), glow(color, ringK));
@@ -140,6 +146,7 @@ export class Portals {
       const fill: (typeof this.fills)[number] = { arch: null, disc: { plain: disc, vortex: discVortex }, ring, hub: def.terrain.kind === "hub", fx: [discFx], center: new THREE.Vector3() };
       this.fills.push(fill);
       if (def.terrain.kind !== "hub") this.portalBases.push(base);
+      // (A courtless Portus ring keeps its base.)
       if (gate.style === "arch") {
         // Gate A: the membrane fills the arch. Portus' courts always stand; on a planet the gate is an
         // outpost model, so the ring and base come back when the models aren't drawn (setPadModels).
@@ -312,7 +319,8 @@ export class Portals {
   }
 }
 
-function makeLabel(text: string, color: number): THREE.Sprite {
+/** A floating world label (white text with a coloured glow) on a sprite 6 × 1.1 m; the caller owns its disposal. */
+export function makeLabel(text: string, color: number): THREE.Sprite {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 96;
