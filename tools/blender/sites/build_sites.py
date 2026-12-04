@@ -140,7 +140,7 @@ class Kit:
         faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
         return self._add(vs, faces, color, glow, wear, amt, drape)
 
-    def masonry(self, ctr, size, color, course=0.7, block=1.4, amt=0.1, was=None):
+    def masonry(self, ctr, size, color, course=0.7, block=1.4, amt=0.05, was=None):
         """An upright wall (an axis-aligned box: centre, size) whose four sides are coursed stone: rows
         `course` high of blocks `block` long (`was`: the size of the plain box it replaces, if another), every other row shifted half a block, each block its own
         shade (D-polish-9). The sides are grids with shared vertices, half a block a cell, so no edge
@@ -165,13 +165,21 @@ class Kit:
         def cols_for(length):
             return 1 if length <= block * 0.75 else max(2, int(math.ceil(length / (block / 2) - 1e-6)))
         def paint(face, key):
+            # A block is one shade over all its faces: value only, never hue (real masonry of one
+            # quarry differs in lightness; a tinted stone reads as paint).
             if key not in shade:
                 c = jitter_col(base, rng, amt)
                 # Now and then a stone a shade off the rest: quarried elsewhere, or patched.
                 if rng.random() < 0.12:
-                    c = tuple(x * (0.86 if rng.random() < 0.6 else 1.1) for x in c)
-                shade[key] = c
-            c = self._weathered(face, tuple(min(1.0, x) for x in shade[key]), rng)
+                    k = 0.93 if rng.random() < 0.6 else 1.05
+                    c = tuple(x * k for x in c)
+                c = tuple(min(1.0, x) for x in c)
+                # Weathering once a block (a streak half as deep as a plain wall's: the courses already break the face up).
+                w = self._weathered(face, c, rng)
+                if abs(face.normal.z) < 0.3:
+                    w = tuple(0.5 * (a + b) for a, b in zip(c, w))
+                shade[key] = w
+            c = shade[key]
             for loop in face.loops:
                 k = 0.72 + 0.28 * min(1.0, max(0.0, (loop.vert.co.z + 0.2) / 1.6))
                 loop[self.col] = (c[0] * k, c[1] * k, c[2] * k, 1.0)
@@ -990,7 +998,7 @@ def m_hull():
 # Seven more sites: two per planet and one on Lumen. Three are halls you walk into (one shared builder,
 # each planet's materials), one a round observatory you walk into on Lumen.
 
-def hall(name, seed, wall, wall2, floor, roof, beam, glow, wear, W=10.0, D=14.0, h=4.2, chest_pal=("chest_wood", "chest_band"), broken=0.0, floor2=None, flat=False, stone=(0.7, 1.4, 0.1)):
+def hall(name, seed, wall, wall2, floor, roof, beam, glow, wear, W=10.0, D=14.0, h=4.2, chest_pal=("chest_wood", "chest_band"), broken=0.0, floor2=None, flat=False, stone=(0.7, 1.4, 0.05)):
     """A hall you walk into: walls with a door in the front (south, -Y), buttresses, a pitched roof on
     beams, two rows of pillars down the nave with lamps, and the chest against the back wall. `broken`
     (0..1) leaves holes in the roof. Solids: every wall, buttress and pillar, the roof slab above."""
@@ -1181,7 +1189,7 @@ def h_crypt():
     pinnacles on every buttress and the gable's corners, a lower back gable, and leaning gravestones
     in the grass either side of the door. All of it outside or above the hall's solids."""
     W, D, h, pitch = 9.0, 13.0, 3.8, 1.8
-    k = hall("h_crypt", 722, "slate", "slate_lt", "slate_lt", "slate", "blackoak", "fen", ("moss_dk", 0.35, 0.7), W=W, D=D, h=h, chest_pal=("blackoak", "iron"), broken=0.0, floor2="bone", stone=(0.6, 1.2, 0.13))
+    k = hall("h_crypt", 722, "slate", "slate_lt", "slate_lt", "slate", "blackoak", "fen", ("moss_dk", 0.35, 0.7), W=W, D=D, h=h, chest_pal=("blackoak", "iron"), broken=0.0, floor2="bone", stone=(0.6, 1.2, 0.065))
     rng = k.rng
     hw, hd = W / 2, D / 2
     # The gables: the front one stands well over the roof's ridge (h + pitch), the back one just over it.
@@ -1330,7 +1338,7 @@ def m_shelter():
     blast door jammed open. Inside: plated floor, record cabinets down the aisles, a desk by the chest
     (rework, lane sitefix 2026-11-23)."""
     k = hall("m_shelter", 832, "concrete", "concrete_dk", "concrete_dk", "concrete", "steel_dk", "amber", ("sand_dk", 0.5, 0.35),
-             W=10.0, D=14.0, h=4.0, chest_pal=("steel_dk", "hazard"), floor2="steel_dk", flat=True, stone=(1.3, 2.6, 0.05))
+             W=10.0, D=14.0, h=4.0, chest_pal=("steel_dk", "hazard"), floor2="steel_dk", flat=True, stone=(1.3, 2.6, 0.025))
     rng = k.rng
     hw, hd, h = 5.0, 7.0, 4.0
     # The blast door, jammed half-open to one side of the doorway: thick, with bolts and a wheel.

@@ -5,7 +5,8 @@
 // Prefab frame (like the outposts'): x right, z front (the front faces south at yaw 0), y up from the base.
 // Solids are TownSolids ([shape 0 box | 1 cylinder, cx, cz, hx, hz, y0, y1, yaw°]); `chest`, `guards` are
 // [x, z] spots; `lookout` is [x, z, y]; `foot` is how far the solids reach from the origin (m); `radius`
-// and `height` bound the mesh; `tris` = [LOD0, LOD1, glow] (the draped floor counted in both LODs).
+// and `height` bound the mesh; `tris` = [LOD0, LOD1, glow] as built in Blender (the draped floor counted in both
+// LODs): the shipped GLB's meshopt pass welds a few more away, so its LOD1 can hold up to 2% fewer.
 // `floors` ([shape 0 box | 1 disc, cx, cz, hx, hz, yaw°]) are the paved floors the client drapes on the
 // ground (the GLB's `<name>_floor` node); no grass grows on them.
 
@@ -26,7 +27,7 @@ export interface WildSitePrefab {
   lookout: readonly [number, number, number];
 }
 
-export const WILD_SITE_PREFABS_VERSION = "b9dce854345e4285";
+export const WILD_SITE_PREFABS_VERSION = "4cb3650ea6bd4a6d";
 
 export const WILD_SITE_PREFABS: readonly WildSitePrefab[] = [
   {
