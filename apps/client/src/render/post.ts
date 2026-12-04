@@ -166,10 +166,13 @@ function aoViewDepth(camera: THREE.Camera) {
   return (d: THREE.Node<"float">) => toViewZ(d, near, far).abs();
 }
 
-/** A view-space edge stop shared by the two blur passes and the full-resolution resolve. */
-function aoDepthWeight(z0: THREE.Node<"float">, z: THREE.Node<"float">) {
-  const dz = z.sub(z0).div(max(z0.mul(0.035), 0.08));
-  return float(1).div(dz.mul(dz).add(1));
+/** View-space distance in bilateral filter widths. */
+function aoDepthDelta(z0: THREE.Node<"float">, z: THREE.Node<"float">) {
+  return abs(z.sub(z0)).div(max(z0.mul(0.035), 0.08));
+}
+
+function aoDepthWeight(delta: THREE.Node<"float">) {
+  return float(1).div(delta.mul(delta).add(1));
 }
 
 /** A seven-tap bilateral blur on one axis, with no implicit derivatives in the depth branch. */
@@ -187,7 +190,7 @@ function bilateralAoAxis(src: THREE.TextureNode, depth: THREE.TextureNode, viewD
       for (const [offset, spatial] of BILATERAL_TAPS) {
         const tap = at.add(step.mul(offset));
         const d = depth.sample(tap).level(float(0)).r.toConst();
-        const w = select(d.lessThan(float(1)), aoDepthWeight(z0, viewDepth(d)).mul(spatial), 0).toConst();
+        const w = select(d.lessThan(float(1)), aoDepthWeight(aoDepthDelta(z0, viewDepth(d))).mul(spatial), 0).toConst();
         sum.addAssign(src.sample(tap).level(float(0)).r.mul(w));
         weights.addAssign(w);
       }
@@ -216,7 +219,11 @@ function resolveBilateralAo(src: THREE.TextureNode, depth: THREE.TextureNode, vi
           const tap = base.add(vec2(x, y)).div(size);
           const d = depth.sample(tap).level(float(0)).r.toConst();
           const spatial = (x ? f.x : f.x.oneMinus()).mul(y ? f.y : f.y.oneMinus());
-          const w = select(d.lessThan(float(1)), spatial.mul(aoDepthWeight(z0, viewDepth(d))), 0).toConst();
+          const delta = aoDepthDelta(z0, viewDepth(d)).toConst();
+          // A thin foreground surface can miss every low-resolution tap. In that case keep AO
+          // neutral instead of normalizing the tiny weights of unrelated surfaces back up to one.
+          const sameSurface = d.lessThan(float(1)).and(delta.lessThanEqual(float(3)));
+          const w = select(sameSurface, spatial.mul(aoDepthWeight(delta)), 0).toConst();
           sum.addAssign(src.sample(tap).level(float(0)).r.mul(w));
           weights.addAssign(w);
         }

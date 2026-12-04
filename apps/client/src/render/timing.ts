@@ -44,7 +44,7 @@ export class GpuTimer {
   private pending = false;
   /** Rolling window for display (F3). */
   private readonly recent: number[] = [];
-  /** Samples not yet taken by the ladder/probe. */
+  /** Summed samples for manual measurements. */
   private fresh: number[] = [];
   readonly available: boolean;
   /** Most recent GPU busy ms per frame (WebGPU pass union), or null. */

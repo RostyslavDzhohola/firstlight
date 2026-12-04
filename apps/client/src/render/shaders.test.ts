@@ -384,6 +384,7 @@ for (const backendName of ["webgpu", "webgl2"] as const) {
       const outputShader = build(renderer, scene, camera, quad);
       expectClean(outputShader);
       expect(outputShader.fragment).toMatch(/if\s*\(.*<\s*1\.0\s*\)/);
+      expect(outputShader.fragment).toMatch(/<=\s*3\.0/);
       const disposed: THREE.RenderTarget[] = [];
       expect(post.aoBlurPasses).toHaveLength(2);
       const frame = { renderer: { getDrawingBufferSize: (v: THREE.Vector2) => v.set(1802, 1165) } } as unknown as THREE.NodeFrame;

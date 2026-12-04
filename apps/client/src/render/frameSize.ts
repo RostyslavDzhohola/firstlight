@@ -94,7 +94,7 @@ export class FrameSize {
     const w = Math.floor(width * pixelRatio);
     const h = Math.floor(height * pixelRatio);
     // Half-resolution post targets need at least one pixel on each axis. Keep the resize pending.
-    if (!(w >= 2 && h >= 2)) return;
+    if (!(width > 0 && height > 0 && pixelRatio > 0 && w >= 2 && h >= 2)) return;
     this.pending = false;
     const aspect = width / height;
     if (this.camera.aspect !== aspect) {
