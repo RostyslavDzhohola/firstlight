@@ -1,5 +1,5 @@
 // The game's tone mapper: Khronos PBR Neutral, as three ships it (neutralToneMapping), with the
-// strength of its toe as a uniform (D-polish-7).
+// strength of its toe as a uniform (D-polish-12).
 //
 // Neutral's toe takes 0.04 off every colour and squares what lies under 0.08 (out = 6.25 x²): a
 // surface in shade, lit only by the sky fill, sits right there, so a concrete wall at scene value
@@ -15,7 +15,7 @@ import { float, Fn, If, max, min, mix, renderGroup, select, uniform, vec3 } from
 import { flags } from "../config.ts";
 
 /**
- * `?oldshade` (A/B runs): the day's shade as before D-polish-7: three's own Neutral, bounce 0.3, no
+ * `?oldshade` (A/B runs): the day's shade as before D-polish-12: three's own Neutral, bounce 0.3, no
  * low-sun floor, site colours as built.
  */
 export const OLD_SHADE = flags.has("oldshade");

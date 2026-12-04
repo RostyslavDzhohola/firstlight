@@ -55,7 +55,7 @@ let glowMaterial: THREE.MeshBasicNodeMaterial | null = null;
 /** Baked light (vertex alpha) as emission: colour × alpha × this, by day and at lamplight (atmo.lamps). */
 export const SITE_BAKED_LIGHT = { day: 0.8, night: 1.0 } as const;
 /**
- * The prefabs' colours are lifted where they are lit: colour ^ this, per vertex (D-polish-7). The
+ * The prefabs' colours are lifted where they are lit: colour ^ this, per vertex (D-polish-12). The
  * build's palette is display colours (concrete 0.60 grey, slate 0.27), which reach the GLB as albedos
  * of 0.32 and 0.06: right for a surface in full sun, but our sun gives a facing wall about 0.9 of its
  * albedo and shade a quarter of that, so concrete read as asphalt and Hollowmere's slate as black.

@@ -41,7 +41,7 @@ export interface BodyLook {
   hemiIntensity: number;
   /**
    * The fill's ground colour and intensity while the sun is the key light, where they differ from the
-   * two above (D-polish-7): they fade out with the sun's key, so the dusk-to-night blend starts from
+   * two above (D-polish-12): they fade out with the sun's key, so the dusk-to-night blend starts from
    * hemiGround and hemiIntensity and the night's light does not depend on these.
    */
   sunFill?: { ground: number; intensity: number };

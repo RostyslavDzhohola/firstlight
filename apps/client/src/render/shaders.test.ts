@@ -498,7 +498,7 @@ for (const backendName of ["webgpu", "webgl2"] as const) {
       for (const [t, photo] of session) expectToeBound(buildPostShaders(t, photo), `${t}${photo ? " photo" : ""}`);
     });
 
-    // D-polish-7: the sites' colours are lifted for the lit surface only. The baked lamplight reads
+    // D-polish-12: the sites' colours are lifted for the lit surface only. The baked lamplight reads
     // the colours as built (lifted, the lamplit halls were about three times as bright at night),
     // and so do the glow meshes; the geometry itself is never rewritten.
     it("wild sites: the albedo lift is one pow in the vertex stage; emission and glow keep the built colours", () => {

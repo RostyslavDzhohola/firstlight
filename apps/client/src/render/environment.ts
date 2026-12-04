@@ -78,7 +78,7 @@ const NIGHT_FILL = 1.75;
 const NIGHT_BOUNCE = 0.45;
 const NIGHT_EXPOSURE = 1.12;
 /**
- * The day's ground bounce (D-polish-3, D-polish-7; play-tests: "walls look dark in shade", "shade
+ * The day's ground bounce (D-polish-3, D-polish-12; play-tests: "walls look dark in shade", "shade
  * walls still read charcoal"): sunlit ground lights what faces it, so the sky fill's ground colour
  * gains the key's colour × its strength × the sun's height × this (a ground albedo, over the true
  * one: stylised shade). Without it a wall turned from the sun got only the looks' dim fixed ground

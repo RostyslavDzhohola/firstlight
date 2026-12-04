@@ -143,7 +143,7 @@ class Kit:
     def masonry(self, ctr, size, color, course=0.7, block=1.4, amt=0.05, was=None):
         """An upright wall (an axis-aligned box: centre, size) whose four sides are coursed stone: rows
         `course` high of blocks `block` long (`was`: the size of the plain box it replaces, if another), every other row shifted half a block, each block its own
-        shade (D-polish-9). The sides are grids with shared vertices, half a block a cell, so no edge
+        shade (D-polish-14). The sides are grids with shared vertices, half a block a cell, so no edge
         ends on another's middle and nothing shows through; the top is a strip cut like the long sides."""
         cx, cy, cz = ctr
         sx, sy, sz = size
@@ -1055,7 +1055,7 @@ def hall(name, seed, wall, wall2, floor, roof, beam, glow, wear, W=10.0, D=14.0,
                 y = -hd - 0.3 + (D + 0.6) * (i + 0.5) / n
                 k.box((sx * hw / 2, y, h + pitch / 2 + 0.1), (span, (D + 0.6) / n - 0.05, 0.28), roof, ry=sx * ang, wear=False, amt=0.12)
             if not broken:
-                # A whole roof is closed (D-polish-8): one deck under each slope's panels, inside their
+                # A whole roof is closed (D-polish-13): one deck under each slope's panels, inside their
                 # thickness, so the 5 cm joints between them show a dark board from inside, not the sky.
                 k.box((sx * hw / 2, 0, h + pitch / 2 + 0.1), (span - 0.02, D + 0.6, 0.16), beam, ry=sx * ang, wear=False, amt=0.03)
         for i in range(4):

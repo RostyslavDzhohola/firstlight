@@ -165,7 +165,7 @@ describe("day/night", () => {
     expect(atmo.stars.value).toBe(0);
   });
 
-  // D-polish-3, D-polish-7: a wall turned from the sun is lit by the fill alone; these keep it readable.
+  // D-polish-3, D-polish-12: a wall turned from the sun is lit by the fill alone; these keep it readable.
   const lum = (c: THREE.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
   /** A vertical face in shade (the mean of the fill's two colours) against one square to the sun's bearing. */
   const shadeToLit = (rig: SunRig, sunElev: number) => {
@@ -261,7 +261,7 @@ describe("day/night", () => {
     const look = LOOKS.hollowmere;
     expect(look.sunFill).toBeTruthy();
     const { sunFill: _, ...plain } = look;
-    // Without the day's own fill (as it was before D-polish-7), and with a far brighter one.
+    // Without the day's own fill (as it was before D-polish-12), and with a far brighter one.
     const before = nightLight(plain);
     expect(nightLight(look)).toEqual(before);
     expect(nightLight({ ...look, sunFill: { ground: 0xffffff, intensity: 3 } })).toEqual(before);

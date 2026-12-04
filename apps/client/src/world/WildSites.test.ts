@@ -47,7 +47,7 @@ describe("wild sites on travel", () => {
 });
 
 describe("site colours", () => {
-  // D-polish-7: the lift for the lit surface is the material's (shaders.test.ts); the geometry keeps
+  // D-polish-12: the lift for the lit surface is the material's (shaders.test.ts); the geometry keeps
   // the colours as built, so the baked lamplight and the glow read them unchanged, however often a
   // planet is entered and left.
   it("the loaded geometry carries the GLB's own colours, lit and glow, and a second visit gets the same cache", async () => {

@@ -3,7 +3,7 @@
 // Crypt from inside, looking up at its roof. Skipped unless LIGHTSTILLS_OUT is set; files are
 // $LIGHTSTILLS_OUT/light-<shot>-<tag>.png (LIGHTSTILLS_TAG, default "after"; LIGHTSTILLS_BODIES=a,b
 // limits the bodies; LIGHTSTILLS_TIME, default 0.40, is the time of day; LIGHTSTILLS_TIER, default medium;
-// LIGHTSTILLS_OLD=1 adds ?oldshade, the shade as it was before D-polish-7, for A/B;
+// LIGHTSTILLS_OLD=1 adds ?oldshade, the shade as it was before D-polish-12, for A/B;
 // LIGHTSTILLS_REBUILD=1: at each body's first shot, after the still, change the tier and back, enter
 // photo mode (a still, `-photo`), leave it and take the shot again (`-rebuilt`): the post pipeline has
 // then been rebuilt four times in the session, and every later still on that body is after that.
