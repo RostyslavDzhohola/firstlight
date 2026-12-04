@@ -371,6 +371,46 @@ for (const backendName of ["webgpu", "webgl2"] as const) {
       }
     });
 
+    it("builds the two bilateral AO quads and disposes both depthless R8 targets", () => {
+      // Force the graph on for the offline GLSL builder as well. The fallback gates it off in play.
+      const s = settingsFor("high");
+      s.on.fxaa = false;
+      s.on.bloom = false;
+      const post = buildPost(sceneWithLights(), camera, s);
+      const scene = new THREE.Scene();
+      const mat = new THREE.NodeMaterial();
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+      mat.fragmentNode = post.outputNode;
+      const outputShader = build(renderer, scene, camera, quad);
+      expectClean(outputShader);
+      expect(outputShader.fragment).toMatch(/if\s*\(.*<\s*1\.0\s*\)/);
+      const disposed: THREE.RenderTarget[] = [];
+      expect(post.aoBlurPasses).toHaveLength(2);
+      const frame = { renderer: { getDrawingBufferSize: (v: THREE.Vector2) => v.set(1802, 1165) } } as unknown as THREE.NodeFrame;
+      vi.spyOn(THREE.RTTNode.prototype, "updateBefore").mockReturnValue(undefined);
+      for (const blur of post.aoBlurPasses) {
+        mat.fragmentNode = blur;
+        expectClean(build(renderer, scene, camera, quad));
+        const inner = (blur as unknown as { _quadMesh: THREE.QuadMesh })._quadMesh;
+        const target = blur.renderTarget!;
+        expect(target.depthBuffer).toBe(false);
+        expect(target.texture.type).toBe(THREE.UnsignedByteType);
+        blur.updateBefore(frame);
+        expect([target.width, target.height]).toEqual([901, 583]);
+        target.addEventListener("dispose", () => disposed.push(target));
+        const shader = build(renderer, scene, inner.camera, inner);
+        expectClean(shader);
+        if (backendName === "webgpu") {
+          expect(shader.fragment).toContain("textureSampleLevel(");
+          expect(shader.fragment).not.toMatch(/\btextureSample\(/);
+        } else {
+          expect(shader.fragment).toContain("textureLod(");
+        }
+      }
+      post.dispose();
+      expect(disposed).toHaveLength(2);
+    });
+
     it("photo mode post (depth of field) for every tier", () => {
       for (const t of ["low", "medium", "high", "ultra"] as const) {
         const s = settingsFor(t, backendName === "webgpu");

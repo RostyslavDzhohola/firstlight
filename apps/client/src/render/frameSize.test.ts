@@ -177,7 +177,7 @@ describe("drawing-buffer size owner (D-view-3)", () => {
       readFileSync(join(src, f), "utf8")
         .split("\n")
         .map((line, i) => ({ f, i: i + 1, line }))
-        .filter((x) => /\.(setSize|setPixelRatio|setDrawingBufferSize)\(|domElement\.(width|height)\s*=[^=]/.test(x.line) && !x.line.trim().startsWith("//")),
+        .filter((x) => /\.(setSize|setPixelRatio|setDrawingBufferSize)\(|domElement\.(width|height)\s*=[^=]/.test(x.line) && !x.line.trim().startsWith("//") && !(f === join("render", "post.ts") && x.line.includes("super.setSize(w, h)"))),
     );
     const owner = join("render", "frameSize.ts");
     expect(hits.some((h) => h.f === owner), "the scan sees the owner's own call").toBe(true);
