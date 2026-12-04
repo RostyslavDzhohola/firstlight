@@ -35,7 +35,7 @@ function fieldOf(body: OutpostBody): GroundField {
 }
 
 function isOutpostBody(body: BodyId): body is OutpostBody {
-  return body === "arcadia" || body === "hollowmere" || body === "meridian";
+  return body === "arcadia" || body === "hollowmere" || body === "meridian" || body === "scoria";
 }
 
 /** Distance (m) from pad-0 site point (east, north) to the nearest apron, path or footprint (OUTPOST_GROUND_MAX far away). */

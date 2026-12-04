@@ -228,11 +228,17 @@ export class SupportSystem implements RoomSystem {
       if (!t || t.dead) return this.deny(a, "no target");
       if (!this.inReach(a, t)) return this.deny(a, "out of reach");
       if (!this.inSight(a, t)) return this.deny(a, "no line of sight");
+      if (!this.mayHeal(a, t)) return this.deny(a, "duel");
       target = t;
     }
     const ms = Math.round((tier.channel ?? 1) * 1000);
     this.channels.set(a.id, { slot, tier: item.tier, target: target.id, endsAt: now + ms });
     a.client.send("channel", { kind: "patchkit", ms, target: target.id });
+  }
+
+  /** The duel ring's boundary (duels.ts `supports`): no heals between a duellist and anyone outside the duel. */
+  private mayHeal(a: PlayerActor, t: PlayerActor): boolean {
+    return this.room.host.duels?.supports(a, t) ?? true;
   }
 
   /** Nothing solid (terrain, intact cover) between the two players' chests (F12 review S9). */
@@ -256,6 +262,8 @@ export class SupportSystem implements RoomSystem {
     if (!target || target.dead) return this.end(a, false, "no target");
     if (target !== a && !this.inReach(a, target)) return this.end(a, false, "out of reach");
     if (target !== a && !this.inSight(a, target)) return this.end(a, false, "out of sight");
+    // A duel that began (or reached its countdown) during the channel: the heal doesn't cross into it.
+    if (target !== a && !this.mayHeal(a, target)) return this.end(a, false, "duel");
     const tier = WEAPON_BY_ID.get("patchkit")!.tiers[ch.tier - 1]!;
     const over = tier.duration ?? 2;
     const amount = (tier.heal ?? 0.3) * target.state.maxHp;

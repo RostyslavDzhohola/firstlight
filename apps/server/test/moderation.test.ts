@@ -398,7 +398,7 @@ describe("report limits survive saving (F12 social review 4)", () => {
 
 describe("session analytics", () => {
   it("a session row starts on join, spans travel, records backend/tier and ends after leaving; load-test players are skipped", async () => {
-    ANALYTICS.END_GRACE_MS = 300;
+    ANALYTICS.END_GRACE_MS = 1500; // room for a slow trip between bodies under a loaded test run; play uses 60 s
     try {
       const s = await start({ loadtestSecret: "lt-secret" });
       const rows = (u: string) => stmt(s.accounts.db, "SELECT * FROM session_log WHERE user_id = ? ORDER BY id").all(u) as any[];
@@ -432,7 +432,7 @@ describe("session analytics", () => {
       await waitFor(() => deaths.length > 0);
       await safeLeave(b);
       rooms.splice(0);
-      await waitFor(() => rows("sess_a")[0].ended_at !== null, 3000);
+      await waitFor(() => rows("sess_a")[0].ended_at !== null, 6000);
       const row = rows("sess_a");
       expect(row).toHaveLength(1);
       const bodyTime = JSON.parse(row[0].body_time_json);

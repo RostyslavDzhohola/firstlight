@@ -72,6 +72,8 @@ const DEFAULT_OFF: ReadonlySet<Feature> = new Set<Feature>(["traa", "cascades"])
 export interface TierSpec {
   dprCap: number;
   renderScale: number;
+  /** Internal pixel-count cap on the tier's default scale (HUD/DOM stays at native DPR; #87, #49). */
+  maxPixels: number;
   /** GPU frame budget (ms) used by the probe and the resolution ladder. */
   gpuTargetMs: number;
   drawBudget: number;
@@ -100,7 +102,7 @@ export interface TierSpec {
 
 export const TIER_TABLE: Record<Tier, TierSpec> = {
   low: {
-    dprCap: 1.0, renderScale: 0.67, gpuTargetMs: 16, drawBudget: 150,
+    dprCap: 1.0, renderScale: 0.67, maxPixels: 900_000, gpuTargetMs: 16, drawBudget: 150,
     sky: { scatterSteps: [0, 0], planetAtmospheres: false },
     fog: { height: false, aerial: true },
     terrain: { detailLayers: 0, normals: false, bakedSun: true },
@@ -113,7 +115,7 @@ export const TIER_TABLE: Record<Tier, TierSpec> = {
     particles: 2_000, motes: 60, fullAvatars: 8, weatherDrops: 1_500, fireflies: 0,
   },
   medium: {
-    dprCap: 1.25, renderScale: 0.85, gpuTargetMs: 12, drawBudget: 250,
+    dprCap: 1.25, renderScale: 0.85, maxPixels: 1_450_000, gpuTargetMs: 12, drawBudget: 250,
     sky: { scatterSteps: [8, 4], planetAtmospheres: false },
     fog: { height: true, aerial: true },
     terrain: { detailLayers: 2, normals: false, bakedSun: false },
@@ -126,7 +128,7 @@ export const TIER_TABLE: Record<Tier, TierSpec> = {
     particles: 5_000, motes: 160, fullAvatars: 16, weatherDrops: 4_000, fireflies: 260,
   },
   high: {
-    dprCap: 1.5, renderScale: 1.0, gpuTargetMs: 10, drawBudget: 400,
+    dprCap: 1.5, renderScale: 1.0, maxPixels: 2_100_000, gpuTargetMs: 10, drawBudget: 400,
     sky: { scatterSteps: [16, 8], planetAtmospheres: true },
     fog: { height: true, aerial: true },
     terrain: { detailLayers: 4, normals: true, bakedSun: false },
@@ -139,7 +141,7 @@ export const TIER_TABLE: Record<Tier, TierSpec> = {
     particles: 15_000, motes: 300, fullAvatars: 24, weatherDrops: 8_000, fireflies: 420,
   },
   ultra: {
-    dprCap: 2.0, renderScale: 1.0, gpuTargetMs: 7, drawBudget: 600,
+    dprCap: 2.0, renderScale: 1.0, maxPixels: 3_700_000, gpuTargetMs: 7, drawBudget: 600,
     sky: { scatterSteps: [16, 8], planetAtmospheres: true },
     fog: { height: true, aerial: true },
     terrain: { detailLayers: 4, normals: true, bakedSun: false },
@@ -237,6 +239,8 @@ export interface StoredGfx {
   /** Extras the probe measured headroom for (D-framerate-3), valid with autoTier. Null: none recorded. */
   autoExtras: Extra[] | null;
   renderScale: number | null;
+  /** Scale came from the capped Settings slider. Older saves and F3 are absolute overrides. */
+  capRenderScale?: true;
   features: Partial<Record<Feature, boolean>>;
 }
 
@@ -263,6 +267,7 @@ export function parseStored(raw: string | null): StoredGfx {
       autoGpu: typeof s.autoGpu === "string" ? s.autoGpu : null,
       autoExtras: Array.isArray(s.autoExtras) ? [...new Set(s.autoExtras.filter(isExtra))] : null,
       renderScale: typeof s.renderScale === "number" && s.renderScale >= 0.25 && s.renderScale <= 2 ? s.renderScale : null,
+      ...(s.capRenderScale === true ? { capRenderScale: true as const } : {}),
       features,
     };
   } catch {

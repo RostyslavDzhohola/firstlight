@@ -10,8 +10,10 @@
 // terrain under its footprint (plinths and foundations take up the slope).
 
 import type { TownPrefab } from "./portusTown.ts";
+// Scoria's Anvil Rest comes from its own build (tools/blender/scoria, D-planet-1).
+import { SCORIA_OUTPOST } from "./scoriaOutpost.ts";
 
-export type OutpostBody = "arcadia" | "hollowmere" | "meridian";
+export type OutpostBody = "arcadia" | "hollowmere" | "meridian" | "scoria";
 
 /** A placed prefab: [prefab index, east, north, yaw, scale, base height above the radius]. */
 export type OutpostItem = readonly [prefab: number, east: number, north: number, yaw: number, scale: number, base: number];
@@ -565,4 +567,5 @@ export const OUTPOSTS: Readonly<Record<OutpostBody, OutpostSite>> = {
     pad: 0,
     waystone: 17,
   },
+  scoria: SCORIA_OUTPOST,
 };

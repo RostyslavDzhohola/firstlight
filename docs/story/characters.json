@@ -1,0 +1,302 @@
+{
+  "characters": [
+    {
+      "id": "bramwell_holt",
+      "name": "Bramwell Holt",
+      "body": "portus",
+      "place": "portus_plaza",
+      "role": "Keeper of the Hall of Firsts",
+      "look": "Thin older archivist in a slate-blue vest over rolled white shirtsleeves, with silver hair tied low and a leather belt holding brass calipers and rubbing-wax. Wears a single brass jeweller's loupe flipped up on a forehead strap, with ink-stained cuffs.",
+      "voice": "Quietly enthusiastic, scholarly, fond of gentle self-corrections and small footnotes.",
+      "wants": "To prove the six worlds were cast as one joined circuit rather than scattered by accident.",
+      "hides": "The brass ledger inside the Hall of Firsts has begun blistering with tiny scorch-marks beside blank lines, and he knows the heat is travelling through the portals.",
+      "idleLines": [
+        "Every plaque in the Hall is warm today. Brass shouldn't hold heat without a fire.",
+        "I keep the names straight. Somebody has to, or the worlds start repeating themselves.",
+        "Funny thing about old maps: the margins usually tell more truth than the drawing.",
+        "Sela lights the lamps, Juno balances the till, and I dust the history. Fair trade.",
+        "If you spot a three-notch stamp out past the portals, write it down. Please."
+      ]
+    },
+    {
+      "id": "maren_kettle",
+      "name": "Maren Kettle",
+      "body": "portus",
+      "place": "portus_plaza",
+      "role": "Portal Glazier",
+      "look": "Sturdy craftswoman in a scorched leather apron over a teal work-shirt, thick cuffed gauntlets, and copper goggles pushed up onto a folded kerchief. Carries a glass-cutter and a leather satchel of putty tins at her hip.",
+      "voice": "Brisk, practical, fond of glasswork and masonry metaphors, intolerant of shoddy repairs.",
+      "wants": "Four clean mineral samples from the outer worlds to anneal a hairline crack humming inside Portus's portal frames.",
+      "hides": "She once patched a portal crack with cheap Meridian resin; the patch began humming like an Oversight relay and nearly jammed the Hollowmere arch shut.",
+      "idleLines": [
+        "Hear that hum in the stonework? Good stone doesn't sing unless it's stressed.",
+        "Never rush an anneal. Cool glass too fast and it remembers the grudge.",
+        "Everyone walks through the arches; nobody checks the mortar.",
+        "Portus holds together because three of us keep our hands dirty. Don't tell Juno.",
+        "Bring me clean stone and I'll keep the roads open. Simple bargain."
+      ]
+    },
+    {
+      "id": "davy_calkin",
+      "name": "Davy Calkin",
+      "body": "portus",
+      "place": "portus_plaza",
+      "role": "Harbour Bell-Runner",
+      "look": "Lanky youth in a faded ochre tunic with rolled corduroy trousers and a knit cap tilted back off messy brown hair. Slings a chalk-smudged canvas messenger bag across his chest and wears soft harbour boots.",
+      "voice": "Fast, curious, runs clauses together when excited, asks questions and answers them himself.",
+      "wants": "To save enough coins for a Horse Whistle and ride every road on every world in one unbroken life.",
+      "hides": "He has never actually stepped through a portal; the threshold makes him dizzy, so he invents urgent gate duties.",
+      "idleLines": [
+        "Fresh off a portal? Which one? Wait, let me guess by the mud on your boots.",
+        "Fifteen hundred coins for a Horse Whistle. I've got forty-two. Practically halfway.",
+        "I'd go to Scoria myself today, really, only somebody has to mind the supply board.",
+        "Saw a Woolback right outside the East Gate earlier. Bold little thing. Stared right at me.",
+        "If you hear anything odd out past the arches, tell me first. Bramwell takes forever to react."
+      ]
+    },
+    {
+      "id": "rowan_bale",
+      "name": "Rowan Bale",
+      "body": "arcadia",
+      "place": "dawnpad",
+      "role": "Fence-Mender",
+      "look": "Broad-shouldered, weather-tanned workman in a patched moss-green waistcoat over a cream linen shirt and mud-caked boots. Keeps a wooden mallet tucked through a rope belt and straw bits caught on his sleeves.",
+      "voice": "Slow, gravelly, dry country humour; treats glowing voxel mysteries like crooked pasture walls.",
+      "wants": "To stop the square voxel stones from Highscore Hill from creeping downhill into Dawnpad's meadow walls overnight.",
+      "hides": "He once pocketed a warm glowing brick from Blockyard Camp to dry his boots, and by morning his tool-shed door had turned itself ninety degrees.",
+      "idleLines": [
+        "Fixed that stone wall Tuesday. Wednesday it was two paces closer to the lake. Cheeky rock.",
+        "Lark watches the sheep. I watch the fence. Fence usually behaves better.",
+        "Square rocks, square bugs, round hill. Somebody got tired halfway through building Arcadia.",
+        "Don't sit on a warm voxel brick. It'll hum your trousers right off the bench.",
+        "Good fence takes plumb line, sweat, and not asking why the clover glows after rain."
+      ]
+    },
+    {
+      "id": "pippa_fallow",
+      "name": "Pippa Fallow",
+      "body": "arcadia",
+      "place": "dawnpad",
+      "role": "Woolback Dyer and Kite-Tailor",
+      "look": "Small, nimble young woman with indigo- and marigold-stained forearms, braided auburn hair, and a pleated canvas smock tied with bright cord. Pins a carved wooden thread-spool at her collar and carries rolled kite-silk on her back.",
+      "voice": "Warm, breezy, easily distracted by wind shifts and shades of dye.",
+      "wants": "To stitch and dye a kite-banner bright enough for Surveyor Odile to spot from Arcadia's moon.",
+      "hides": "She once clipped moss off a sleeping Bramblehorn mistaking it for an enormous Woolback, and still detours whenever it wanders near Clover Fields.",
+      "idleLines": [
+        "Wind's from the west today. Marigold weather, definitely not indigo weather.",
+        "If I stitch a banner wide enough, Odile might see it from Lumen and wave back.",
+        "Woolback tufts take clover dye lovely, once you convince the Woolback to hold still.",
+        "Saw a Bramblehorn on the ridge this morning. Very polite. I walked the other way fast.",
+        "Pell says nobody buys kite silk. Pell has clearly never watched Lark lose a kite."
+      ]
+    },
+    {
+      "id": "maud_corbel",
+      "name": "Maud Corbel",
+      "body": "hollowmere",
+      "place": "lanternfall",
+      "role": "Bell-Tuner",
+      "look": "Tall, sharp-shouldered woman in a dark plum wool shawl pinned with a bronze tuning fork and a mud-hemmed slate skirt. Pale hair coiled tight beneath a plain linen cap, with blackened polish across her knuckles.",
+      "voice": "Crisp, rhythmic, half-whispered; pauses to listen for echoes as though grading the silence.",
+      "wants": "To learn why every bell in Hollowmere has dropped half a pitch since the fog began thickening.",
+      "hides": "She filed a test-shaving from a chapel bell and found a vein of Scorian slag inside the bronze, proving Hollowmere's bells were cast on another world.",
+      "idleLines": [
+        "Listen. Flat by half a note. Even the bog knows something is pulling sharp.",
+        "A cracked bell still rings, only it tells the wrong news.",
+        "Mabry counts the names; I count the echoes. Lately there are more echoes than names.",
+        "Bronze remembers the furnace it came from. Ours is remembering very loudly tonight.",
+        "Step softly past the posts. Good iron hates a careless boot."
+      ]
+    },
+    {
+      "id": "gideon_rush",
+      "name": "Gideon Rush",
+      "body": "hollowmere",
+      "place": "lanternfall",
+      "role": "Retired Fen-Boatman",
+      "look": "Stooped, wiry older boatman in a waxed peat-brown oilskin coat, thigh-high bog boots, and a drooping felt brimmed hat. Leans on a knotted ash punting-pole hung with a brass marsh-hook.",
+      "voice": "Unhurried, wry, delivers alarming marsh facts as calmly as a weather forecast.",
+      "wants": "Someone with younger knees to check the old shallows markers across Whisper Fen and Mourning Mere.",
+      "hides": "He knocked down a stray Meridian drone skimming Mourning Mere with a lucky stone weeks ago and hid its brass casing under his upturned skiff.",
+      "idleLines": [
+        "Never trust clear water in a bog. If you can see the mud, the mud can see you.",
+        "My knees retired five years back. My curiosity hasn't filed its notice yet.",
+        "Fenstalker's out in the shallows again. Leave it its fish and it'll leave you your ribs.",
+        "Folks ask what's under my skiff. Timber and moss, mostly. No need to look.",
+        "Nell sells good lamp oil. Buy two tins if the fog's sitting low on the reeds."
+      ]
+    },
+    {
+      "id": "tomas_kerr",
+      "name": "Tomas Kerr",
+      "body": "lumen",
+      "place": "moonfall_pad",
+      "role": "Salvage Mechanic",
+      "look": "Compact, broad-chested mechanic in a quilted ivory-and-ochre pressure smock with brass seam-buckles, an open collar showing a knit scarf, and a tool-harness across his chest. Wears a battered visorless cloth cap and weighted work boots.",
+      "voice": "Dry, clipped, measures everything by mass and salvage value, unexpectedly gentle about broken machines.",
+      "wants": "To pull the Quietfall's flight logs and beacons clear before the Dustborn grind the wiring to powder.",
+      "hides": "He worked freight-loading for Meridian Oversight and quit the day he saw a scorched Scorian slag-core locked into the Quietfall's hold.",
+      "idleLines": [
+        "Quarter gravity makes heavy salvage easy until it drifts off into a crater.",
+        "Odile named the wreck Quietfall. Fair name. Engines cut dead before she even grazed dust.",
+        "Glimmerhops chew copper insulation. Don't ask why. Just keep your boots moving.",
+        "Oversight builds freighters cheap and bolts the cargo locks twice. Tells you plenty.",
+        "Look up at Arcadia long enough and you forget this rock is mostly broken glass and silt."
+      ]
+    },
+    {
+      "id": "vera_halstead",
+      "name": "Vera Halstead",
+      "body": "lumen",
+      "place": "moonfall_pad",
+      "role": "Sky-Counter",
+      "look": "Tall, slim astronomer in a quilted midnight-blue cloak lined with pale reflective foil-cloth, weighted dark boots, and short cropped dark hair. Carries a folded brass quadrant slung at her belt and a slate notebook.",
+      "voice": "Calm, measured, softly awed by quiet distances and exact intervals.",
+      "wants": "To time why Arcadia's sunlit disc dims for three seconds on the hour—a blink nobody down on Arcadia notices.",
+      "hides": "She noticed the hourly blink matches a faint red flare on Scoria and hasn't told Odile yet because Odile already worries enough.",
+      "idleLines": [
+        "Three seconds of dim, every hour on the hour. Arcadia doesn't notice. Up here you can't miss it.",
+        "No wind, no clouds, no excuses for a sloppy measurement.",
+        "Odile talks to her instruments. I mostly listen to the sky. Between us we're good company.",
+        "Look past Arcadia's rim when the dark settles. There's a red ember out there that wasn't bright last month.",
+        "Walk gently. Footprints stay here until a Cratermaw decides to rearrange the crater."
+      ]
+    },
+    {
+      "id": "nadia_pelham",
+      "name": "Nadia Pelham",
+      "body": "meridian",
+      "place": "waystation_nine",
+      "role": "Former Oversight Line-Auditor",
+      "look": "Sharp-featured woman in a stripped-down slate-grey Oversight jacket with pale stitch-marks where the hexagonal badge was ripped off, rolled cuffs, and salt-dusted work trousers. Keeps a steel clipboard chained to her belt.",
+      "voice": "Crisp, sardonic, turns polite corporate jargon cleanly back against Oversight.",
+      "wants": "To expose that Oversight's energy-efficiency drive is siphoning light-draft out of the other worlds to power Foreclosure Yard.",
+      "hides": "She signed the original cargo dispatch that loaded the Quietfall freighter, thinking it carried ordinary salt-filters until it went down on Lumen.",
+      "idleLines": [
+        "Oversight calls it resource alignment. Everywhere else calls it theft with a letterhead.",
+        "Rook steals their memos; I read the spreadsheets. Trust me, the spreadsheets are scarier.",
+        "Ostrow still asks for form numbers out of habit. Took me six months to stop doing the same.",
+        "Look at those billboards. Nobody out here buys anything. Ask yourself what the wiring's really for.",
+        "Keep moving on the salt flats. Standing still counts as loitering, and loitering gets mortared."
+      ]
+    },
+    {
+      "id": "harlan_croft",
+      "name": "Harlan Croft",
+      "body": "meridian",
+      "place": "waystation_nine",
+      "role": "Salt-Hauler",
+      "look": "Sun-baked, square-jawed hauler in a bleached canvas duster, a dust scarf looped around his chin, and salt-crusted desert boots. Wears round twin-lens amber goggles on a leather strap pushed onto his forehead.",
+      "voice": "Laconic, dry as chalk, drops extra pronouns and wastes no syllables.",
+      "wants": "Oversight's checkpoints thinned off the canyon road so he can haul scrap from the Long Haul wreck without getting shot at.",
+      "hides": "He once gave water to a stray Associate whose helmet had cracked in the salt; the clone didn't fire—it just asked what day it was and walked back toward Checkpoint Seven.",
+      "idleLines": [
+        "Salt eats boots. Oversight eats everything else. Buy spare laces.",
+        "Long Haul's still half full of copper. Just got a lot of angry suits sitting on it.",
+        "Dunebreaker rolls straight. Step sideways, keep your chin up, don't wave red cloth.",
+        "Met an Associate once with a cracked visor. Looked tired. Didn't think clones got tired.",
+        "Shade's worth ten coins an hour out here. Ostrow'd charge twenty."
+      ]
+    },
+    {
+      "id": "orla_clinker",
+      "name": "Orla Clinker",
+      "body": "scoria",
+      "place": "anvil_rest",
+      "role": "Scoria Guide",
+      "look": "Broad-shouldered forge-scout in a heavy soot-grey leather coat studded with brass heat-rivets, thick woven heat-gloves, and a scarf wound high over her collar. Short iron-grey hair dusted with pale ash, with a slag-pick strapped at her hip.",
+      "voice": "Warm, blunt, darkly cheerful about lethal heat; sounds like a veteran firefighter welcoming rookies.",
+      "wants": "To keep Anvil Rest standing until someone cools Mount Bellows down from boiling to simmering.",
+      "hides": "She dropped her brother's forge-hammer on the Slag Causeway during her first retreat from the Kilnborn, and frames its recovery as a routine scouting run.",
+      "idleLines": [
+        "Rule one on Scoria: bright orange ground isn't decoration. Walk round it.",
+        "Ember-fall looks pretty till one lands down your collar. Keep your scarf tucked.",
+        "Mount Bellows has been clearing its throat all week. Never a calming sound.",
+        "The Kilnborn don't hate you. They just think you're unmelted ore. Subtle difference.",
+        "Welcome to Anvil Rest. Boots off the lava, eyes on the ridges."
+      ]
+    },
+    {
+      "id": "amos_tallow",
+      "name": "Amos Tallow",
+      "body": "scoria",
+      "place": "anvil_rest",
+      "role": "Keeper of The Cooling Rack",
+      "look": "Round, bustling merchant in a copper-stitched apron over a sleeveless linen tunic, leather forearm guards, and a sweatband tied across his brow. Carries a jingling ring of iron tongs at his waist beside a chilled basalt tonic-box.",
+      "voice": "Cheerful, loud over the forge rumble, treats volcanic heat like a slightly overheated kitchen.",
+      "wants": "To keep his tonics cold in a Slagmere-glass pit and turn Anvil Rest into a proper trading post.",
+      "hides": "Half the spare blades on his stall were pried off cooled Kilnborn—he buffs the slag-marks smooth before Juno Vale ever visits.",
+      "idleLines": [
+        "The Cooling Rack! Coldest tonics on Scoria, which is a low bar I clear proudly.",
+        "Mind the hilt on that blade—it's warm from the air, not from yesterday's fight.",
+        "Juno Vale says I'm mad opening a shop beside a volcano. Juno's never seen my margins.",
+        "Slagmere glass keeps drinks chill for six hours. Best trade secret on the plains.",
+        "Buy two Large Tonics before Mount Bellows. One for the Kilnborn, one for your pride."
+      ]
+    },
+    {
+      "id": "marta_braze",
+      "name": "Marta Braze",
+      "body": "scoria",
+      "place": "anvil_rest",
+      "role": "Foundry Scholar",
+      "look": "Wiry, intense scholar in a charcoal sleeveless duster with brass clasps, charcoal smudges across one cheek, and thick iron-shod boots. Carries a leather tube of rubbing-paper and chalk sticks strapped across her back.",
+      "voice": "Quick, incisive, interrupts herself when a clue clicks together; genuinely thrilled by ancient craft.",
+      "wants": "To decode the maker's-marks stamped into Scoria's basalt and learn whether the foundry was ever meant to shut down.",
+      "hides": "She matched the three-notch foundry stamp from Crucible Lake to a rubbing of Portus's Gleam Vault—meaning Sela Marchbank's vault was forged right under Mount Bellows.",
+      "idleLines": [
+        "Look at the joints in that basalt—nobody builds a volcano with dovetails by accident.",
+        "Wait—no, that ratio matches Arcadia's soil! Sorry, talking to my rubbings again.",
+        "Who leaves a planetary foundry running with the latch off? Brilliant people, terrible housekeepers.",
+        "The Kilnborn carry tool-stamps on their shoulders. They're workshop staff gone feral.",
+        "If Mount Bellows blows, half my notes go up with it. Mostly worried about the notes."
+      ]
+    },
+    {
+      "id": "kester_shale",
+      "name": "Kester Shale",
+      "body": "scoria",
+      "place": "anvil_rest",
+      "role": "Obsidian Harvester",
+      "look": "Lean, wiry glass-cutter in a sleeveless russet canvas vest, wrapped leather shin-guards, and thick canvas hand-wraps. Keeps a smoked-glass monocle tucked in his belt and a sling-bag of black crystal chips at his side.",
+      "voice": "Soft-spoken, careful, slightly superstitious about reflections; speaks as if testing thin ice.",
+      "wants": "Clean, uncracked core-glass from Slagmere before Mount Bellows's tremors shatter the last smooth veins.",
+      "hides": "At dusk he swears Slagmere's black glass reflects landmarks from other worlds—a green hill, a drowned spire, white salt—as if Scoria remembers everything it poured.",
+      "idleLines": [
+        "Slagmere looks solid. It is solid. Just don't stare straight down into it at dusk.",
+        "Cut obsidian along the grain and it sings. Cut against it and it bites back.",
+        "Strange thing: sometimes the black glass reflects green grass. There isn't a blade for a million miles.",
+        "Glassbacks grow the cleanest black crust on Scoria. Shame they prefer keeping it.",
+        "Quiet out past the spires, except when the volcano shifts its shoulders."
+      ]
+    },
+    {
+      "id": "ruth_sinter",
+      "name": "Ruth Sinter",
+      "body": "scoria",
+      "place": "anvil_rest",
+      "role": "Heat-Watcher",
+      "look": "Compact, keen-eyed older sentry in a hooded ash-grey cloak lined with dull copper foil, heavy charcoal-stained gloves, and laced basalt-grip boots. Wears a brass pressure-whistle on a cord around her neck.",
+      "voice": "Crisp weather-bulletin cadence; measures danger in wind-shifts and kettle-boils.",
+      "wants": "Someone sturdy enough to keep the outer vent gauges clear so Anvil Rest gets ten minutes' warning before an ember-squall.",
+      "hides": "Her pressure whistles stopped singing in Scoria's natural rhythm three weeks ago and began pulsing on the exact mechanical beat of Meridian's relay masts.",
+      "idleLines": [
+        "Draft's steady from the caldera. Ten minutes before the next ember-squall—maybe eight.",
+        "When the brass whistle drops a note, get under stone. Don't admire the sky.",
+        "A volcano breathes slow and uneven. Lately Mount Bellows is ticking like a clock. Hate that.",
+        "Orla watches the roads, Amos watches the till, I watch the heat. Somebody has to.",
+        "Crucible Lake rose two inches overnight. Either we're boiling over or somebody's pulling the plug."
+      ]
+    }
+  ],
+  "rumours": [
+    "Hear the portal stones humming? Maren Kettle says it isn't weather—she needs clean rock from past the arches.",
+    "Bramwell Holt's been muttering over the Hall of Firsts ledger all morning. Swears the brass is warm to the touch.",
+    "New arch opened hot—Scoria, they call it. Ash trees, black glass lakes, and a guide named Orla who laughs at lava.",
+    "Rowan Bale down on Arcadia claims the square rocks on Highscore Hill are walking closer to Dawnpad every night.",
+    "Maud Corbel on Hollowmere says every bog-bell dropped half a pitch at once. Sexton Mabry didn't even look surprised.",
+    "Word off Arcadia's moon is a salvage man named Tomas dug into the Quietfall—and the hull burned from inside.",
+    "An ex-auditor named Nadia turned up at Waystation Nine minus her badge. Rook Calder's grinning like it's holiday.",
+    "They say Mount Bellows on Scoria never had an off-switch—and something huge is still hammering down inside the crater."
+  ]
+}

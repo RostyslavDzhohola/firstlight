@@ -2,7 +2,8 @@
 // computed from the same shared data and terrain the server uses.
 
 import { matchMaker } from "@colyseus/core";
-import type { Room } from "@colyseus/sdk";
+import { Client, type Room } from "@colyseus/sdk";
+import { PF } from "@firstlight/shared/net/schema";
 import { BODIES, createTerrain, padDirs, type BodyId } from "@firstlight/shared";
 import { objectPos, WORLD_OBJECT_BY_ID } from "@firstlight/shared/content/world";
 import type { Game } from "../src/app.ts";
@@ -131,4 +132,24 @@ export async function dieAndRejoin(b: Bot, userId: string, body: BodyId, pad = 0
   const portus = await bot(userId, "portus");
   await safeLeave(portus.room);
   return { bot: await bot(userId, body), pileId };
+}
+
+/**
+ * Drop the bot's socket the way a lost network does (not a consented leave: the server keeps the body
+ * for the reconnection window and runs onDrop), wait until the server has noticed, and return a
+ * function that reconnects with the room's token as a fresh client.
+ */
+export async function dropSocket(b: Bot): Promise<() => Promise<Bot>> {
+  const token = b.room.reconnectionToken;
+  const room = serverRoom(b);
+  const a = room.actors.get(b.id)!;
+  b.room.reconnection.enabled = false; // we reconnect by hand, with the token
+  b.room.connection.close(3000, "network lost (test)");
+  await until("server saw the drop", () => (a.state.flags & PF.LINGER) !== 0);
+  return async () => {
+    const r = await new Client(`http://127.0.0.1:${harness.game!.port}`).reconnect(token);
+    const nb = await wrapRoom(r);
+    await until("same body back", () => room.actors.get(nb.id) === a && (a.state.flags & PF.LINGER) === 0);
+    return nb;
+  };
 }

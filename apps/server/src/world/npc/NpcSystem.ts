@@ -2,10 +2,10 @@
 // enemy, critter and beast, the boss of the body, kill rewards, and an admin `npc` message for tests
 // and staged scenes. Registered in SYSTEM_FACTORIES (../systems.ts).
 
-import { bossArena, type ArenaLayout } from "@firstlight/shared/content/arenas";
+import { bossArena, resolveAreaDir, walk, type ArenaLayout } from "@firstlight/shared/content/arenas";
 import {
-  AI_CAPS, BOSS_BY_BODY, NF, NPC_ANIM, NPC_DEFS, NPC_INDEX, NPC_RULES,
-  aiHitCap, npcMaxHp, npcShieldHp, type PlanetId, type StatusEffect,
+  AI_CAPS, BOSS_BY_BODY, NF, NPC_ANIM, NPC_AREAS, NPC_DEFS, NPC_INDEX, NPC_RULES,
+  aiHitCap, npcMaxHp, npcShieldHp, type NpcDef, type PlanetId, type StatusEffect,
 } from "@firstlight/shared/content/npcs";
 import { PF } from "@firstlight/shared/net/schema";
 import { actorPos, type ImmuneWhy, type NpcActor, type PlayerActor } from "../actors.ts";
@@ -13,19 +13,22 @@ import { dealDamage } from "../combat.ts";
 import { loadCopy, saveCopy } from "../copyState.ts";
 import type { V3 } from "../geometry.ts";
 import type { RoomSystem } from "../systems.ts";
-import { chest, stepNpcProjectiles, type NpcProjectile } from "./attacks.ts";
+import { canSee, chest, stepNpcProjectiles, type NpcProjectile } from "./attacks.ts";
 import { BossController } from "./boss.ts";
-import { onNpcHurt, think } from "./brain.ts";
+import { onNpcHurt, startHunts, think } from "./brain.ts";
 import { NPC_COPY_SYSTEM, restoreNpcCopy, snapshotNpcCopy, type NpcCopyState } from "./persist.ts";
 import { MODE, MODE_NAME, type Mode, type Npc } from "./npc.ts";
 import { pruneRewardMaps, rewardKill } from "./rewards.ts";
 import { PayoutQueue } from "./payouts.ts";
 import { activePull, applyMoveEffect, applyPull } from "./effects.ts";
-import { buildSpawnPoints, type SpawnPoint } from "./spawns.ts";
-import { clearOfStructures, makeGround, npcBody, placeOnGround, type Ground } from "./steer.ts";
+import { buildSpawnPoints, MIN_HOSTILE_PAD_DIST, type SpawnPoint } from "./spawns.ts";
+import { Ecology, type EcoGroup } from "./ecology.ts";
+import { GRANNY_ID, grannyArmour, grannySay } from "./granny.ts";
+import { ECO, ECO_PREDATOR } from "@firstlight/shared/content/ecology";
+import { blockedByStructure, clearOfStructures, makeGround, MAX_SLOPE, nearSafeRing, npcBody, placeOnGround, standsClear, type Ground } from "./steer.ts";
 import { NPC_TUNING } from "./tuning.ts";
-import { dist, dist2, dot, flatDist, len, stableTangentAt, tangentDir, tangentize, up } from "./vec.ts";
-import { walk } from "@firstlight/shared/content/arenas";
+import { add, cross, dist, dist2, dot, flatDist, len, scale, stableTangentAt, tangentDir, tangentize, up } from "./vec.ts";
+import { wildSitePlacements } from "@firstlight/shared/planet/wildSites";
 import type { NpcWorld } from "./world.ts";
 
 export interface LivePlayer {
@@ -43,6 +46,16 @@ interface GroupState {
   cleared: boolean;
   respawnLeft: number;
   lastNearAt: number;
+  /** Wildlife uses these for its moving grazing patch and successive approaches. */
+  grazeAt?: number;
+  patch?: [number, number];
+  entrySlot?: number;
+  entries?: ({ next: number; retryAt: number } | undefined)[];
+}
+
+interface ScanBudget {
+  spawns: number;
+  entryChecks: number;
 }
 
 interface TokenBook {
@@ -62,6 +75,17 @@ interface Noise {
 /** Egg NPC timers (tests shorten them): a Golden Hopbit that was popped or ran into its burrow stays away this long. */
 export const EGG_NPC = { goldenBackMs: 15 * 60_000 };
 
+const WILDLIFE_APPROACH_RADII = [ECO.arriveFrom, 65, 95, 130, 170, 215, 250];
+const ENTRY_BEARINGS = 6;
+const ENTRY_CHECKS_PER_SCAN = 18;
+// The client follows from behind either shoulder and can zoom, pitch, or ride independently of avatar facing.
+// Sample the camera's low eye, shoulder positions, zoomed-out flanks and overhead viewpoints in metres.
+const ARRIVAL_CAMERA_OFFSETS = [
+  [0, 0, 1.62], [0, 0, 2.8], [-4.6, 0.55, 1.9], [-4.6, -0.55, 1.9],
+  [0, 3.5, 2.8], [0, -3.5, 2.8], [-5, 9.5, 4], [-5, -9.5, 4],
+  [-9, 0, 7], [-4, 0, 13],
+] as const;
+
 export class NpcSystem implements RoomSystem {
   readonly world: NpcWorld;
   readonly ground: Ground;
@@ -71,6 +95,8 @@ export class NpcSystem implements RoomSystem {
   readonly groups: GroupState[];
   readonly npcs = new Map<string, Npc>();
   readonly boss: BossController | null;
+  /** Wildlife populations on bodies with eligible open-world packs. */
+  readonly eco: Ecology | null;
   readonly projectiles: NpcProjectile[] = [];
   live: LivePlayer[] = [];
   noises: Noise[] = [];
@@ -82,6 +108,7 @@ export class NpcSystem implements RoomSystem {
   avgTickMs = 0;
   private seq = 0;
   private lastScan = 0;
+  private scanStart = 0;
   private lastPrune = 0;
   private readonly tokens = new Map<string, TokenBook>();
   private readonly recentHits = new Map<string, { t: number; amt: number }[]>();
@@ -91,6 +118,7 @@ export class NpcSystem implements RoomSystem {
   readonly payouts = new PayoutQueue();
   /** Spawn point id → when its Golden Hopbit may come back (it doesn't return with every pack respawn). */
   readonly goldenBack = new Map<number, number>();
+  private readonly wildlifeKeepOut: { dir: V3; radius: number }[];
   private grid = new Map<number, Npc[]>();
   private readonly restore: (() => void)[] = [];
   /** Copy state (boss timer, cleared groups) changed since the last save (persist.ts). */
@@ -105,6 +133,13 @@ export class NpcSystem implements RoomSystem {
     // Portus has no boss and no planet tables, but its wild land outside the town walls has creeps (D-zones-1).
     this.points = buildSpawnPoints(world.terrain, this.arena);
     this.groups = this.points.map((p) => ({ point: p, active: false, members: p.members.map(() => null), dead: p.members.map(() => false), cleared: false, respawnLeft: 0, lastNearAt: 0 }));
+    const eco = this.planet ? new Ecology(world.body.id, this.points) : null;
+    this.eco = eco?.groups.size ? eco : null;
+    this.wildlifeKeepOut = this.eco ? [
+      ...NPC_AREAS.filter((a) => a.planet === this.planet && a.camp)
+        .map((a) => ({ dir: resolveAreaDir(world.body, a.at), radius: a.radius })),
+      ...wildSitePlacements(world.terrain).map((s) => ({ dir: s.dir, radius: s.prefab.foot + 20 })),
+    ] : [];
     const bd = BOSS_BY_BODY[world.body.id];
     this.boss = bd && this.arena ? new BossController(this, bd, this.arena) : null;
     // A fresh room on a copy that was emptied or restarted keeps its dead boss and cleared groups (F12 B2).
@@ -130,6 +165,7 @@ export class NpcSystem implements RoomSystem {
       const sdt = this.lastScan ? (now - this.lastScan) / 1000 : 0;
       this.lastScan = now;
       this.scan(now, sdt);
+      this.stepEcology(now, sdt);
       this.auras();
     }
     if (now - this.lastPrune >= 60_000) {
@@ -220,15 +256,29 @@ export class NpcSystem implements RoomSystem {
   private scan(now: number, sdt: number) {
     const act = NPC_TUNING.activateRadius;
     // Wake at most this many NPCs per scan so a crowd arriving doesn't spike one tick.
-    let budget = NPC_TUNING.spawnBudget;
-    for (const g of this.groups) {
+    const budget: ScanBudget = { spawns: NPC_TUNING.spawnBudget, entryChecks: ENTRY_CHECKS_PER_SCAN };
+    let nextStart = this.scanStart;
+    for (let offset = 0; offset < this.groups.length; offset++) {
+      const i = (this.scanStart + offset) % this.groups.length;
+      const g = this.groups[i]!;
       const near = this.nearestLiveAny(g.point.pos);
       // Wake within activateRadius; stay awake while anyone is within the (larger) despawn radius.
       if (near <= (g.active ? NPC_TUNING.despawnRadius : act)) g.lastNearAt = now;
+      const wildlife = this.eco?.groups.get(g.point.id);
+      if (wildlife) {
+        if (g.active && now - g.lastNearAt > NPC_TUNING.despawnAfterMs && !g.members.some((m) => m?.target)) {
+          this.despawnGroup(g);
+        } else if (this.ambientOn && near <= act && budget.spawns > 0) {
+          const before = budget.entryChecks;
+          this.scanWildlife(g, wildlife, near, budget, now);
+          if (before > 0 && budget.entryChecks === 0) nextStart = (i + 1) % this.groups.length;
+        }
+        continue;
+      }
       if (g.cleared) {
         const slow = near <= NPC_RULES.respawnSlowRadius;
         g.respawnLeft -= sdt * (slow ? 0.5 : 1);
-        // A slowed countdown drifts from wall time: checkpoint it (≤ 1/s) so a crash can't respawn it early.
+        // A slowed countdown drifts from wall time: checkpoint it (≤ 1/s).
         if (slow && sdt > 0) this.copyDirty = true;
         if (g.respawnLeft <= 0) {
           g.cleared = false;
@@ -239,12 +289,204 @@ export class NpcSystem implements RoomSystem {
       // A Golden Hopbit whose own timer ran out comes back to its pack while the pack is still out.
       const back = this.goldenBack.get(g.point.id);
       if (back !== undefined && now >= back && g.active && !g.cleared) this.returnGolden(g, now);
-      if (!g.active && !g.cleared && this.ambientOn && near <= act && budget > 0) {
+      if (!g.active && !g.cleared && this.ambientOn && near <= act && budget.spawns > 0) {
         this.spawnGroup(g, now);
-        budget -= g.point.members.length;
-      }
-      else if (g.active && now - g.lastNearAt > NPC_TUNING.despawnAfterMs && !g.members.some((m) => m && m.target)) this.despawnGroup(g);
+        budget.spawns -= g.point.members.length;
+      } else if (g.active && now - g.lastNearAt > NPC_TUNING.despawnAfterMs && !g.members.some((m) => m && m.target)) this.despawnGroup(g);
     }
+    this.scanStart = nextStart;
+  }
+
+  private stepEcology(now: number, sdt: number) {
+    const eco = this.eco;
+    if (!eco) return;
+    if (eco.tick(sdt, () => {
+      for (const n of this.npcs.values()) {
+        if (n.dead || !n.point) continue;
+        const g = eco.groups.get(n.point.id);
+        if (g) eco.cells[g.cell]!.live[g.species]++;
+      }
+      for (const player of this.live) {
+        const region = eco.regionAt(...player.pos);
+        if (region !== null) eco.cells[region]!.players++;
+      }
+    })) this.copyDirty = true;
+    if (sdt > 0) startHunts(this, now, sdt);
+  }
+
+  private scanWildlife(g: GroupState, wildlife: EcoGroup, near: number, budget: ScanBudget, now: number) {
+    const eco = this.eco!;
+    const want = eco.want(wildlife);
+    const live = g.members.filter((n) => n && !n.dead).length;
+    if (wildlife.species === ECO_PREDATOR && live > want && eco.wolvesUnderfed(wildlife)) {
+      // An underfed pack loses animals without awarding a kill or debiting the ledger twice.
+      const wolf = g.members.find((n) => n && !n.dead && !n.target && !n.attack && !n.hunt);
+      if (wolf) {
+        g.dead[wolf.member] = true;
+        this.dissolve(wolf, now);
+      }
+    }
+    let made = 0;
+    let searchedEntry = false;
+    const start = g.entrySlot ?? 0;
+    for (let offset = 0; offset < g.members.length && live + made < want && budget.spawns > 0; offset++) {
+      const i = (start + offset) % g.members.length;
+      if (g.members[i]) continue;
+      const killed = g.dead[i];
+      if (killed && !eco.canArrive(wildlife)) continue;
+      const canSearch = !searchedEntry && budget.entryChecks > 0 && now >= (g.entries?.[i]?.retryAt ?? 0);
+      if (killed && !canSearch) continue;
+      const def = NPC_DEFS[g.point.members[i]!.def]!;
+      const home = clearOfStructures(this.ground, this.wildlifeHome(g, i),
+        def.locomotion, def.hover ?? 0, npcBody(def.radius, def.height));
+      const unseenHome = !killed && (near > ECO.arrivalSightDistance + dist(g.point.pos, home) || this.wildlifeHidden(home, def.height));
+      if (unseenHome) {
+        this.spawnMember(g, i, now, undefined, home);
+      } else {
+        if (!canSearch) continue;
+        searchedEntry = true;
+        g.entrySlot = (i + 1) % g.members.length;
+        const entry = this.wildlifeEntry(g, wildlife.cell, i, home, def, budget, now);
+        if (!entry) continue;
+        this.spawnMember(g, i, now, entry, home);
+        g.dead[i] = false;
+        if (killed) {
+          eco.admit(wildlife);
+          this.copyDirty = true;
+        }
+      }
+      if (g.entries) g.entries[i] = undefined;
+      made++;
+      budget.spawns--;
+    }
+    if (made) g.active = true;
+    if (g.active && wildlife.species !== ECO_PREDATOR && now >= (g.grazeAt ?? 0)) {
+      this.moveGrazers(g, wildlife.cell, eco.cells[wildlife.cell]!.forage, now);
+    }
+  }
+
+  private wildlifeHidden(pos: V3, height: number): boolean {
+    const target = chest(pos, height);
+    return this.live.every(({ pos: at }) => {
+      const d2 = dist2(at, pos);
+      if (d2 > ECO.arrivalSightDistance ** 2) return true;
+      if (d2 < ECO.arrivalMinPlayerDistance ** 2) return false;
+      const forward = tangentDir(at, pos);
+      const vertical = up(at);
+      const side = cross(forward, vertical);
+      for (const [back, shoulder, lift] of ARRIVAL_CAMERA_OFFSETS) {
+        const eye = add(add(add(at, vertical, lift), forward, back), side, shoulder);
+        const dir = up(eye);
+        const ground = this.ground.R + this.world.terrain.groundHeight(...dir) + 0.4;
+        if (canSee(this, len(eye) < ground ? scale(dir, ground) : eye, target)) return false;
+      }
+      return true;
+    });
+  }
+
+  /** Resume a slot's search at the next bearing or ring, sharing the candidate budget across the room. */
+  private wildlifeEntry(g: GroupState, cell: number, member: number, home: V3, def: NpcDef, budget: ScanBudget, now: number): V3 | null {
+    const pt = g.point;
+    const search = ((g.entries ??= [])[member] ??= { next: 0, retryAt: 0 });
+    const perPass = WILDLIFE_APPROACH_RADII.length * ENTRY_BEARINGS;
+    const ring = Math.floor(search.next / ENTRY_BEARINGS);
+    const distance = WILDLIFE_APPROACH_RADII[ring % WILDLIFE_APPROACH_RADII.length]!;
+    const turn = Math.floor(search.next / perPass);
+    const limit = Math.min((ring + 1) * ENTRY_BEARINGS, search.next + budget.entryChecks);
+    let fallback: V3 | null = null;
+    while (search.next < limit) {
+      const angle = (pt.id + turn) * 2.399963 + (search.next % ENTRY_BEARINGS) * Math.PI / 3;
+      search.next++;
+      budget.entryChecks--;
+      const pos = this.wildlifeGround(pt, member, Math.cos(angle) * distance, Math.sin(angle) * distance);
+      if (!pos) continue;
+      const border = this.eco!.atBorder(cell, ...pos);
+      if ((!border && fallback) || !this.wildlifeHidden(pos, def.height) || !this.wildlifePath(pos, home, def)) continue;
+      if (border) return pos;
+      fallback = pos;
+    }
+    if (!fallback && search.next % perPass === 0) search.retryAt = now + ECO.stepSeconds * 1000;
+    return fallback;
+  }
+
+  /** Test the route the NPC will walk, including narrow solids between the height samples. */
+  private wildlifePath(from: V3, to: V3, def: NpcDef): boolean {
+    const body = npcBody(def.radius, def.height);
+    const steps = Math.ceil(dist(from, to) / 2);
+    let last = from;
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps;
+      const pos = i === steps ? to : placeOnGround(this.ground,
+        [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f, from[2] + (to[2] - from[2]) * f],
+        def.locomotion, def.hover ?? 0);
+      const run = flatDist(last, pos);
+      if (len(pos) < this.ground.R + this.ground.water ||
+          Math.abs(len(pos) - len(last)) > run * MAX_SLOPE ||
+          this.wildlifeProtected(up(pos), def.radius + 1) ||
+          nearSafeRing(this.ground, ...pos, NPC_RULES.safeMargin + def.radius) ||
+          blockedByStructure(this.ground, last, pos, body)) return false;
+      last = pos;
+    }
+    return true;
+  }
+
+  /** Move the herd together to another patch in its own region. */
+  private moveGrazers(g: GroupState, cell: number, forage: number, now: number) {
+    const first = g.grazeAt === undefined;
+    g.grazeAt = now + ECO.grazePatchSeconds * (0.65 + 0.5 * forage) * 1000;
+    if (first) return; // let a newly seen herd finish its first graze or walk-in
+    const herd = g.members.filter((n): n is Npc => !!n && !n.dead);
+    if (!herd.length || herd.some((n) => n.mode !== MODE.IDLE && (n.mode !== MODE.WANDER || n.goal === n.home))) return;
+    const base = (g.point.id + Math.floor(now / 1000)) * 2.399963;
+    for (let i = 0; i < 8; i++) {
+      const angle = base + i * Math.PI / 4;
+      const meters = i < 4 ? ECO.grazeMoveMinM : ECO.grazeMoveMaxM;
+      const a = Math.cos(angle) * meters, b = Math.sin(angle) * meters;
+      if (g.patch && Math.hypot(a - g.patch[0], b - g.patch[1]) < ECO.grazeMoveMinM) continue;
+      const goals = herd.map((n) => this.wildlifeGround(g.point, n.member, a, b));
+      if (goals.some((p, j) => !p || this.eco!.regionAt(...p) !== cell || !this.wildlifePath(herd[j]!.pos, p, herd[j]!.def))) continue;
+      g.patch = [a, b];
+      let walkSeconds = 0;
+      for (const [j, n] of herd.entries()) {
+        const goal = goals[j]!;
+        n.home = goal;
+        n.anchor = goal;
+        walkSeconds = Math.max(walkSeconds, dist(n.pos, goal) / n.def.speed);
+        this.walkWildlifeHome(n, now);
+      }
+      g.grazeAt += walkSeconds * 1000;
+      break;
+    }
+  }
+
+  private wildlifeGround(pt: SpawnPoint, member: number, a: number, b: number): V3 | null {
+    const m = pt.members[member]!;
+    const def = NPC_DEFS[m.def]!;
+    const R = this.ground.R;
+    const dir = walk(pt.dir, pt.t1, m.a + a, pt.t2, m.b + b, R);
+    const margin = pt.roam + def.radius;
+    if (this.wildlifeProtected(dir, margin) ||
+        def.temper === "hostile" && this.ground.pads.some((pad) => Math.hypot(dir[0] - pad[0], dir[1] - pad[1], dir[2] - pad[2]) * R < MIN_HOSTILE_PAD_DIST + margin)) return null;
+    const pos = placeOnGround(this.ground, scale(dir, R), def.locomotion, def.hover ?? 0);
+    if (len(pos) < R + this.ground.water || nearSafeRing(this.ground, ...pos, NPC_RULES.safeMargin + def.radius) ||
+        !standsClear(this.ground, pos, npcBody(def.radius, def.height))) return null;
+    return pos;
+  }
+
+  private wildlifeProtected(dir: V3, margin: number): boolean {
+    const R = this.ground.R;
+    return !!(this.arena && dist2(dir, this.arena.up) * R * R < (this.arena.radius + margin) ** 2) ||
+      this.wildlifeKeepOut.some((x) => dist2(dir, x.dir) * R * R < (x.radius + margin) ** 2);
+  }
+  wildlifePack(wolf: Npc): readonly (Npc | null)[] {
+    return this.groupOf(wolf)?.members ?? [];
+  }
+
+  /** Predation debits the prey population and pays nobody. */
+  predatorKill(prey: Npc, wolf: Npc) {
+    if (prey.dead || wolf.dead) return;
+    prey.state.hp = 0;
+    this.onKilled(prey, null, wolf);
   }
 
   /** Nearest player of any kind (alive, connected or lingering) — spawning only needs presence. */
@@ -254,24 +496,50 @@ export class NpcSystem implements RoomSystem {
 
   private spawnGroup(g: GroupState, now: number) {
     g.active = true;
-    const pt = g.point;
-    for (let i = 0; i < pt.members.length; i++) {
+    for (let i = 0; i < g.point.members.length; i++) {
       if (g.dead[i] || g.members[i]) continue;
-      const m = pt.members[i]!;
-      if (m.golden && now < (this.goldenBack.get(pt.id) ?? 0)) {
+      if (g.point.members[i]!.golden && now < (this.goldenBack.get(g.point.id) ?? 0)) {
         g.dead[i] = true; // still away: the pack comes back without it
         continue;
       }
-      const def = NPC_DEFS[m.def]!;
-      const d = walk(pt.dir, pt.t1, m.a, pt.t2, m.b, this.ground.R);
-      const R = this.ground.R;
-      let pos = placeOnGround(this.ground, [d[0] * R, d[1] * R, d[2] * R], def.locomotion, def.hover ?? 0);
-      if (def.locomotion !== "hover" && len(pos) - R < this.ground.water - 0.6 && def.locomotion === "ground") pos = placeOnGround(this.ground, pt.pos, def.locomotion, def.hover ?? 0);
-      const n = this.createNpc(m.def, m.level, pos, now, { point: pt, member: i, roam: pt.roam });
-      if (m.golden) n.state.flags |= NF.GOLDEN;
-      if (def.id === "ticket_000" || def.id === "crypt_sentinel" && pt.kind === "single") n.facing = stableTangentAt(pos);
-      g.members[i] = n;
+      this.spawnMember(g, i, now);
     }
+  }
+
+  private wildlifeHome(g: GroupState, i: number): V3 {
+    const pt = g.point;
+    const m = pt.members[i]!;
+    const def = NPC_DEFS[m.def]!;
+    const R = this.ground.R;
+    const d = walk(pt.dir, pt.t1, m.a, pt.t2, m.b, R);
+    const grazingHome = g.patch ? this.wildlifeGround(pt, i, ...g.patch) : null;
+    let home = grazingHome ?? placeOnGround(this.ground, [d[0] * R, d[1] * R, d[2] * R], def.locomotion, def.hover ?? 0);
+    if (def.locomotion === "ground" && len(home) - R < this.ground.water - 0.6) {
+      home = placeOnGround(this.ground, pt.pos, def.locomotion, def.hover ?? 0);
+    }
+    return home;
+  }
+
+  walkWildlifeHome(n: Npc, now: number) {
+    n.goal = n.home;
+    n.facing = tangentDir(n.pos, n.home);
+    this.setMode(n, MODE.WANDER, now, now + 5000 + 1500 * dist(n.pos, n.home) / n.def.speed);
+    this.setAnim(n, NPC_ANIM.WALK);
+  }
+
+  private spawnMember(g: GroupState, i: number, now: number, entry?: V3, home = this.wildlifeHome(g, i)) {
+    const pt = g.point;
+    const m = pt.members[i]!;
+    const def = NPC_DEFS[m.def]!;
+    const n = this.createNpc(m.def, m.level, entry ?? home, now, { point: pt, member: i, roam: pt.roam, instant: !!entry });
+    if (entry) {
+      n.home = home;
+      n.anchor = home;
+      this.walkWildlifeHome(n, now);
+    }
+    if (m.golden) n.state.flags |= NF.GOLDEN;
+    if (def.id === "ticket_000" || def.id === "crypt_sentinel" && pt.kind === "single") n.facing = stableTangentAt(n.pos);
+    g.members[i] = n;
   }
 
   private returnGolden(g: GroupState, now: number) {
@@ -285,6 +553,12 @@ export class NpcSystem implements RoomSystem {
 
   private despawnGroup(g: GroupState) {
     g.active = false;
+    if (this.eco?.groups.has(g.point.id)) {
+      g.dead.fill(false);
+      g.grazeAt = undefined;
+      g.entrySlot = undefined;
+      g.entries = undefined;
+    }
     for (let i = 0; i < g.members.length; i++) {
       const n = g.members[i];
       if (n) this.despawnNpc(n);
@@ -386,7 +660,7 @@ export class NpcSystem implements RoomSystem {
   }
 
   /** Live NPCs raised by egg penalties or staged scenes in this room, or only those one account raised. */
-  spawnedCount(reason: "egg" | "stage" | "trial", userId?: string): number {
+  spawnedCount(reason: "egg" | "stage" | "trial" | "event", userId?: string): number {
     let k = 0;
     for (const n of this.npcs.values()) if (n.spawned?.reason === reason && !n.dead && (userId === undefined || n.spawned.userId === userId)) k++;
     return k;
@@ -436,6 +710,7 @@ export class NpcSystem implements RoomSystem {
     if (c.dead) return;
     c.dead = true;
     c.attack = null;
+    c.hunt = null;
     this.releaseToken(c);
     this.setMode(c, MODE.DEAD, now);
     c.state.flags = (c.state.flags | NF.DEAD) & ~(NF.TELEGRAPH | NF.AGGRO);
@@ -456,7 +731,8 @@ export class NpcSystem implements RoomSystem {
     const g = this.groupOf(n);
     if (g) {
       g.dead[n.member] = true;
-      if (g.dead.every((d) => d)) {
+      const chain = this.eco?.groups.get(g.point.id);
+      if (!chain && g.dead.every((d) => d)) {
         g.cleared = true;
         g.active = false;
         g.respawnLeft = g.point.respawnSec * NPC_TUNING.respawnScale;
@@ -488,7 +764,7 @@ export class NpcSystem implements RoomSystem {
         return 0;
       }
     }
-    return amount * (n.def.armour ?? 1);
+    return amount * (n.def.id === GRANNY_ID ? grannyArmour(n) : (n.def.armour ?? 1));
   }
 
   /** `amount` is HP actually removed (combat caps it by the HP before the hit). */
@@ -509,17 +785,18 @@ export class NpcSystem implements RoomSystem {
     onNpcHurt(this, n, p ?? null, this.now || this.world.now());
   }
 
-  private onKilled(n: Npc, by: string | null) {
+  private onKilled(n: Npc, by: string | null, predator?: Npc) {
     if (n.dead) return;
     const now = this.world.now();
     n.dead = true;
     n.attack = null;
+    n.hunt = null;
     this.releaseToken(n);
     this.setMode(n, MODE.DEAD, now);
     n.state.flags = (n.state.flags | NF.DEAD) & ~(NF.TELEGRAPH | NF.AGGRO);
-    n.state.anim = NPC_ANIM.DEAD;
+    n.state.anim = predator ? NPC_ANIM.CARCASS : NPC_ANIM.DEAD;
     n.state.target = "";
-    n.removeAt = now + (n.boss ? 2500 : 1200);
+    n.removeAt = now + (predator ? ECO.carcassMs : n.boss ? 2500 : 1200);
     if (n.boss && this.boss) {
       this.boss.onKilled(n, by, now);
       this.copyDirty = true;
@@ -528,15 +805,19 @@ export class NpcSystem implements RoomSystem {
     const g = this.groupOf(n);
     if (g) {
       g.dead[n.member] = true;
-      if (g.dead.every((d) => d)) {
+      const chain = this.eco?.groups.get(g.point.id);
+      if (!chain && g.dead.every((d) => d)) {
         g.cleared = true;
         g.active = false;
         g.respawnLeft = g.point.respawnSec * NPC_TUNING.respawnScale;
       }
       this.copyDirty = true;
+      if (chain) this.eco!.onDeath(chain, !!predator);
     }
     if (n.summoner) this.npcs.get(n.summoner)?.raised.delete(n.id);
     this.dissolveChildren(n);
+    if (predator) return; // the wolf's meal: nobody's kill, no drops (#15)
+    if (n.def.id === GRANNY_ID) grannySay(this, n, "beaten", now, true);
     if (n.def.family === "egg") return; // eggs pay through their own rules (brain.ts)
     rewardKill(this, n, by, now);
   }
@@ -852,7 +1133,20 @@ export class NpcSystem implements RoomSystem {
           id: n.id, kind: n.defIndex, def: n.def.id, level: n.level, x: n.pos[0], y: n.pos[1], z: n.pos[2], hx: n.home[0], hy: n.home[1], hz: n.home[2],
           hp: n.state.hp, maxHp: n.state.maxHp, mode: MODE_NAME[n.mode], flags: n.state.flags, target: n.target?.id ?? "", area: n.point?.area ?? null, boss: !!n.boss,
         }));
-        this.world.send(p, "npcList", { npcs: out, req: msg.req ?? null, points: this.points.length, active: this.groups.filter((g) => g.active).length, tickMs: this.avgTickMs });
+        this.world.send(p, "npcList", { npcs: out, req: msg.req ?? null, points: this.points.length, active: this.groups.filter((g) => g.active).length, tickMs: this.avgTickMs, eco: this.eco?.summary() ?? null });
+        break;
+      }
+      case "eco": {
+        // The food chain's numbers (#15): the planet's totals and the cell the admin stands in;
+        // `run` seconds fast-forwards the model alone (a time-lapse for tests and films).
+        if (!this.eco) return;
+        const run = num("run", 0);
+        if (run > 0 && Number.isFinite(run)) {
+          this.eco.advance(run);
+          this.copyDirty = true;
+        }
+        const at = actorPos(p);
+        this.world.send(p, "npcList", { npcs: [], req: msg.req ?? null, points: this.points.length, active: this.groups.filter((g) => g.active).length, tickMs: this.avgTickMs, eco: this.eco.summary(), ecoCell: this.eco.cellAt(at[0], at[1], at[2]), ecoCounts: this.eco.counts });
         break;
       }
       case "ambient": {

@@ -2,8 +2,13 @@
 // running speed sending 20 Hz inputs that pass server validation, optionally shoots, and counts
 // the bytes it receives. Bots only ever join load-test rooms in production (never the public world).
 //
+// With --metrics (and LOADTEST_SECRET, as the server has it) it also samples the server's own numbers
+// from /api/metrics every 20 s (the room keeps its last 400 ticks, 20 s at 20 Hz): tick time of the
+// bots' room (p50 = the median window's, p95 = the worst window's, max), and the process RSS before the
+// bots join, at the end, and 10 s after they leave.
+//
 // Usage:
-//   node src/load.ts --url http://localhost:2567 --bots 40 --body arcadia --seconds 120 --dev
+//   node src/load.ts --url http://localhost:2567 --bots 40 --body arcadia --seconds 120 --dev [--fire] [--metrics]
 //   LOADTEST_SECRET=… node src/load.ts --url https://api.firstlight.one4all.dev --bots 40 --seconds 600
 // Production also needs LOADTEST_ENABLED=1 on the server for the run, and a strong secret (D-security-1, -2).
 
@@ -28,15 +33,46 @@ const SECONDS = Number(args.get("seconds") ?? 60);
 const DEV = args.has("dev");
 const FIRE = args.has("fire");
 const SECRET = process.env.LOADTEST_SECRET ?? "";
+const METRICS = args.has("metrics");
+
+interface RoomTicks {
+  roomId: string;
+  metadata?: { body?: string; loadtest?: boolean };
+  clients: number;
+  tickP50: number;
+  tickP95: number;
+  tickMax: number;
+}
+/** The server's /api/metrics (needs the load-test secret), or null. */
+async function serverMetrics(): Promise<{ rooms: RoomTicks[]; rssMB: number; heapMB: number } | null> {
+  if (!METRICS) return null;
+  try {
+    const r = await fetch(`${URL_}/api/metrics`, { headers: { "x-loadtest-secret": SECRET } });
+    return r.ok ? ((await r.json()) as { rooms: RoomTicks[]; rssMB: number; heapMB: number }) : null;
+  } catch {
+    return null;
+  }
+}
+/** Each 20 s window of the bots' room(s): [p50, p95, max]. */
+const tickWindows: [number, number, number][] = [];
+const sampleTicks = async () => {
+  const m = await serverMetrics();
+  for (const r of m?.rooms ?? []) if (r.metadata?.loadtest && r.metadata.body === BODY && r.clients > 0) tickWindows.push([r.tickP50, r.tickP95, r.tickMax]);
+  return m;
+};
+const before = await serverMetrics();
+if (METRICS && !before) console.error("--metrics: /api/metrics refused (is LOADTEST_SECRET the server's, and 43+ characters?)");
 
 // Count received bytes per bot by wrapping the global WebSocket before the SDK loads.
 let rxBytes = 0;
+let rxMsgs = 0;
 const Base = globalThis.WebSocket;
 class CountingWS extends Base {
   constructor(url: string | URL, protocols?: string | string[]) {
     super(url, protocols);
     this.addEventListener("message", (e: MessageEvent) => {
       const d = e.data as ArrayBuffer | Blob | string;
+      rxMsgs++;
       rxBytes += typeof d === "string" ? d.length : d instanceof ArrayBuffer ? d.byteLength : (d as Blob).size;
     });
   }
@@ -86,9 +122,12 @@ interface Bot {
 const bots: Bot[] = [];
 const t0 = Date.now();
 let joinFailures = 0;
+/** Each bot's join: /api/play to its player replicated in the room state (ms). */
+const joinMs: number[] = [];
 
 async function spawnBot(i: number) {
   try {
+    const tj = Date.now();
     const tok = await token(i);
     const r = await fetchPaced(`${URL_}/api/play`, { method: "POST", headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" }, body: JSON.stringify({ body: BODY, loadtest: true, v: PROTOCOL_VERSION }) });
     const res = (await r.json()) as { ok: boolean; reservation?: unknown };
@@ -108,6 +147,7 @@ async function spawnBot(i: number) {
       check();
     });
     room.onMessage("correct", (m: { x: number; y: number; z: number }) => (bot.pos = [m.x, m.y, m.z]));
+    joinMs.push(Date.now() - tj);
     bots.push(bot);
   } catch (e) {
     joinFailures++;
@@ -125,6 +165,7 @@ const SPEED = 6;
 const DT = 0.05;
 let ticks = 0;
 const startRx = rxBytes;
+const startMsgs = rxMsgs;
 const tStart = Date.now();
 const iv = setInterval(() => {
   ticks++;
@@ -156,6 +197,7 @@ const iv = setInterval(() => {
   }
 }, DT * 1000);
 
+const sampler = setInterval(() => void sampleTicks(), 20_000);
 const report = setInterval(() => {
   const secs = (Date.now() - tStart) / 1000;
   const perBot = (rxBytes - startRx) / Math.max(1, bots.length) / secs;
@@ -165,10 +207,36 @@ const report = setInterval(() => {
 setTimeout(async () => {
   clearInterval(iv);
   clearInterval(report);
+  clearInterval(sampler);
+  const end = await sampleTicks();
   const secs = (Date.now() - tStart) / 1000;
   const perBot = (rxBytes - startRx) / Math.max(1, bots.length) / secs;
-  const result = { bots: bots.length, failures: joinFailures, seconds: Math.round(secs), rxPerBotKBs: +(perBot / 1024).toFixed(2), gbPerPlayerHour: +((perBot * 3600) / 1e9).toFixed(3) };
-  console.log("RESULT", JSON.stringify(result));
+  const msgs = rxMsgs - startMsgs;
+  const js = [...joinMs].sort((x, y) => x - y);
+  const q = (p: number) => (js.length ? js[Math.min(js.length - 1, Math.floor(js.length * p))]! : 0);
+  const result = {
+    bots: bots.length, failures: joinFailures, seconds: Math.round(secs), rxPerBotKBs: +(perBot / 1024).toFixed(2), gbPerPlayerHour: +((perBot * 3600) / 1e9).toFixed(3),
+    // messages (state patches and events) per bot per second, and their mean size
+    msgsPerBotS: +(msgs / Math.max(1, bots.length) / secs).toFixed(2), bytesPerMsg: msgs ? Math.round((rxBytes - startRx) / msgs) : 0,
+    joinMs: { p50: q(0.5), p95: q(0.95), max: q(1) },
+  };
   for (const b of bots) await b.room.leave().catch(() => {});
+  if (METRICS) {
+    await new Promise((ok) => setTimeout(ok, 10_000));
+    const after = await serverMetrics();
+    const med = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]! : 0);
+    Object.assign(result, {
+      server: {
+        windows: tickWindows.length,
+        tickP50: med(tickWindows.map((w) => w[0])),
+        tickP95: Math.max(0, ...tickWindows.map((w) => w[1])),
+        tickP95Median: med(tickWindows.map((w) => w[1])),
+        tickMax: Math.max(0, ...tickWindows.map((w) => w[2])),
+        rssMB: { before: before?.rssMB ?? null, end: end?.rssMB ?? null, afterLeave: after?.rssMB ?? null },
+        heapMB: { before: before?.heapMB ?? null, end: end?.heapMB ?? null, afterLeave: after?.heapMB ?? null },
+      },
+    });
+  }
+  console.log("RESULT", JSON.stringify(result));
   process.exit(0);
 }, SECONDS * 1000);

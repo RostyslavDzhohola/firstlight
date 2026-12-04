@@ -590,7 +590,11 @@ interface ResolvedSite {
 function siteDirs(body: BodyDef): ResolvedSite[] {
   const out: ResolvedSite[] = [];
   const pads = padDirs(body);
-  for (let i = 0; i < pads.length; i++) out.push({ name: `pad ${i}`, dir: [...pads[i]!] as V3, search: 0, build: padCover(body.id) });
+  for (let i = 0; i < pads.length; i++) {
+    // A body built with a plateau for its walled outpost (Scoria's Anvil Rest, D-planet-1) has no cover inside its walls.
+    if (i === 0 && body.plateau) continue;
+    out.push({ name: `pad ${i}`, dir: [...pads[i]!] as V3, search: 0, build: padCover(body.id) });
+  }
   const resolve = (a: FeatureAnchor | { place: string }): Dir => ("place" in a ? placeDir(a.place) : anchorDir(body, a));
   for (const s of SITES[body.id] ?? []) {
     let d: V3 = [...resolve(s.at)] as V3;

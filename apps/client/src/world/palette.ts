@@ -3,7 +3,8 @@
 
 import { chordMetres, type BodyId, type Dir } from "@firstlight/shared";
 import { PAD_APRON_RADIUS } from "@firstlight/shared/planet/outpostGround";
-import type { Region } from "../render/regionNoise.ts";
+import type { Region } from "@firstlight/shared/planet/regionNoise";
+import type { RegionLook } from "@firstlight/shared/planet/regions";
 
 type RGB = [number, number, number];
 
@@ -63,6 +64,25 @@ export const PALETTES: Record<BodyId, TerrainPalette> = {
     bandHeight: 6,
     grassDensity: 0.18,
   },
+  // Lumen (#6): grey highlands, darker basin dust, pale ejecta.
+  lumen: {
+    grass: srgb(0x8e8b85), grass2: srgb(0x9c9992), grassDry: srgb(0xb0ada6), grassDeep: srgb(0x6e6c68), dirt: srgb(0x5e5c58),
+    rock: srgb(0x7c7a76), rock2: srgb(0x9a9792),
+    sand: srgb(0xc4c0b8), bed: srgb(0x4e4c4a), snow: srgb(0xe0ded8), snowLine: 999,
+    bands: [srgb(0x8a8782), srgb(0x77746f), srgb(0x9c9893)],
+    bandHeight: 5,
+    grassDensity: 0,
+  },
+  // Scoria (D-planet-1): ash-grey flats over black basalt, scorched rust where it slopes, dark slag
+  // at the lava's edge and a bed of glowing rock under it; basalt strata in the cliffs.
+  scoria: {
+    grass: srgb(0x5a5654), grass2: srgb(0x6e6a66), grassDry: srgb(0x7a7470), grassDeep: srgb(0x3e3a38), dirt: srgb(0x4a3a32),
+    rock: srgb(0x262322), rock2: srgb(0x3a3532),
+    sand: srgb(0x1c1816), bed: srgb(0x8a2a08), snow: srgb(0x8a8480), snowLine: 999,
+    bands: [srgb(0x24201e), srgb(0x34302c), srgb(0x2a2422), srgb(0x4a2a1e)],
+    bandHeight: 4,
+    grassDensity: 0,
+  },
 };
 
 function mix(a: RGB, b: RGB, t: number): RGB {
@@ -80,7 +100,7 @@ function smooth(e0: number, e1: number, x: number) {
  * so a field is never one flat colour and a walk crosses visibly different ground (#7); without it
  * (the map) the ground is the plain two-tone mix. `wear` 0..1 turns the ground to worn earth.
  */
-export function terrainColor(p: TerrainPalette, height: number, water: number, flatness: number, n: number, out: Float32Array, o: number, region: Region | null = null, wear = 0) {
+export function terrainColor(p: TerrainPalette, height: number, water: number, flatness: number, n: number, out: Float32Array, o: number, region: Region | RegionLook | null = null, wear = 0) {
   const h = height - water;
   let rock = mix(p.rock, p.rock2, 0.5 + 0.5 * n);
   if (p.bands && p.bandHeight) {
@@ -95,6 +115,8 @@ export function terrainColor(p: TerrainPalette, height: number, water: number, f
     // Patches a few metres across: a little lighter or darker than the field round them.
     const k = 1 + region.patch * 0.14;
     grass = [grass[0] * k, grass[1] * k, grass[2] * k];
+    // The named region's own ground (regions.ts): marsh teal, heath straw, salt white.
+    if ("gAmt" in region && region.gAmt > 0) grass = mix(grass, [region.gr * k, region.gg * k, region.gb * k], region.gAmt);
   }
   const rockiness = 1 - smooth(0.72, 0.9, flatness);
   // Worn earth where the turf thins on steepening ground, and wherever feet wore it away.

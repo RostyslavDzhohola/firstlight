@@ -474,6 +474,36 @@ describe("review fixes (units)", () => {
     expect(boss.mitigate(n, 1000, true)).toBe(1000);
   });
 
+  it("the Kilnwright's Crucible Core is a weak point on its kneeling model, only while Quenched", () => {
+    const w = fakeWorld("scoria");
+    const boss = w.sys.boss!;
+    boss.forceSpawn(w.clock.t);
+    const n = boss.npc!;
+    n.state.flags &= ~(NF.SPAWNING | NF.INVULN);
+    const u = n.pos.map((v) => v / Math.hypot(...n.pos)) as [number, number, number];
+    const f = n.facing;
+    const at = (h: number, fwd: number) => [0, 1, 2].map((i) => n.pos[i]! + u[i]! * h + f[i]! * fwd) as [number, number, number];
+    // The kneeling core (models.ts kilnwright, drawn kneeling: 12% lower, pitched 0.22 rad forward) and
+    // the slag apron below it. A shot from 20 m in front enters the 3.8 m capsule just short of the core.
+    const core = at(4.27, 3.35), apron = at(1.6, 2.2);
+    const shot = (target: [number, number, number]) => {
+      const o = [0, 1, 2].map((i) => target[i]! + f[i]! * 20) as [number, number, number];
+      const d = [0, 1, 2].map((i) => (target[i]! - o[i]!) / 20) as [number, number, number];
+      return n.weakPoint!(o, d, 20 - 0.45);
+    };
+    expect(n.weakMult).toBe(1.5);
+    expect(shot(core)).toBe(false); // Stoking: the core is shut behind its ribs
+    expect(boss.mitigate(n, 1000, true)).toBe(250);
+    // Quenched (both Sluice Valves held): the window opens, labelled for the Kilnwright, not "freeze".
+    w.addPlayer("valve", [...boss.arena.centre] as [number, number, number], 16);
+    (boss as unknown as { openWindow(n: unknown, now: number, ms: number, fromPlates: boolean): void }).openWindow(n, w.clock.t, 8000, true);
+    const win = w.sent.find((m) => m.type === "boss" && (m.msg as { type: string }).type === "window")?.msg as { mech: string; ms: number } | undefined;
+    expect(win).toMatchObject({ mech: "quenched", ms: 8000 });
+    expect(shot(core)).toBe(true); // on the core
+    expect(shot(apron)).toBe(false); // off the core: the apron isn't the weak point
+    expect(boss.mitigate(n, 1000, true)).toBe(1000);
+  });
+
   it("an overkill hit only credits the HP it actually removed", () => {
     const w = fakeWorld("arcadia");
     const a = w.addPlayer("a", arcadiaPoint(80), 1);

@@ -168,3 +168,43 @@ describe("bystanders are people", () => {
     }
   });
 });
+
+// Review 2026-12-01 (Sol 6.2) #9: world events belong to one room copy (their ids restart in each).
+describe("world events across a change of room", () => {
+  const ev = (id: string, name: string, pos: [number, number, number]) => ({ id, kind: "surge", name, blurb: "", state: "waiting", pos, radius: 16, level: 3, near: null, endsAt: 0, progress: 0, goal: 4 });
+
+  it("a new room starts with no events, ignores the old room's late messages, and a snapshot replaces the set", async () => {
+    const a = new FirstlightAgent();
+    const first = fakeRoom();
+    const joining = attach(a, first.room);
+    first.room.message("you", { level: 1, hotbar: [], backpack: [] });
+    await joining;
+    try {
+      const p = a as any;
+      const self = first.room.state.players.get("s1")!;
+      const here: [number, number, number] = [self.x, self.y, self.z];
+      first.room.message("worldEvent", ev("e1", "Old Surge", here));
+      expect([...p.worldEvents.keys()]).toEqual(["e1"]);
+      const target = p.resolve("event");
+      expect(target.at()).toEqual(here);
+      expect(first.sent).toContain("worldEventSync");
+      // Travel: a newer join attaches the next room.
+      p.joinGen++;
+      const second = fakeRoom();
+      const next = attach(a, second.room);
+      second.room.message("you", { level: 1, hotbar: [], backpack: [] });
+      await next;
+      expect(p.worldEvents.size).toBe(0);
+      expect(target.at()).toBeNull(); // the old room's e1 is no target here
+      first.room.message("worldEvent", ev("e2", "Late Surge", here)); // the old room's last word
+      expect(p.worldEvents.size).toBe(0);
+      second.room.message("worldEvent", ev("e1", "New Surge", here));
+      second.room.message("worldEvent", ev("e3", "Ended Surge", here));
+      second.room.message("worldEvents", { events: [ev("e1", "New Surge", here)] }); // e3 ended meanwhile
+      expect([...p.worldEvents.keys()]).toEqual(["e1"]);
+      expect(p.worldEvents.get("e1").msg.name).toBe("New Surge");
+    } finally {
+      await a.close();
+    }
+  });
+});

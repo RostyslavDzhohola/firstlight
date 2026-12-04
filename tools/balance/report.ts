@@ -6,11 +6,14 @@ import { STARTERS } from "../../packages/shared/src/content/weapons.ts";
 import { STARTER_STATS, starterMaxHp, starterMove, starterSpellPower } from "../../packages/shared/src/content/starters.ts";
 import { maxHp } from "../../packages/shared/src/content/progression.ts";
 import { gatedTier } from "./model.ts";
-import { checks } from "./bands.ts";
+import { checks, STORY_FLOOR, STORY_WASTED_MAX } from "./bands.ts";
 import {
-  affordability, bossRows, COMBAT_FAMILIES, creatureRows, duelWins, frailHp, novaHeadshotLevels, progression, pvpCell, PVP_LEVELS, roleLeaders,
-  SPELL_LEVELS, spellPeaks, spellRows, starterRoles, weaponTable,
+  affordability, bossRows, COMBAT_FAMILIES, siteVisits, SITE_TRIP_S, creatureRows, duelWins, frailHp, novaHeadshotLevels, progression, pvpCell, PVP_LEVELS, roleLeaders,
+  encounterGaps, regenSafety, SPELL_LEVELS, spellPeaks, spellRows, starterRoles, weaponTable, buildRows,
+  COLLECT_PIECE_S, MISSION_TRIP_S, missionVisits, OVERHEAD_S, ROUTES, routeRun, RUN_SHARE, STORY, STORY_STEPS, storyStepPay,
 } from "./model.ts";
+import { MISSION_BY_ID } from "../../packages/shared/src/content/missions.ts";
+import { REGEN } from "../../packages/shared/src/content/progression.ts";
 
 const args = new Set(process.argv.slice(2));
 const f = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : "∞");
@@ -29,7 +32,7 @@ const all = checks();
 const failed = all.filter((c) => !c.ok);
 
 if (args.has("--json")) {
-  console.log(JSON.stringify({ weapons: weaponTable(), pvp: COMBAT_FAMILIES.flatMap((fam) => PVP_LEVELS.map((l) => pvpCell(fam, l))), creatures: creatureRows(), bosses: bossRows(), progression: progression(), shop: affordability(), starters: starterRoles(), spells: spellRows(), spellPeaks: spellPeaks(), checks: all }, null, 2));
+  console.log(JSON.stringify({ weapons: weaponTable(), pvp: COMBAT_FAMILIES.flatMap((fam) => PVP_LEVELS.map((l) => pvpCell(fam, l))), creatures: creatureRows(), bosses: bossRows(), sites: siteVisits(), progression: progression(), storyProgression: progression(STORY), storySteps: routeRun(STORY).steps, storyStepPay: storyStepPay(), wastedXp: Object.fromEntries(ROUTES.map((r) => [r.id, routeRun(r).wastedXp])), missions: missionVisits(STORY), shop: affordability(), starters: starterRoles(), builds: buildRows(), spells: spellRows(), spellPeaks: spellPeaks(), checks: all }, null, 2));
 } else if (!args.has("--failures")) {
   console.log("# FIRSTLIGHT balance report (tools/balance; D-balance-1)");
   table("Weapon DPS at the tier's gate level (sustained: 60 s with reloads, heat and cooldowns; burst: first 3 s with headshots)",
@@ -52,11 +55,41 @@ if (args.has("--json")) {
     ["Creature", "Tier", "Lv", "HP", "TTK min", "TTK med", "TTK max", "Kills player", "Pack", "Margin"],
     creatureRows().map((r) => [r.name, r.tier, r.enemyLevel, r.hp, f(r.ttkMin), f(r.ttkMedian), f(r.ttkMax), f(r.killsPlayerS, 1), r.packSize, f(r.margin)]));
   table("Bosses: two on-level players, median starter weapon, 70% uptime", ["Boss", "Lv", "HP₂", "Kill (min)"], bossRows().map((b) => [b.id, b.level, b.hp2, f(b.killMin, 1)]));
+  const rg = regenSafety();
+  table(`Out-of-combat regeneration (#77): ${REGEN.PER_SEC * 100}% of max HP a second after ${REGEN.DELAY_S} s without damage taken or dealt`, ["Number", "Value", "Must be"], [
+    ["Longest pause between a hostile creature's attacks", `${f(rg.creatureGapS)} s (${rg.creatureGapId})`, `< ${REGEN.DELAY_S} s`],
+    ["Slowest starter weapon's time between attacks", `${f(rg.starterSwingS)} s`, `< ${REGEN.DELAY_S} s`],
+    ["0 to full health", `${f(rg.fullS, 0)} s`, "≥ 60 s"],
+    ["HP it would add while the quickest regular kills an idle player (if it ran)", `${f(rg.regenInFightShare * 100, 0)}% of max`, "never runs in a fight"],
+    ...encounterGaps().map((e) => [
+      `Longest pause in ${e.kind} ${e.id} (${e.where})`,
+      `${f(e.gapS)} s`,
+      e.kind === "race" || e.kind === "collect" ? "no encounter" : REGEN.PAUSED_IN.includes(e.kind) ? "regen held for the encounter" : `< ${REGEN.DELAY_S} s`,
+    ]),
+  ]);
+  table(`Wild sites on the route (content §3.7): done once at the band's lower level; fight = the guardian and its pack one after another, + ${SITE_TRIP_S} s for the trip`,
+    ["Site", "Done at L", "Discovery XP", "Fight XP", "Coins (chest + kills)", "Minutes"],
+    siteVisits().map((v) => [v.id, v.level, v.discoveryXp, v.fightXp, v.coins, f(v.minutes, 1)]));
   const prog = progression();
-  table("Progression along the intended route (20 s between kills; missions credited at their usual level)",
-    ["Level", "Area", "XP/min", "Coins/min", "Minutes", "Reached at", "Coins at start"],
-    prog.map((r) => [r.level, r.area, f(r.xpPerMin, 0), f(r.coinsPerMin, 1), f(r.minutes, 1), f(r.reachedAt, 1), Math.round(r.coinsAtStart)]));
-  table("Shop: first level a one-life purse covers the price (T3 after buying the T2 and ~100 of tonics)", ["Item", "Price", "Gate", "Affordable at"], affordability(prog).map((a) => [a.item, a.price, a.gate, a.affordableAt]));
+  table(`Missions on the routes (D-balance-9): a hunt is its kills (+ ${OVERHEAD_S} s search each); anything else ${MISSION_TRIP_S} s out from the giver, then its task (a collect ${COLLECT_PIECE_S} s a piece, or ${RUN_SHARE} of a race's or timed collect's limit; a defend its hold)`,
+    ["Mission", "Opens at L", "Reward XP", "Kill XP", "Coins (reward + kills)", "Minutes"],
+    missionVisits(STORY).map((v) => [v.id, v.level, v.rewardXp, v.killXp, v.coins, f(v.minutes, 1)]));
+  for (const route of ROUTES) {
+    const rows = progression(route);
+    table(`Progression for the player who ${route.name} (20 s between kills; missions and wild sites at the level they open, or later if the player is busy; XP past a level carries on)`,
+      ["Level", "Area", "XP/min", "Coins/min", "Minutes", "Reached at", "Coins at start"],
+      rows.map((r) => [r.level, r.area, f(r.xpPerMin, 0), f(r.coinsPerMin, 1), f(r.minutes, 1), f(r.reachedAt, 1), Math.round(r.coinsAtStart)]));
+  }
+  const run = routeRun(STORY);
+  const pay = new Map(storyStepPay().map((p) => [p.id, p]));
+  table(`The story player's chain steps: the level each opens at (its recommended low end), the level the player is when done, and when (min); what it paid (turn-in + hunt kills) against farming its minutes on-level (≥ ${STORY_FLOOR}, D-balance-11)`,
+    ["Step", "Opens at L", "Done at L", "Recommended", "Done at (min)", "XP", "Farmed XP", "÷ farmed"],
+    run.steps.filter((s) => STORY_STEPS.includes(s.id)).map((s) => {
+      const p = pay.get(s.id);
+      return [s.id, s.at, s.level, MISSION_BY_ID.get(s.id)!.recLevel.join("–"), f(s.doneAt, 1), f(s.xp, 0), p ? f(p.farmXp, 0) : "at cap", p ? f(p.ratio) : "–"];
+    }));
+  for (const route of ROUTES) console.log(`XP past the cap for the player who ${route.name}: ${f(routeRun(route).wastedXp, 0)} (the story player's ≤ ${STORY_WASTED_MAX}, D-balance-11)`);
+  table("Shop: first level a one-life purse covers the price (T3 after buying the T2 and ~100 of tonics), skipping the story / doing it", ["Item", "Price", "Gate", "Affordable at", "Doing the story"], affordability(prog).map((a, i) => [a.item, a.price, a.gate, a.affordableAt, affordability(progression(STORY))[i]!.affordableAt]));
   const roles = starterRoles();
   const wins = duelWins();
   table("Starters (issue #9): stats and what each is best at",
@@ -72,6 +105,9 @@ if (args.has("--json")) {
   console.log("Known dip (D-spells-9, not a check): a Frostbloom and a Stillshot headshot landing together kill a full-HP equal-level target within 5 m at levels");
   for (const [i, s] of STARTERS.entries()) console.log(`  ${s.name.padEnd(12)} × ${f(starterSpellPower(i))}: base HP [${novaHeadshotLevels(starterSpellPower(i)).join(", ") || "none"}] · most fragile starter [${novaHeadshotLevels(starterSpellPower(i), frailHp).join(", ") || "none"}]`);
   console.log("\nRole leaders:", Object.entries(roleLeaders()).map(([k, v]) => `${k}: ${v.join(", ")}`).join(" · "));
+  table("Build tree (#81, content §1.6): plain, focused (each branch first) and spread builds on a base starter",
+    ["Build", "Level", "Points", "Max HP (plain)", "Fastest kill of the most fragile plain starter", "PvP edge", "PvE edge", "Nodes"],
+    buildRows().map((r) => [r.build, r.level, r.points, `${r.hp} (${r.plainHp})`, `${f(r.fastestTtk)} s · ${r.fastestFamily} · ${r.fastestHits} hits`, `${f(r.edge)} ${r.edgeWeapon}`, `${f(r.pveEdge)} ${r.pveWeapon}`, r.nodes.join(" ") || "none"]));
   console.log(`\n## Checks: ${all.length - failed.length}/${all.length} in band`);
 }
 if (!args.has("--json")) {

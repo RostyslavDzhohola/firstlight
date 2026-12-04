@@ -64,7 +64,7 @@ describe("a model plays over MCP", () => {
     expect(look.text).toContain("portal:arcadia");
     const full = await call("firstlight_observe", { detail: "full" });
     const obs = JSON.parse(full.text.slice(full.text.indexOf("\n{") + 1)) as { observation: { self: { pos: number[]; hotbar: unknown[] }; portals: unknown[] } };
-    expect(obs.observation.portals).toHaveLength(3);
+    expect(obs.observation.portals).toHaveLength(4); // Arcadia, Hollowmere, Meridian, Scoria
     expect(obs.observation.self.hotbar.length).toBeGreaterThan(0);
 
     const walk = await call("firstlight_move", { bearing: 200, distance: 12 });
@@ -91,7 +91,7 @@ describe("a model plays over MCP", () => {
     expect(JSON.parse((await call("firstlight_trial", { mission: "T1" })).text)).toMatchObject({ ok: false, reason: "not accepted", hint: expect.stringContaining("Sela Marchbank") });
     expect(JSON.parse((await call("firstlight_move", { target: "curator" })).text)).toMatchObject({ ok: true, corrections: 0 });
     const offers = JSON.parse((await call("firstlight_missions", { action: "list" })).text);
-    expect(offers.offers.map((m: { id: string }) => m.id)).toEqual(["T1", "T2", "T3"]);
+    expect(offers.offers.map((m: { id: string }) => m.id)).toEqual(["T1", "T2", "T3", "XW1", "P1"]); // and the story's openers in Portus
     expect(offers.hunt).toMatchObject({ name: "The Three Gleams", gleams: 0, of: 3 });
     expect(JSON.parse((await call("firstlight_missions", { action: "take", ids: ["T1"] })).text)).toMatchObject({ ok: true, from: "Sela Marchbank", taken: [{ id: "T1", type: "race", on: "arcadia" }] });
     expect(JSON.parse((await call("firstlight_trial", { mission: "T1" })).text)).toMatchObject({ ok: false, reason: "wrong body" });
@@ -254,7 +254,7 @@ describe("the real processes (Node runs the .ts sources directly)", () => {
     const tools = (await cli("tools")).out;
     expect(tools).toContain("move  --target --bearing --distance");
     expect(tools).toContain("cast  --spell <skipstep|frostbloom|wishfall|glasswing> --target --bearing --distance --pos --pvp");
-    expect(tools).toContain("trial  --mission <A4|H4|T1|T2|T3>");
+    expect(tools).toContain("trial  --mission <A4|H4|T1|T2|T3|P1|P4|AC3|HM1|LM1|LM2|MR2|MR4|XW6|P3|XW4|XW7|SC3|SC4>");
     expect(JSON.parse((await cli("quit")).out)).toEqual({ ok: true, left: true });
     await new Promise<void>((ok) => (bridgeProc.exitCode !== null ? ok() : bridgeProc.once("exit", () => ok())));
     expect((await cli("observe")).code).toBe(2); // no bridge any more

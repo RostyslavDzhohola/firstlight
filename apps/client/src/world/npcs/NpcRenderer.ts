@@ -4,22 +4,26 @@
 // spawns/deaths, the boss lair props and the boss HUD store. Costs ≈ 10–20 draw calls in total.
 
 import * as THREE from "three/webgpu";
-import { BOSS_LINES, playBossLine, type BossId, type BossTrigger } from "../../audio/bossLines.ts";
+import { bossTrigger, playBossLine } from "../../audio/bossLines.ts";
 import { NF, NPC_ANIM, NPC_DEFS, SHAPE_CODE, type BossEventMsg, type NpcAttackMsg, type NpcDef, type NpcShotMsg, type StatusEffect } from "@firstlight/shared/content/npcs";
+import { ECO } from "@firstlight/shared/content/ecology";
 import { NET } from "@firstlight/shared/net/protocol";
 import { flags } from "../../config.ts";
 import type { Game } from "../../game/Game.ts";
 import { MOVE, MOVE_BASE } from "../../game/PlayerController.ts";
 import type { ClientSystem } from "../../game/systems.ts";
 import { ArenaView } from "./arena.ts";
-import { HealthBars } from "./bars.ts";
+import { HeatPools } from "./heatPools.ts";
+import { barGrow, HealthBars } from "./bars.ts";
+import { NpcTags } from "./tags.ts";
 import { bossStore, type BossHud } from "./bossStore.ts";
 import { LightParticles } from "./fx.ts";
 import { buildModels, type ModelDef, type PartDef } from "./models.ts";
 import { moveEffectsAt, takeMoveEffect, type MoveEffect } from "./moveEffects.ts";
-import { PartBatcher } from "./parts.ts";
+import { PartBatcher, partDrawers } from "./parts.ts";
 import { TELEGRAPH_COLORS, Telegraphs } from "./telegraphs.ts";
 import { creepsHiddenByTown } from "./townCull.ts";
+import { showSubtitle } from "../../ui/subtitle.ts";
 
 interface Snap {
   t: number;
@@ -64,6 +68,8 @@ interface View {
   lastPos: THREE.Vector3;
   speed: number;
   walk: number;
+  /** Last afterimage puff (Granny Gust's dash, #2). */
+  trailAt?: number;
   roll: number;
   anim: number;
   animAt: number;
@@ -131,7 +137,6 @@ function prepare(model: ModelDef): PreparedModel {
 }
 
 /** NPC boss def ids → recorded voice-line ids. */
-const BOSS_AUDIO_ID: Record<string, BossId | undefined> = { tidewrath: "tidewrath", hollow_king: "hollowking", the_receiver: "receiver" };
 
 export class NpcRenderer implements ClientSystem {
   private readonly game: Game;
@@ -140,7 +145,11 @@ export class NpcRenderer implements ClientSystem {
   private readonly particles = new LightParticles();
   private readonly telegraphs: Telegraphs;
   private readonly bars = new HealthBars();
+  /** Level and name over each fought creature's bar (#73). */
+  private readonly tags = typeof document === "undefined" ? null : new NpcTags();
   private readonly arena: ArenaView | null;
+  /** Painted furnace light on the ground under the creatures whose model asks for it (the Kilnwright). */
+  private readonly pools = new HeatPools();
   private readonly models: PreparedModel[];
   private readonly views = new Map<string, View>();
   private readonly shots: Shot[] = [];
@@ -163,7 +172,7 @@ export class NpcRenderer implements ClientSystem {
     this.telegraphs = new Telegraphs(planet.terrain, planet.body.waterLevel, (id) => this.playerPos(id));
     this.arena = flags.has("noarena") ? null : new ArenaView(planet.terrain);
     this.particles.enabled = !flags.has("noparticles");
-    this.root.add(this.batch.group, this.particles.group, this.telegraphs.group, this.bars.group);
+    this.root.add(this.batch.group, this.particles.group, this.telegraphs.group, this.bars.group, this.pools.mesh);
     ctx.scene.add(this.root);
 
     const room = game.net.room!;
@@ -175,6 +184,10 @@ export class NpcRenderer implements ClientSystem {
     };
     on("npcAtk", (m: NpcAttackMsg) => this.onAttack(m));
     on("npcShot", (m: NpcShotMsg) => this.onShot(m));
+    // A named creature's line near you (Granny Gust, #2): a subtitle.
+    on("npcSay", (m: { name: string; line: string }) => {
+      if (typeof document !== "undefined") showSubtitle(m.name, m.line, 3200);
+    });
     on("npcFx", (m: { kind: StatusEffect["kind"]; ms: number; amount: number; set?: boolean }) => takeMoveEffect(this.effects, m, performance.now()));
     on("npcPull", (m: { x: number; y: number; z: number; speed: number; ms: number }) => this.pulls.push({ c: new THREE.Vector3(m.x, m.y, m.z), speed: m.speed, until: performance.now() + m.ms }));
     on("npcKill", (m: unknown) => window.dispatchEvent(new CustomEvent("fl:npcKill", { detail: m })));
@@ -295,9 +308,8 @@ export class NpcRenderer implements ClientSystem {
     if (m.type === "voice" && m.line) {
       this.bossVoice = { name: m.name ?? "", line: m.line, at: Date.now() };
       // Recorded line + subtitle (audio/bossLines.ts); the text picks which of the three it is.
-      const boss = BOSS_AUDIO_ID[m.boss];
-      const trigger = boss && (Object.keys(BOSS_LINES[boss]) as BossTrigger[]).find((t) => BOSS_LINES[boss][t] === m.line);
-      if (boss && trigger) void playBossLine(this.game.audio, boss, trigger);
+      const trigger = bossTrigger(m.boss, m.line);
+      if (trigger) playBossLine(this.game.audio, m.boss, trigger);
     }
     if (m.type === "defeat") this.bossDefeatedAt = now;
     if (m.type === "respawn" || m.type === "reset") this.bossDefeatedAt = 0;
@@ -318,7 +330,10 @@ export class NpcRenderer implements ClientSystem {
     const me = this.game.player.pos;
     const myId = this.game.net.room?.sessionId ?? "";
     this.batch.begin();
+    this.pools.begin();
     this.bars.begin();
+    this.tags?.begin();
+    const myLevel = this.game.hud.you?.level ?? 1;
     let boss: View | null = null;
     // Portus: inside the town walls (away from the gates, below the wall tops) the creeps outside
     // can't be seen, so none are drawn and the NPC batches stay hidden (townCull.ts).
@@ -342,7 +357,7 @@ export class NpcRenderer implements ClientSystem {
       if (!v.dyingAt && v.flags & NF.DEAD) {
         v.dyingAt = now;
         const big = v.def.family === "boss";
-        this.particles.burst(v.pos, v.pm.model.fx, big ? 260 : Math.min(140, 18 + Math.round(v.pm.height * v.def.radius * 14)), { pixels: v.pm.model.pixels, radius: Math.max(0.4, v.def.radius), height: v.pm.height, speed: big ? 4 : 2.4, life: big ? 1.8 : 1.1 });
+        if (v.anim !== NPC_ANIM.CARCASS) this.particles.burst(v.pos, v.pm.model.fx, big ? 260 : Math.min(140, 18 + Math.round(v.pm.height * v.def.radius * 14)), { pixels: v.pm.model.pixels, radius: Math.max(0.4, v.def.radius), height: v.pm.height, speed: big ? 4 : 2.4, life: big ? 1.8 : 1.1 });
       }
       v.dist = v.pos.distanceTo(me);
       const moved = v.pos.distanceTo(v.lastPos);
@@ -351,8 +366,14 @@ export class NpcRenderer implements ClientSystem {
       v.speed += (inst - v.speed) * Math.min(1, dt * 8);
       v.walk += moved * (v.pm.model.gait ?? 1.5);
       if (v.def.family === "boss" && !v.dyingAt) boss = v;
-      if (v.dist > 150 || hidden) continue;
+      // Granny Gust (#2) leaves pale afterimages when she runs faster than you can.
+      if (v.def.id === "granny_gust" && !v.dyingAt && v.speed > 8 && now - (v.trailAt ?? 0) > 60 && v.dist < 90) {
+        v.trailAt = now;
+        this.particles.burst(v.pos, 0xbfe6ff, 5, { radius: 0.35, height: 1.2, speed: 0.5, life: 0.55 });
+      }
+      if (v.dist > ECO.arrivalSightDistance || hidden) continue;
       this.drawView(v, now, dt);
+      if (v.pm.model.pool) this.pools.push(v.pos, v.up, v.pm.model.pool, this.scaleOf(v, now));
       // Health bar over NPCs being fought (bosses use the HUD bar).
       if (v.def.family !== "boss" && !v.dyingAt && !(v.flags & NF.SPAWNING)) {
         const fighting = now - v.hitAt < 6000 || ref.target === myId || ((v.flags & NF.AGGRO) !== 0 && v.dist < 25);
@@ -360,6 +381,7 @@ export class NpcRenderer implements ClientSystem {
           _v.copy(v.pos).addScaledVector(v.up, v.pm.height * this.scaleOf(v, now) + (v.def.hover ? 0 : 0.35) + 0.25);
           const w = Math.min(2.6, Math.max(0.8, v.def.radius * 1.8));
           this.bars.push(_v, ref.hp / Math.max(1, ref.maxHp), cam, w, v.def.temper === "hostile" || (v.flags & NF.AGGRO) !== 0);
+          this.tags?.push(id, _v2.copy(_v).addScaledVector(v.up, 0.18 * barGrow(_v.distanceTo(cam.position))), cam, v.dist, v.def.name, ref.level || 1, myLevel);
         }
       }
       // Ranged lock-on line (amber).
@@ -373,17 +395,21 @@ export class NpcRenderer implements ClientSystem {
     }
     this.drawShots(now);
     this.arena?.draw(this.batch, me, now);
+    if (!hidden) for (const d of partDrawers) d(this.batch, dt, now);
     this.batch.end();
+    this.pools.end();
     this.bars.end();
+    this.tags?.end();
     this.telegraphs.update(now);
     this.particles.update(dt);
     this.applyPulls(dt, now);
     this.applyEffects(now);
     this.updateBoss(boss, me, now);
-    (window as unknown as { __npc: unknown }).__npc = { views: this.views.size, draws: this.batch.drawCalls() + this.telegraphs.count + 4, decals: this.telegraphs.count };
+    (window as unknown as { __npc: unknown }).__npc = { views: this.views.size, draws: this.batch.drawCalls() + this.telegraphs.count + (this.pools.mesh.visible ? 1 : 0) + 4, decals: this.telegraphs.count };
   }
 
   private scaleOf(v: View, now: number): number {
+    if (v.anim === NPC_ANIM.CARCASS) return 1;
     if (v.dyingAt) return Math.max(0, 1 - (now - v.dyingAt) / 900);
     if (v.flags & NF.SPAWNING) return Math.min(1, Math.max(0.05, (now - v.born) / 1000));
     return 1;
@@ -443,7 +469,12 @@ export class NpcRenderer implements ClientSystem {
       lift -= pm.height * 0.12;
       pitch += 0.22;
     }
-    if (v.dyingAt) lift += (now - v.dyingAt) / 900;
+    const carcass = anim === NPC_ANIM.CARCASS;
+    if (carcass) {
+      const fall = Math.min(1, (now - v.animAt) / 330);
+      roll = 1.5 * Math.sin(fall * Math.PI / 2);
+      lift = v.def.radius * fall * 0.55;
+    } else if (v.dyingAt) lift += (now - v.dyingAt) / 900;
     _e.set(pitch, 0, roll);
     _q2.setFromEuler(_e);
     _q.multiply(_q2);
@@ -455,7 +486,7 @@ export class NpcRenderer implements ClientSystem {
     const sinceHit = now - v.hitAt;
     let flash = sinceHit < 130 ? 0.65 * (1 - sinceHit / 130) : 0;
     if (windup && v.teleColor === 3) flash = Math.max(flash, 0.35 + 0.35 * Math.sin(now / 45));
-    if (v.dyingAt) flash = Math.max(flash, Math.min(1, (now - v.dyingAt) / 500));
+    if (v.dyingAt && !carcass) flash = Math.max(flash, Math.min(1, (now - v.dyingAt) / 500));
     const glowBoost = windup ? 1.6 + 0.6 * wk : 1;
     const weakOpen = (v.flags & NF.WEAK_OPEN) !== 0;
     const evading = (v.flags & NF.EVADING) !== 0;
@@ -469,8 +500,12 @@ export class NpcRenderer implements ClientSystem {
     if (windup) armRaise = -1.7 * wk;
     else if (anim === NPC_ANIM.STRIKE) armRaise = 0.7 * Math.max(0, 1 - (now - v.animAt) / 350);
     else if (anim === NPC_ANIM.CHANNEL) armRaise = -1.2 + Math.sin(t * 6) * 0.15;
-    const headPitch = anim === NPC_ANIM.GRAZE ? 0.35 + 0.2 * Math.sin(t * 1.3) : anim === NPC_ANIM.HOWL ? -0.65 : windup && v.def.family !== "boss" ? 0.3 * wk : Math.sin(t * 1.7) * 0.04;
-    const jaw = windup ? 0.45 * wk : anim === NPC_ANIM.HOWL ? 0.5 : 0.04 + Math.sin(t * 3) * 0.03;
+    const headPitch = carcass ? 0
+      : anim === NPC_ANIM.GRAZE ? 0.35 + 0.2 * Math.sin(t * 1.3)
+      : anim === NPC_ANIM.HOWL ? -0.65
+      : windup && v.def.family !== "boss" ? 0.3 * wk
+      : Math.sin(t * 1.7) * 0.04;
+    const jaw = carcass ? 0 : windup ? 0.45 * wk : anim === NPC_ANIM.HOWL ? 0.5 : 0.04 + Math.sin(t * 3) * 0.03;
     const flap = model.style === "hover" ? Math.sin(t * 28) * 0.7 : windup ? 1.1 * wk : 0;
 
     for (const p of pm.parts) {
@@ -640,7 +675,9 @@ export class NpcRenderer implements ClientSystem {
     this.batch.dispose();
     this.particles.dispose();
     this.telegraphs.dispose();
+    this.pools.dispose();
     this.bars.dispose();
+    this.tags?.dispose();
     this.root.removeFromParent();
     this.views.clear();
     bossStore.set(null);

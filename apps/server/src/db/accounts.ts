@@ -2,6 +2,7 @@
 
 import { stmt, tx, type Db } from "./game-db.ts";
 import { displayNameProblem, type NameProblem } from "./names.ts";
+import { raceBoardsChanged } from "./raceTimes.ts";
 
 export interface Account {
   userId: string;
@@ -178,6 +179,7 @@ export function banUser(db: Db, input: BanInput): number {
       ensureAccount(db, userId, now);
       stmt(db, "UPDATE account SET banned_until = ? WHERE user_id = ?").run(input.until ?? Number.MAX_SAFE_INTEGER, userId);
     }
+    raceBoardsChanged(); // the banned leave the race boards
     return Number(r.lastInsertRowid);
   });
 }
@@ -187,12 +189,15 @@ export function unbanUser(db: Db, userId: string): number {
   return tx(db, () => {
     const n = stmt(db, "DELETE FROM ban WHERE user_id = ?").run(userId).changes;
     stmt(db, "UPDATE account SET banned_until = NULL WHERE user_id = ?").run(userId);
+    raceBoardsChanged();
     return n;
   });
 }
 
 export function liftBan(db: Db, banId: number): boolean {
-  return stmt(db, "DELETE FROM ban WHERE id = ?").run(banId).changes === 1;
+  const lifted = stmt(db, "DELETE FROM ban WHERE id = ?").run(banId).changes === 1;
+  if (lifted) raceBoardsChanged();
+  return lifted;
 }
 
 export function isBanned(db: Db, userId: string, now = Date.now()): boolean {

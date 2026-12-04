@@ -2,7 +2,7 @@
 // cosmetics agree with each other and with docs/content.md.
 
 import { describe, expect, it } from "vitest";
-import { BODIES, PLANET_IDS } from "../planet/bodies.ts";
+import { BODIES, BODY_IDS, PLANET_IDS } from "../planet/bodies.ts";
 import { padDirs } from "../planet/pads.ts";
 import { createTerrain } from "../planet/terrain.ts";
 import { COSMETIC_BY_ID, COSMETICS, isCosmetic, isEggItem, SHOP, SKIN_BY_ID, TROPHIES, itemName, sellValue, shopEntry, unitSellValue } from "./items.ts";
@@ -13,6 +13,7 @@ import { arcMetres, BOSS_LAIRS, MAIN_PAD, PLACE_BY_ID, PLACES, padName, placeDir
 import { EGGS, PLAQUES } from "./secrets.ts";
 import { NPC_AREAS, NPC_DEFS, PLANET_WILDS } from "./npcs.ts";
 import { WEAPON_BY_ID } from "./weapons.ts";
+import { wildSitesOn } from "./wildSites.ts";
 import { inReach, objectPos, WORLD_OBJECT_BY_ID, WORLD_OBJECTS } from "./world.ts";
 
 const unique = (xs: string[]) => new Set(xs).size === xs.length;
@@ -21,7 +22,15 @@ const itemExists = (id: string) => WEAPON_BY_ID.has(id) || COSMETIC_BY_ID.has(id
 describe("missions (content.md §5)", () => {
   it("keeps the 9 original guide missions first (ids by index), one hunt, find and reach per planet", () => {
     expect(MISSIONS.slice(0, 9).map((m) => m.id)).toEqual([...ERRAND_MISSIONS]);
-    expect(MISSIONS.map((m) => m.id)).toEqual([...ERRAND_MISSIONS, "A4", "H4", "T1", "T2", "T3"]);
+    expect(MISSIONS.map((m) => m.id)).toEqual([
+      ...ERRAND_MISSIONS, "A4", "H4", "T1", "T2", "T3", "L1",
+      // 2026-11-23, the writer's story (storyMissions.ts)
+      "P1", "P2", "P4", "AC1", "AC2", "AC3", "HM1", "HM2", "HM3", "LM1", "LM2", "LM3", "MR1", "MR2", "MR3", "MR4", "XW1", "XW2", "XW3", "XW5", "XW6",
+      // Scoria (D-planet-1)
+      "S1", "S2", "S3",
+      // 2026-12-01, the story on Scoria (storyMissions.ts SCORIA_STORY_MISSIONS)
+      "P3", "XW4", "XW7", "SC1", "SC2", "SC3", "SC4",
+    ]);
     expect(unique(MISSIONS.map((m) => m.id))).toBe(true);
     for (const body of PLANET_IDS) {
       const ms = MISSIONS.slice(0, 9).filter((m) => m.body === body);
@@ -30,7 +39,7 @@ describe("missions (content.md §5)", () => {
     }
   });
 
-  it("pays positive rewards: 10,280 XP and 1,630 coins for the nine, 14,940 XP and 2,395 coins with the 2026-11-12 five", () => {
+  it("pays positive rewards: 10,280 XP and 1,630 coins for the nine, 14,940 XP and 2,395 coins with the 2026-11-12 five, 15,590 XP and 2,505 coins with Lumen's, then the story's 21, Scoria's three and the story on Scoria's seven (29,230 XP and 9,005 coins in all; the story's XP a quarter of the script's or, early on, its farming floor, D-balance-11)", () => {
     for (const m of MISSIONS) {
       expect(m.reward.xp, m.id).toBeGreaterThan(0);
       expect(m.reward.coins, m.id).toBeGreaterThan(0);
@@ -39,8 +48,21 @@ describe("missions (content.md §5)", () => {
     const nine = MISSIONS.slice(0, 9);
     expect(nine.reduce((s, m) => s + m.reward.xp, 0)).toBe(10280);
     expect(nine.reduce((s, m) => s + m.reward.coins, 0)).toBe(1630);
-    expect(MISSIONS.reduce((s, m) => s + m.reward.xp, 0)).toBe(14940);
-    expect(MISSIONS.reduce((s, m) => s + m.reward.coins, 0)).toBe(2395);
+    expect(MISSIONS.slice(0, 14).reduce((s, m) => s + m.reward.xp, 0)).toBe(14940);
+    expect(MISSIONS.slice(0, 14).reduce((s, m) => s + m.reward.coins, 0)).toBe(2395);
+    expect(MISSIONS.slice(0, 15).reduce((s, m) => s + m.reward.xp, 0)).toBe(15590);
+    expect(MISSIONS.slice(0, 15).reduce((s, m) => s + m.reward.coins, 0)).toBe(2505);
+    // The story's 21 steps on the existing bodies (the script's coins; its XP × 0.25, or the farming floor where higher: D-balance-11).
+    expect(MISSIONS.slice(15, 36).reduce((s, m) => s + m.reward.xp, 0)).toBe(6555);
+    expect(MISSIONS.slice(15, 36).reduce((s, m) => s + m.reward.coins, 0)).toBe(3995);
+    // Scoria's three (D-planet-1).
+    expect(MISSIONS.slice(36, 39).reduce((s, m) => s + m.reward.xp, 0)).toBe(4050);
+    expect(MISSIONS.slice(36, 39).reduce((s, m) => s + m.reward.coins, 0)).toBe(630);
+    // The story on Scoria (2026-12-01): P3, XW4, XW7 and The Maker's Stamp (the script's coins; its XP × 0.25, D-balance-9; the floor raises none of them, D-balance-11).
+    expect(MISSIONS.slice(39).reduce((s, m) => s + m.reward.xp, 0)).toBe(3035);
+    expect(MISSIONS.slice(39).reduce((s, m) => s + m.reward.coins, 0)).toBe(1875);
+    expect(MISSIONS.reduce((s, m) => s + m.reward.xp, 0)).toBe(29230);
+    expect(MISSIONS.reduce((s, m) => s + m.reward.coins, 0)).toBe(9005);
   });
 
   it("gives the Three Gleams from Sela Marchbank in Portus: one trial per planet, each a different new type", () => {
@@ -73,8 +95,25 @@ describe("missions (content.md §5)", () => {
       if (!m.hunt) continue;
       const areas = NPC_AREAS.filter((a) => a.planet === m.body && (!m.hunt!.place || a.id === m.hunt!.place));
       expect(areas.length, `${m.id}: an NPC spawn area for ${m.hunt.place ?? m.body}`).toBeGreaterThan(0);
-      const spawnable = new Set([...areas.flatMap(kinds), ...(m.hunt.place ? [] : PLANET_WILDS[m.body].groups.flatMap((g) => g.members.map((x) => x.kind)))]);
-      for (const t of m.hunt.targets) expect(spawnable.has(t.npcKind), `${m.id}: ${t.npcKind} spawns in ${m.hunt.place ?? m.body}`).toBe(true);
+      // A hunt with no place counts kills anywhere on the body: its wilds and its wild sites' guardians and packs too.
+      const sites = m.hunt.place ? [] : wildSitesOn(m.body).flatMap((s) => [s.guardian.kind, ...s.pack.map((p) => p.kind)]);
+      const spawnable = new Set([...areas.flatMap(kinds), ...sites, ...(m.hunt.place ? [] : PLANET_WILDS[m.body].groups.flatMap((g) => g.members.map((x) => x.kind)))]);
+      for (const t of m.hunt.targets) {
+        if (t.place === undefined) {
+          expect(spawnable.has(t.npcKind), `${m.id}: ${t.npcKind} spawns in ${m.hunt.place ?? m.body}`).toBe(true);
+          continue;
+        }
+        // A target with its own place (or none: anywhere on the body) spawns there.
+        const own = NPC_AREAS.filter((a) => a.planet === m.body && (!t.place || a.id === t.place));
+        const anywhere = t.place ? [] : PLANET_WILDS[m.body].groups.flatMap((g) => g.members.map((x) => x.kind));
+        expect(new Set([...own.flatMap(kinds), ...anywhere]).has(t.npcKind), `${m.id}: ${t.npcKind} spawns in ${t.place ?? m.body}`).toBe(true);
+      }
+      // A hunt that leads to a wild site: the site is on the mission's body and one of its targets lives there.
+      if (m.hunt.site) {
+        const site = wildSitesOn(m.body).find((s) => s.id === m.hunt!.site);
+        expect(site, `${m.id}: site ${m.hunt.site} on ${m.body}`).toBeDefined();
+        expect(m.hunt.targets.some((t) => t.npcKind === site!.guardian.kind || site!.pack.some((p) => p.kind === t.npcKind))).toBe(true);
+      }
     }
   });
 
@@ -109,16 +148,16 @@ describe("missions (content.md §5)", () => {
 });
 
 describe("medals (content.md §7)", () => {
-  it("has 21 medals plus 12 hidden egg medals, unique ids and titles", () => {
-    expect(MEDALS).toHaveLength(33);
-    expect(MEDALS.filter((m) => !m.hidden)).toHaveLength(21);
+  it("has 23 medals plus 12 hidden egg medals, unique ids and titles", () => {
+    expect(MEDALS).toHaveLength(35);
+    expect(MEDALS.filter((m) => !m.hidden)).toHaveLength(23);
     expect(MEDALS.filter((m) => m.hidden)).toHaveLength(12);
     expect(unique(MEDALS.map((m) => m.id))).toBe(true);
     for (const m of MEDALS) {
       expect(m.title.length, m.id).toBeGreaterThan(0);
       expect(m.condition.length, m.id).toBeGreaterThan(0);
     }
-    expect(MEDALS.filter((m) => !m.hidden).map((m) => Number(m.ref))).toEqual(Array.from({ length: 21 }, (_, i) => i + 1));
+    expect(MEDALS.filter((m) => !m.hidden).map((m) => Number(m.ref))).toEqual(Array.from({ length: 23 }, (_, i) => i + 1));
   });
 });
 
@@ -139,7 +178,7 @@ describe("Easter eggs (content.md §6)", () => {
   });
 
   it("has one Hall of Firsts plaque per egg, per boss and for the Gleam Vault", () => {
-    expect(PLAQUES).toHaveLength(16);
+    expect(PLAQUES).toHaveLength(17); // + the Kilnwright (D-planet-5)
     expect(PLAQUES.at(-1)?.id).toBe(GLEAMS.firsts);
     expect(unique(PLAQUES.map((p) => p.id))).toBe(true);
   });
@@ -158,7 +197,7 @@ describe("places and world objects", () => {
 
   it("places objects on their own body at finite positions, with guides on every main pad", () => {
     expect(unique(WORLD_OBJECTS.map((o) => o.id))).toBe(true);
-    const terrains = new Map(PLANET_IDS.map((b) => [b, createTerrain(b)] as const));
+    const terrains = new Map(BODY_IDS.filter((b) => b !== "portus").map((b) => [b, createTerrain(b)] as const));
     for (const o of WORLD_OBJECTS) {
       expect(PLACE_BY_ID.get(o.place)?.body, o.id).toBe(o.body);
       if (o.body === "portus") continue;
@@ -167,7 +206,7 @@ describe("places and world objects", () => {
       expect(p.every(Number.isFinite), o.id).toBe(true);
       expect(inReach(p, p, Math.max(0.1, o.range))).toBe(true);
     }
-    for (const body of PLANET_IDS) {
+    for (const body of [...PLANET_IDS, "lumen"] as const) {
       const guide = WORLD_OBJECT_BY_ID.get(GUIDES[body].id)!;
       expect(guide.body).toBe(body);
       expect(arcMetres(placeDir(MAIN_PAD[body]), placeDir(guide.place), BODIES[body].radius)).toBeLessThan(12);

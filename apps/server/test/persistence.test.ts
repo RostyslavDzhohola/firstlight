@@ -44,6 +44,8 @@ import {
 } from "../src/db/index.ts";
 import { isOffensiveName, nameShapeProblem } from "../src/db/names.ts";
 import { MIGRATIONS } from "../src/db/schema.ts";
+import { bestRaceTime, recordRaceTime, topRaceTimes } from "../src/db/raceTimes.ts";
+import { markTestAccount } from "../src/db/testAccounts.ts";
 import { reserveOtpSend, releaseOtpSend } from "../src/db/otp-budget.ts";
 import { tempDir } from "./auth-helpers.ts";
 
@@ -234,6 +236,38 @@ describe("linking a guest to an account", () => {
     expect(linkAccounts(db, "g2", "acct").character).toBe("account");
     expect(loadCharacter(db, "acct")?.level).toBe(9);
     expect(loadCharacter(db, "g2")).toBeNull();
+  });
+
+  it("race bests follow the guest: the faster per course (the earlier on a tie), and a test or agent guest's never start to rank", () => {
+    ensureAccount(db, "acct");
+    ensureAccount(db, "runner");
+    recordRaceTime(db, "loop_a", "acct", "Keeper", 60_000, 10);
+    recordRaceTime(db, "loop_a", "runner", "Runner", 55_000, 20); // faster: the guest's
+    recordRaceTime(db, "loop_b", "acct", "Keeper", 40_000, 30);
+    recordRaceTime(db, "loop_b", "runner", "Runner", 45_000, 5); // slower: the account's
+    recordRaceTime(db, "loop_c", "acct", "Keeper", 50_000, 50);
+    recordRaceTime(db, "loop_c", "runner", "Runner", 50_000, 40); // a tie: the earlier
+    recordRaceTime(db, "loop_d", "runner", "Runner", 70_000, 60); // only the guest's
+    linkAccounts(db, "runner", "acct");
+    expect(topRaceTimes(db, "loop_a")).toEqual([{ name: "Runner", ms: 55_000, at: 20 }]);
+    expect(topRaceTimes(db, "loop_b")).toEqual([{ name: "Keeper", ms: 40_000, at: 30 }]);
+    expect(topRaceTimes(db, "loop_c")).toEqual([{ name: "Runner", ms: 50_000, at: 40 }]);
+    expect(topRaceTimes(db, "loop_d")).toEqual([{ name: "Runner", ms: 70_000, at: 60 }]);
+    expect(bestRaceTime(db, "loop_a", "runner")).toBeNull();
+    // A test guest saved into an older account: its time would start to rank there, so it goes.
+    ensureAccount(db, "tester");
+    markTestAccount(db, "tester", "test");
+    recordRaceTime(db, "loop_e", "tester", "T", 1_000, 70);
+    linkAccounts(db, "tester", "acct");
+    expect(bestRaceTime(db, "loop_e", "acct")).toBeNull();
+    expect(bestRaceTime(db, "loop_e", "tester")).toBeNull();
+    // Into a new account that keeps the flag: it follows, still off the board.
+    ensureAccount(db, "tester2");
+    markTestAccount(db, "tester2", "test");
+    recordRaceTime(db, "loop_e", "tester2", "T2", 2_000, 80);
+    linkAccounts(db, "tester2", "fresh", 90, { targetIsNew: true });
+    expect(bestRaceTime(db, "loop_e", "fresh")).toBe(2_000);
+    expect(topRaceTimes(db, "loop_e")).toEqual([]);
   });
 
   it("a banned guest stays banned after saving", () => {

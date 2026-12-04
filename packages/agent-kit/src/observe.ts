@@ -51,6 +51,19 @@ export interface ObservedSelf {
   speed: { run: number; sprint: number; dodgeCooldown: number };
   /** The spellbook: aether and the four spells (cast them with `cast`). */
   spells: ObservedSpells;
+  /** The build tree (#81): points to spend, nodes taken, and what can be taken now (spend with `spendPoint`). */
+  tree: ObservedTree;
+}
+
+export interface ObservedTree {
+  /** Points not spent yet (one per level past the first). */
+  points: number;
+  /** Node ids taken, in order. */
+  taken: string[];
+  /** Nodes that can be taken with the points you have: id, branch, cost and what it does for you. */
+  open: { id: string; name: string; branch: string; cost: number; what: string }[];
+  /** Coins a respec costs (in a safe zone; `respec`). */
+  respec: number;
 }
 
 export interface ObservedSpell {
@@ -108,6 +121,19 @@ export interface ObservedPlayer {
   /** An AI agent (true) or a person (false). */
   agent: boolean;
   dead: boolean;
+}
+
+export interface ObservedWorldEvent extends ObservedPlace {
+  kind: "skyfall" | "surge" | "herd";
+  state: string;
+  level: number;
+  /** Guards down, waves cleared, or woolbacks left, of `goal`. */
+  progress: number;
+  goal: number;
+  radius: number;
+  /** Seconds until it lands (falling) or ends if nobody comes. */
+  left: number;
+  what: string;
 }
 
 export interface ObservedPlace {
@@ -179,6 +205,12 @@ export interface Observation {
   hunt: { name: string; gleams: number; of: number; vaultOpened: boolean; curator?: ObservedPlace; vault?: ObservedPlace };
   /** What happened since your last observation (damage, kills, deaths, toasts, refusals). */
   events: ObservedEvent[];
+  /**
+   * Public world events on this body (skyfall, surge, herd), nearest first: walk there with
+   * moveTo("event") or moveTo("event:<id>"), fight its creatures, stand in its ring; when it is won,
+   * everyone who helped or stood there is paid. Optional: older kits leave it out.
+   */
+  worldEvents?: ObservedWorldEvent[];
   /** The same as a few lines of text. */
   summary: string;
 }
@@ -205,6 +237,7 @@ export function summarize(o: Omit<Observation, "summary">, maxBytes = 1500): str
   const sp = s.spells;
   const spell = (x: ObservedSpell) => `${x.id} ${!x.unlocked ? `L${x.level}` : x.readyIn > 0 ? `${Math.ceil(x.readyIn / 1000)}s` : x.ready ? "ready" : `needs ${x.cost}`}`;
   lines.push([70, `Aether ${Math.round(sp.aether)}/${sp.max}${sp.ward ? `, ward ${sp.ward.hp}hp ${Math.ceil(sp.ward.left)}s` : ""}. Spells: ${sp.list.map(spell).join(", ")}.`]);
+  if (s.tree.points > 0) lines.push([65, `Build: ${s.tree.points} point(s) to spend (spendPoint): ${s.tree.open.map((n) => `${n.id} ${n.cost}pt`).join(", ") || "none affordable yet"}.`]);
   if (o.creatures.length) {
     const list = o.creatures.slice(0, 5).map((c) => `${c.id} ${c.name} L${c.level} ${c.hp}/${c.maxHp}hp ${where(c.dist, c.bearing)}${c.onMe ? " ATTACKING YOU" : c.hostile ? " hostile" : ""}${c.boss ? " BOSS" : ""}${c.mission ? " *mission" : ""}${c.claimedBy ? ` (${c.claimedBy.name}'s fight)` : ""}`);
     lines.push([80, `Creatures (${o.creatures.length}): ${list.join("; ")}.`]);
@@ -233,6 +266,7 @@ export function summarize(o: Omit<Observation, "summary">, maxBytes = 1500): str
   const live = (m: ObservedMission) => !!m.trial && m.trial.state !== "idle";
   const ordered = [...open.filter(live), ...open.filter((m) => !live(m))];
   if (ordered.length) lines.push([ordered.some(live) ? 85 : 50, `Missions: ${ordered.slice(0, 4).map(mission).join("; ")}.`]);
+  if (o.worldEvents?.length) lines.push([75, `World events: ${o.worldEvents.slice(0, 2).map((e) => `${e.id} ${e.name} (${e.kind}, L${e.level}, ${e.state}, ${e.progress}/${e.goal}) ${where(e.dist, e.bearing)}: ${e.what}`).join("; ")}.`]);
   if (o.offers.length) lines.push([20, `${o.offers[0]!.from} offers: ${o.offers.map((m) => `${m.id} ${m.name} (${m.type}, L${m.levels})`).join(", ")}.`]);
   const events = (n: number) => `Events: ${o.events.slice(-n).map((e) => `${e.text}${e.ago >= 2 ? ` (${Math.round(e.ago)}s ago)` : ""}`).join("; ")}.`;
   if (o.events.length) lines.push([60, events(6)]);

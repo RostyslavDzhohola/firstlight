@@ -125,6 +125,19 @@ describe("protocol drift (F12 nit)", () => {
     await waitFor(() => pongs.n > 0);
   });
 
+  it("a message type this body doesn't handle is dropped, not a disconnect (Portus has no world events)", async () => {
+    const r = await join("wanderer");
+    let closed = 0;
+    r.onLeave((c) => (closed = c));
+    r.send("worldEventSync", {});
+    r.send("noSuchMessage", { x: 1 });
+    await sleep(400);
+    expect(closed).toBe(0);
+    const pongs = count(r, "pong");
+    r.send("ping", { t: 1 });
+    await waitFor(() => pongs.n > 0);
+  });
+
   it("a client that keeps sending garbage is disconnected", async () => {
     const r = await join("garbler");
     let closed = 0;

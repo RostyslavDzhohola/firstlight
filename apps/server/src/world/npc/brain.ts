@@ -5,27 +5,32 @@
 // Cantors raising Bonewalkers, and the two egg NPCs (Golden Hopbit E3, Ticket #000 E9).
 
 import { NF, NPC_ANIM, NPC_INDEX, NPC_RULES } from "@firstlight/shared/content/npcs";
+import { ECO, ECO_PREDATOR } from "@firstlight/shared/content/ecology";
 import { PF } from "@firstlight/shared/net/schema";
 import { actorPos, npcSpeedFactor, type PlayerActor } from "../actors.ts";
 import type { V3 } from "../geometry.ts";
 import { cancelAttack, canSee, chest, groundOnly, isMelee, leapLanding, leapStopped, meleeHeightTol, startAttack, updateAttack } from "./attacks.ts";
 import type { NpcSystem } from "./NpcSystem.ts";
+import { GRANNY_ID, grannyThink } from "./granny.ts";
 import { MODE, type Npc } from "./npc.ts";
 import { feetHeight, natureBlocks, natureNear, nearSafeRing, npcBody, slideAngle, step, type SafeAvoid } from "./steer.ts";
 import { NPC_TUNING, emitNpcEvent } from "./tuning.ts";
-import { add, cross, dist, dot, flatDist, len, normalize, rotateAboutUp, stableTangentAt, sub, tangentDir, tangentize, up } from "./vec.ts";
+import { add, cross, dist, dist2, dot, flatDist, len, normalize, rotateAboutUp, stableTangentAt, sub, tangentDir, tangentize, up } from "./vec.ts";
 
 /** A wander walk ends after this long even short of its goal (a building in the way, D44). */
 const WANDER_MS = 30_000;
 /** A walk home (RETURN) that hasn't arrived after this long puts the NPC home (D44). */
 const RETURN_MS = 30_000;
+const EVADE_MS = 20_000;
+const RETURN_SPEED = 1.3;
 
 export function think(sys: NpcSystem, n: Npc, now: number, dt: number) {
   if (n.dead) return;
   if (n.mode === MODE.SPAWN) {
     if (now >= n.modeUntil) {
       n.state.flags &= ~(NF.SPAWNING | NF.INVULN);
-      sys.setMode(n, MODE.IDLE, now, now + 500);
+      // A food-chain group walking back in (#15) heads for its home ground; everyone else idles.
+      sys.setMode(n, n.goal ? MODE.WANDER : MODE.IDLE, now, now + 500);
       sys.setAnim(n, NPC_ANIM.IDLE);
     }
     return;
@@ -34,6 +39,8 @@ export function think(sys: NpcSystem, n: Npc, now: number, dt: number) {
     updateAttack(sys, n, now, dt);
     return;
   }
+  if (n.hunt) return hunt(sys, n, now, dt);
+  if (n.def.id === GRANNY_ID) return grannyThink(sys, n, now, dt);
   if (n.def.id === "golden_hopbit") return golden(sys, n, now, dt);
   if (n.def.id === "ticket_000") return ticket(sys, n, now, dt);
   switch (n.mode) {
@@ -71,6 +78,110 @@ export function think(sys: NpcSystem, n: Npc, now: number, dt: number) {
   }
 }
 
+// ------------------------------------------------------------------------------------ the food chain (#15)
+
+/** A hungry pack picks the nearest eligible prey it can see. Players still take priority. */
+export function startHunts(sys: NpcSystem, now: number, sdt: number, random = Math.random) {
+  const eco = sys.eco;
+  if (!eco) return;
+  const chance = sdt / ECO.huntEverySeconds;
+  let preyGrid: Map<string, Npc[]> | undefined;
+  const searched = new Set<number>();
+  const size = ECO.huntRadius;
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+  for (const n of sys.npcs.values()) {
+    if (!n.point || searched.has(n.point.id) || eco.groups.get(n.point.id)?.species !== ECO_PREDATOR ||
+        !readyToHunt(n, now) || random() >= chance) continue;
+    searched.add(n.point.id);
+    if (!preyGrid) {
+      preyGrid = new Map();
+      for (const prey of sys.npcs.values()) {
+        const group = prey.point && eco.groups.get(prey.point.id);
+        if (!group || group.species === ECO_PREDATOR || prey.dead || prey.mode === MODE.SPAWN || prey.target || prey.attack) continue;
+        const at = key(Math.floor(prey.pos[0] / size), Math.floor(prey.pos[1] / size), Math.floor(prey.pos[2] / size));
+        const bucket = preyGrid.get(at);
+        if (bucket) bucket.push(prey);
+        else preyGrid.set(at, [prey]);
+      }
+    }
+
+    const x = Math.floor(n.pos[0] / size), y = Math.floor(n.pos[1] / size), z = Math.floor(n.pos[2] / size);
+    const candidates: { prey: Npc; distance: number }[] = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      const bucket = preyGrid.get(key(x + dx, y + dy, z + dz));
+      if (!bucket) continue;
+      for (const prey of bucket) {
+        const distance = dist2(n.pos, prey.pos);
+        if (distance < size * size) candidates.push({ prey, distance });
+      }
+    }
+    candidates.sort((a, b) => a.distance - b.distance);
+    const from = chest(n.pos, n.height * 0.8);
+    const best = candidates.find(({ prey }) => canSee(sys, from, chest(prey.pos, prey.height * 0.65)))?.prey;
+    if (!best) continue;
+    const howlUntil = now + (n.def.howl ?? 0) * 1000;
+    for (const wolf of sys.wildlifePack(n)) {
+      if (!wolf || !readyToHunt(wolf, now)) continue;
+      wolf.hunt = { prey: best.id, until: howlUntil + ECO.huntSeconds * 1000 };
+      wolf.goal = null;
+      sys.setMode(wolf, MODE.HOWL, now, howlUntil);
+      sys.setAnim(wolf, wolf === n ? NPC_ANIM.HOWL : NPC_ANIM.IDLE);
+    }
+  }
+}
+
+function readyToHunt(n: Npc, now: number): boolean {
+  return !n.dead && !n.hunt && !n.target && !n.attack && now >= (n.fedUntil ?? 0) &&
+    (n.mode === MODE.IDLE || n.mode === MODE.WANDER);
+}
+
+function hunt(sys: NpcSystem, n: Npc, now: number, dt: number) {
+  const h = n.hunt!;
+  // Someone set a target on it (a hit from outside its sight cone): the fight, from the next think.
+  if (n.target) {
+    n.hunt = null;
+    return;
+  }
+  // A player in sight comes first: the hunt is dropped for the fight.
+  if (now >= n.nextThink) {
+    n.nextThink = now + 250;
+    const p = perceive(sys, n, now);
+    if (p) {
+      aggro(sys, n, p, now, true);
+      return;
+    }
+  }
+  const prey = sys.npcs.get(h.prey);
+  if (!prey || prey.dead || now > h.until) {
+    n.hunt = null;
+    beginReturn(sys, n, MODE.RETURN, now);
+    return;
+  }
+  if (n.mode === MODE.HOWL) {
+    const facing = tangentDir(n.pos, prey.pos);
+    if (dot(facing, facing) > 0.5) n.facing = facing;
+    if (now < n.modeUntil) return;
+    sys.setMode(n, MODE.CHASE, now);
+    sys.setAnim(n, NPC_ANIM.RUN);
+  }
+  const d = dist(n.pos, prey.pos);
+  if (d <= n.radius + prey.radius + 0.9 &&
+      canSee(sys, chest(n.pos, n.height * 0.8), chest(prey.pos, prey.height * 0.65))) {
+    sys.predatorKill(prey, n);
+    for (const wolf of sys.wildlifePack(n)) {
+      if (!wolf || wolf.dead || wolf.hunt?.prey !== prey.id) continue;
+      wolf.hunt = null;
+      wolf.fedUntil = now + ECO.feedSeconds * 1000;
+      sys.setMode(wolf, MODE.IDLE, now, wolf.fedUntil);
+      sys.setAnim(wolf, NPC_ANIM.GRAZE);
+    }
+    return;
+  }
+  // The prey bolts when the pack is close (it has its own head start).
+  if (d < ECO.preyFleeRadius && prey.mode !== MODE.FLEE && !prey.target && !prey.attack) startFlee(sys, prey, n.pos, now, 4000);
+  moveTo(sys, n, prey.pos, n.def.runSpeed, dt, 0.3);
+}
+
 // ------------------------------------------------------------------------------------ calm
 
 function calm(sys: NpcSystem, n: Npc, now: number, dt: number) {
@@ -85,14 +196,16 @@ function calm(sys: NpcSystem, n: Npc, now: number, dt: number) {
   }
   if (n.mode === MODE.WANDER && n.goal) {
     sys.setAnim(n, NPC_ANIM.WALK);
-    // A walk a building holds up ends after WANDER_MS (D44); elsewhere goals are reached well before.
-    if (moveTo(sys, n, n.goal, def.speed, dt) || now - n.modeAt > WANDER_MS) {
+    const trail = n.goal === n.home && n.modeUntil > 0;
+    const deadline = trail ? n.modeUntil : n.modeAt + WANDER_MS;
+    if (moveTo(sys, n, n.goal, def.speed, dt, 1, true, trail) || now > deadline) {
       n.goal = null;
       sys.setMode(n, MODE.IDLE, now, now + 2000 + Math.random() * 4000);
     }
     return;
   }
-  sys.setAnim(n, def.family === "woolback" || def.family === "beast" ? NPC_ANIM.GRAZE : NPC_ANIM.IDLE);
+  sys.setAnim(n, def.family === "woolback" || def.family === "beast" || now < (n.fedUntil ?? 0) ||
+    (def.id === "hopbit" && n.point && sys.eco?.groups.has(n.point.id)) ? NPC_ANIM.GRAZE : NPC_ANIM.IDLE);
   if (now >= n.modeUntil) {
     if (n.roam > 0 && Math.random() < 0.6) {
       const ang = Math.random() * 360;
@@ -163,14 +276,17 @@ export function aggro(sys: NpcSystem, n: Npc, p: PlayerActor, now: number, share
       return;
     }
   }
-  const calmBefore = n.mode === MODE.IDLE || n.mode === MODE.WANDER || n.mode === MODE.RETURN || n.mode === MODE.FLEE;
+  const calmBefore = !!n.hunt || n.mode === MODE.IDLE || n.mode === MODE.WANDER || n.mode === MODE.RETURN || n.mode === MODE.FLEE;
+  // A hunter hit (or called) by a player drops its prey for the fight: hunt() only looks ahead.
+  n.hunt = null;
   n.target = p;
   n.lastSeenAt = now;
   n.lastLosAt = now;
   n.unreachSince = n.unreachBy?.id === p.id ? n.unreachBy.since : undefined;
   n.state.flags |= NF.AGGRO;
   if (calmBefore) {
-    n.anchor = n.roam > 30 ? [n.pos[0], n.pos[1], n.pos[2]] : n.home;
+    const onTrail = isWildlife(sys, n) && (n.goal === n.home || dist2(n.pos, n.home) > (NPC_TUNING.leash / 2) ** 2);
+    n.anchor = n.roam > 30 || onTrail ? [...n.pos] : n.home;
     if (n.def.howl && !n.howled) {
       n.howled = true;
       sys.setMode(n, MODE.HOWL, now, now + n.def.howl * 1000);
@@ -185,6 +301,13 @@ export function aggro(sys: NpcSystem, n: Npc, p: PlayerActor, now: number, share
   for (const m of sys.mates(n)) {
     if (m.target || m.def.temper === "critter" || m.def.temper === "passive") continue;
     if (dist(m.pos, n.pos) <= NPC_RULES.shareTargetRadius) aggro(sys, m, p, now, false);
+  }
+  // A swarm (Slaglings, D-planet-1): every one of its kind within reach joins in, pack or not.
+  if (n.def.swarm) {
+    for (const m of sys.npcs.values()) {
+      if (m === n || m.target || m.dead || m.def.id !== n.def.id) continue;
+      if (dist(m.pos, n.pos) <= n.def.swarm) aggro(sys, m, p, now, false);
+    }
   }
 }
 
@@ -392,7 +515,7 @@ function drop(sys: NpcSystem, n: Npc, now: number) {
   n.target = null;
   sys.releaseToken(n);
   n.state.flags &= ~NF.AGGRO;
-  if (dist(n.pos, n.home) > 3) sys.setMode(n, MODE.RETURN, now);
+  if (dist(n.pos, n.home) > 3) beginReturn(sys, n, MODE.RETURN, now);
   else sys.setMode(n, MODE.IDLE, now, now + 1500);
 }
 
@@ -404,22 +527,45 @@ export function startEvade(sys: NpcSystem, n: Npc, now: number) {
   sys.releaseToken(n);
   n.damage.clear();
   n.state.flags = (n.state.flags | NF.EVADING | NF.INVULN) & ~(NF.AGGRO | NF.TELEGRAPH | NF.STUNNED);
-  sys.setMode(n, MODE.EVADE, now);
+  beginReturn(sys, n, MODE.EVADE, now);
   sys.setAnim(n, NPC_ANIM.EVADE);
+}
+
+function isWildlife(sys: NpcSystem, n: Npc): boolean {
+  return n.point !== null && !!sys.eco?.groups.has(n.point.id);
+}
+
+function beginReturn(sys: NpcSystem, n: Npc, mode: typeof MODE.RETURN | typeof MODE.EVADE, now: number) {
+  const evade = mode === MODE.EVADE;
+  const base = evade ? EVADE_MS : RETURN_MS;
+  const speed = evade ? n.def.runSpeed * NPC_RULES.evadeSpeedMult : n.def.speed * RETURN_SPEED;
+  // A trail can stretch hundreds of metres. Allow for steering and time spent slowed.
+  const travel = isWildlife(sys, n) ? 5000 + 1500 * dist(n.pos, n.home) / speed : 0;
+  sys.setMode(n, mode, now, now + Math.max(base, travel));
+}
+
+function finishReturn(sys: NpcSystem, n: Npc, now: number, arrived: boolean) {
+  n.howled = false;
+  n.anchor = n.home;
+  if (!arrived && isWildlife(sys, n)) {
+    // Resume a visible trail on foot after a blocked return, without keeping evade immunity.
+    sys.walkWildlifeHome(n, now);
+    return;
+  }
+  if (!arrived) n.pos = [...n.home];
+  n.goal = null;
+  sys.setMode(n, MODE.IDLE, now, now + 1500);
+  sys.setAnim(n, NPC_ANIM.IDLE);
 }
 
 function evade(sys: NpcSystem, n: Npc, now: number, dt: number) {
   const arrived = moveTo(sys, n, n.home, n.def.runSpeed * NPC_RULES.evadeSpeedMult, dt, 1.5);
-  if (arrived || now - n.modeAt > 20_000) {
-    if (!arrived) n.pos = [n.home[0], n.home[1], n.home[2]];
+  if (arrived || now > (n.modeUntil || n.modeAt + EVADE_MS)) {
     n.state.hp = n.state.maxHp;
     n.shieldHp = n.shieldMax;
     if (n.shieldMax > 0) n.state.flags = (n.state.flags | NF.SHIELD) & ~NF.SHIELD_CRACKED;
     n.state.flags &= ~(NF.EVADING | NF.INVULN);
-    n.howled = false;
-    n.anchor = n.home;
-    sys.setMode(n, MODE.IDLE, now, now + 1500);
-    sys.setAnim(n, NPC_ANIM.IDLE);
+    finishReturn(sys, n, now, arrived);
   }
 }
 
@@ -430,13 +576,8 @@ function goHome(sys: NpcSystem, n: Npc, now: number, dt: number) {
     if (p) return aggro(sys, n, p, now, true);
   }
   sys.setAnim(n, NPC_ANIM.WALK);
-  const arrived = moveTo(sys, n, n.home, n.def.speed * 1.3, dt, 1.5);
-  // Held up (by a building, D44) for RETURN_MS: put home, as evade does after 20 s.
-  if (arrived || now - n.modeAt > RETURN_MS) {
-    if (!arrived) n.pos = [n.home[0], n.home[1], n.home[2]];
-    n.howled = false;
-    sys.setMode(n, MODE.IDLE, now, now + 1500);
-  }
+  const arrived = moveTo(sys, n, n.home, n.def.speed * RETURN_SPEED, dt, 1.5);
+  if (arrived || now > (n.modeUntil || n.modeAt + RETURN_MS)) finishReturn(sys, n, now, arrived);
 }
 
 // ------------------------------------------------------------------------------------ fleeing
@@ -475,7 +616,7 @@ function flee(sys: NpcSystem, n: Npc, now: number, dt: number) {
     sys.setMode(n, MODE.CHASE, now);
     return;
   }
-  sys.setMode(n, MODE.RETURN, now);
+  beginReturn(sys, n, MODE.RETURN, now);
 }
 
 // ------------------------------------------------------------------------------------ reactions
@@ -625,7 +766,7 @@ function quantize(n: Npc, d: V3): V3 {
 }
 
 /** Move along a tangent direction with separation from neighbours. Returns false if blocked. */
-export function moveDir(sys: NpcSystem, n: Npc, dir: V3, speed: number, dt: number, anim: number, avoidSafe: SafeAvoid = true): boolean {
+export function moveDir(sys: NpcSystem, n: Npc, dir: V3, speed: number, dt: number, anim: number, avoidSafe: SafeAvoid = true, trail = false): boolean {
   if (dot(dir, dir) < 0.5 || speed <= 0) return false;
   let d = dir;
   const nb = sys.neighbours(n, n.radius + 1.4);
@@ -639,7 +780,7 @@ export function moveDir(sys: NpcSystem, n: Npc, dir: V3, speed: number, dt: numb
     }
     if (push[0] || push[1] || push[2]) d = normalize(add(d, tangentize(n.pos, push), 1.2));
   }
-  if (n.def.gridMove) {
+  if (n.def.gridMove && !trail) {
     d = quantize(n, d);
     n.facing = d;
   }
@@ -657,12 +798,12 @@ export function moveDir(sys: NpcSystem, n: Npc, dir: V3, speed: number, dt: numb
 }
 
 /** Walk toward a point; true when within `within` metres (or stuck right next to it). */
-function moveTo(sys: NpcSystem, n: Npc, goal: V3, speed: number, dt: number, within = 1, avoidSafe: SafeAvoid = true): boolean {
+function moveTo(sys: NpcSystem, n: Npc, goal: V3, speed: number, dt: number, within = 1, avoidSafe: SafeAvoid = true, trail = false): boolean {
   const d = flatDist(n.pos, goal);
   if (d <= within) return true;
   const dir = tangentDir(n.pos, goal);
   if (dot(dir, dir) < 0.5) return true;
-  if (!n.def.gridMove) n.facing = dir;
-  const ok = moveDir(sys, n, dir, Math.min(speed, d / Math.max(dt, 1e-3)), dt, speed > n.def.speed * 1.2 ? NPC_ANIM.RUN : NPC_ANIM.WALK, avoidSafe);
+  if (!n.def.gridMove || trail) n.facing = dir;
+  const ok = moveDir(sys, n, dir, Math.min(speed, d / Math.max(dt, 1e-3)), dt, speed > n.def.speed * 1.2 ? NPC_ANIM.RUN : NPC_ANIM.WALK, avoidSafe, trail);
   return !ok && d < 3;
 }

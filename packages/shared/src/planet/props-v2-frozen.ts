@@ -102,6 +102,19 @@ export const PROP_STYLES: Record<BodyId, PropRule[]> = {
     { kind: "rock", every: 3, chance: 0.08, minFlat: 0.76, minH: 0.2, maxH: 999, scale: [0.6, 1.5] },
     { kind: "boulder", every: 5, chance: 0.09, minFlat: 0.78, minH: 0.5, maxH: 999, scale: [0.7, 1.5] },
   ],
+  // Lumen: bare regolith, rocks and boulders only (heights are above its far-down water level).
+  lumen: [
+    { kind: "rock", every: 3, chance: 0.1, minFlat: 0.76, minH: 50, maxH: 999, scale: [0.6, 1.5] },
+    { kind: "boulder", every: 6, chance: 0.1, minFlat: 0.78, minH: 50, maxH: 999, scale: [0.7, 1.6] },
+  ],
+  // Scoria (D-planet-1): petrified trees in ash-grey stands, obsidian spires, basalt boulders and rocks,
+  // all kept a metre clear of its lava (heights are above the lava level).
+  scoria: [
+    { kind: "deadtree", every: 4, chance: 0.3, maskScale: 140, maskMin: 0.05, minFlat: 0.82, minH: 1, maxH: 120, scale: [0.8, 1.4] },
+    { kind: "spire", every: 9, chance: 0.28, maskScale: 200, maskMin: 0.1, minFlat: 0.8, minH: 1.5, maxH: 999, scale: [0.6, 1.4] },
+    { kind: "rock", every: 3, chance: 0.1, minFlat: 0.76, minH: 1, maxH: 999, scale: [0.6, 1.5] },
+    { kind: "boulder", every: 5, chance: 0.1, minFlat: 0.78, minH: 1, maxH: 999, scale: [0.7, 1.6] },
+  ],
 };
 
 export interface PropInstance {

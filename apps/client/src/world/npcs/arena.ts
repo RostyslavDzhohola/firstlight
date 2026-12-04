@@ -90,6 +90,17 @@ export class ArenaView {
         case "container":
           this.place(batch, "box", "std", pos, pu, axis, [2.4, cv.height, 6.0], cv.height / 2, [0xa8452c, 0x2f7f86, 0xd9d2c3, 0x5a6b3a][cv.id % 4]!);
           break;
+        case "ingot":
+          // A stack of cooling ingots: iron bars criss-crossed, their ends still glowing.
+          for (let k = 0; k < 4; k++) this.place(batch, "box", "metal", pos, pu, k % 2 ? axis : side, [cv.radius * 2, 0.42, cv.radius * 0.9], 0.21 + k * 0.44, 0x5a524c);
+          this.place(batch, "box", "glow", pos, pu, axis, [cv.radius * 2.04, 0.08, cv.radius * 0.5], cv.height - 0.1, col.setHex(0xff6a1a).multiplyScalar(2.2));
+          break;
+        case "pylon":
+          // A slag pylon holding up a cooled basalt mould, a glowing band round its waist.
+          this.place(batch, "cyl", "std", pos, pu, axis, [cv.radius * 2, cv.height, cv.radius * 2], cv.height / 2, 0x4a403a);
+          this.place(batch, "box", "std", pos, pu, axis, [cv.radius * 3.4, 1.4, cv.radius * 3.4], cv.height, 0x2c2624);
+          this.place(batch, "cyl", "glow", pos, pu, axis, [cv.radius * 2.1, 0.3, cv.radius * 2.1], cv.height * 0.55, col.setHex(0xff6a1a).multiplyScalar(2.6));
+          break;
         case "crane":
           this.place(batch, "box", "metal", pos, pu, axis, [cv.radius * 2, cv.height, cv.radius * 2], cv.height / 2, 0xd9a23a);
           break;

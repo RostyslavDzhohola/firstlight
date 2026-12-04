@@ -7,7 +7,7 @@ import { PIXEL_BUDGET, wantsOrrery } from "./orrery.ts";
 const W = 1440, H = 900;
 const online = (n: Partial<Record<string, [number, string[]]>> = {}): HomeOnline => {
   const b = (id: string) => ({ players: n[id]?.[0] ?? 0, names: n[id]?.[1] ?? [] });
-  return { total: Object.values(n).reduce((s, v) => s + (v?.[0] ?? 0), 0), bodies: { portus: b("portus"), arcadia: b("arcadia"), hollowmere: b("hollowmere"), meridian: b("meridian") } };
+  return { total: Object.values(n).reduce((s, v) => s + (v?.[0] ?? 0), 0), bodies: { portus: b("portus"), arcadia: b("arcadia"), hollowmere: b("hollowmere"), meridian: b("meridian"), lumen: b("lumen"), scoria: b("scoria") } };
 };
 const me = (body: string | null, guest = true): MeInfo => ({ name: "Wanderer-4410", displayName: null, guest, titleMedal: null, character: body ? { level: 3, xp: 0, coins: 0, starter: 0, palette: 0, body } : null, medals: [], pads: [] });
 
@@ -108,6 +108,8 @@ describe("the plate beside the front world", () => {
     expect(orreryPlate("hollowmere", null, m).action).toEqual({ kind: "dive", label: "Continue as Wanderer-4410 · level 3" });
     expect(orreryPlate("arcadia", null, m).action).toMatchObject({ kind: "route", go: "hollowmere", goLabel: "Turn to Hollowmere" });
     expect(enterBody(me("somewhere-new"))).toBe("portus");
+    expect(enterBody(me("scoria"))).toBe("scoria"); // every world on the orrery, Scoria included
+    for (const o of ORRERY_BODIES) expect(enterBody(me(o.id))).toBe(o.id);
   });
 
   it("says who is there now, three names and the rest counted", () => {

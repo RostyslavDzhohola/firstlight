@@ -25,6 +25,13 @@ export interface ShotSource {
 /** Render, grab the canvas synchronously, and stamp the frame. Returns the PNG. */
 export async function captureShot(src: ShotSource, info: ShotInfo): Promise<{ blob: Blob; blank: boolean }> {
   const c = src.canvas;
+  let drawn = false;
+  try {
+    src.render();
+    drawn = true;
+  } catch (err) {
+    console.warn("screenshot capture failed", err);
+  }
   const scale = Math.min(1, MAX_WIDTH / Math.max(1, c.width));
   const out = document.createElement("canvas");
   out.width = Math.max(2, Math.round(c.width * scale));
@@ -34,9 +41,10 @@ export async function captureShot(src: ShotSource, info: ShotInfo): Promise<{ bl
   g.fillRect(0, 0, out.width, out.height);
   let blank = true;
   try {
-    src.render();
-    g.drawImage(c, 0, 0, out.width, out.height);
-    blank = isBlank(g, out.width, out.height);
+    if (drawn) {
+      g.drawImage(c, 0, 0, out.width, out.height);
+      blank = isBlank(g, out.width, out.height);
+    }
   } catch (err) {
     console.warn("screenshot capture failed", err);
   }

@@ -5,6 +5,7 @@
 import { CHUNK_QUADS, gridDir, hash01, hash4, nearSafeZone, padDirs, tangentFrame, type Face, type Terrain } from "@firstlight/shared";
 import { siteCoords, siteDir, townDir } from "@firstlight/shared/planet/townFrame";
 import { outpostAnchor } from "@firstlight/shared/planet/sites";
+import { wildSitePlacements } from "@firstlight/shared/planet/wildSites";
 import { OUTPOSTS, type OutpostBody } from "@firstlight/shared/content/padOutposts";
 import { OUTPOST_GROUND_HALF, outpostGroundDistance } from "@firstlight/shared/planet/outpostGround";
 import { resolveAreaDir, stableTangent, walk, type ArenaLayout } from "@firstlight/shared/content/arenas";
@@ -14,6 +15,8 @@ import {
 } from "@firstlight/shared/content/npcs";
 import type { V3 } from "../geometry.ts";
 import { cross } from "./vec.ts";
+import { ecoSpeciesOf } from "./ecology.ts";
+import { ECO } from "@firstlight/shared/content/ecology";
 
 export interface SpawnMember {
   def: number;
@@ -36,13 +39,15 @@ export interface SpawnPoint {
   respawnSec: number;
   roam: number;
   chest?: CampChest;
+  /** Fixed arrivals and the first Arcadia encounter keep their prescribed pack sizes. */
+  fixed?: boolean;
   /** Member index whose death opens the chest. */
   chestKey?: number;
 }
 
 const MIN_PAD_DIST = 40;
 /** Hostile homes include room for member offsets and wandering toward the arrival pad. */
-const MIN_HOSTILE_PAD_DIST = 45;
+export const MIN_HOSTILE_PAD_DIST = 45;
 const MIN_POINT_DIST = 28;
 /** Fixed groups (Portus, arrival groups): members stand this far from the home at most. */
 const FIXED_SPREAD = 4;
@@ -283,7 +288,7 @@ export function buildSpawnPoints(terrain: Terrain, arena: ArenaLayout | null): S
         for (const m of [m0, m0 + 8, m0 + 16]) {
           const d = walk(main, fwd, Math.cos(a) * m, right, Math.sin(a) * m, R);
           if (!dryAround(d) || !farFromArena(d, 25) || !farFromPoints(d)) continue;
-          if (add({ kind: "pack", area: g.area ?? null, dir: d, members, roam })) {
+          if (add({ kind: "pack", area: g.area ?? null, dir: d, members, roam, fixed: true })) {
             placed = true;
             break;
           }
@@ -314,6 +319,28 @@ export function buildSpawnPoints(terrain: Terrain, arena: ArenaLayout | null): S
     add({ kind: "camp", area: area.id, dir: d, members, roam: 8, chest: area.camp.chest, chestKey });
   }
 
+  // 1b. Wild sites (content/wildSites.ts, planet/wildSites.ts): the guardian and its pack on the
+  // prefab's guard spots (more members than spots share a spot, 1.6 m apart), the point on the chest
+  // so its loot lands there, and the guardian (member 0) holds the chest's key.
+  const wild = wildSitePlacements(terrain);
+  for (const ws of wild) {
+    const dir = ws.chestDir;
+    const t1 = stableTangent(dir);
+    const t2 = cross(dir, t1);
+    const at = groundPos(dir);
+    const list = [{ kind: ws.site.guardian.kind, level: ws.site.guardian.level }];
+    for (const m of ws.site.pack) for (let k = 0; k < m.count; k++) list.push({ kind: m.kind, level: m.level });
+    const members: SpawnMember[] = list.map((m, i) => {
+      const spot = groundPos(ws.guardDirs[i % ws.guardDirs.length]!);
+      const lap = Math.floor(i / ws.guardDirs.length);
+      const d: V3 = [spot[0] - at[0], spot[1] - at[1], spot[2] - at[2]];
+      const a = d[0] * t1[0] + d[1] * t1[1] + d[2] * t1[2] + lap * 1.6;
+      const b = d[0] * t2[0] + d[1] * t2[1] + d[2] * t2[2];
+      return { def: NPC_INDEX.get(m.kind)!, level: clampLevel(m.kind, planet, m.level), a, b };
+    });
+    add({ kind: "camp", area: ws.site.id, dir, members, roam: 6, chest: ws.site.chest, chestKey: 0 });
+  }
+
   // 2. Fixed singles (beasts roam their area; sentinels and egg NPCs stand still).
   for (const { area, dir } of areas) {
     for (const [si, s] of (area.singles ?? []).entries()) {
@@ -332,8 +359,9 @@ export function buildSpawnPoints(terrain: Terrain, arena: ArenaLayout | null): S
   // Shared: turn a candidate into a pack/herd point, or null if nothing fits there.
   const tryPack = (d: V3, key: number, inArea: ResolvedArea | null): boolean => {
     if (!farFromPads(d) || !farFromArena(d, 25) || !farFromPoints(d)) return false;
-    // Named camps keep their surroundings clear.
+    // Named camps and wild sites keep their surroundings clear.
     if (areas.some((ra) => ra.area.camp && chord(ra.dir, d) < ra.area.radius + 20)) return false;
+    if (wild.some((ws) => chord(ws.dir, d) < ws.prefab.foot + 35)) return false;
     const cls = classify(terrain, d);
     if (!cls.land) return false;
     let lo: number, hi: number;
@@ -421,10 +449,55 @@ export function buildSpawnPoints(terrain: Terrain, arena: ArenaLayout | null): S
   if (planet === "arcadia") {
     const packs = points.filter((p) => p.kind === "pack" && p.members.some((m) => NPC_DEFS[m.def]!.temper === "hostile"));
     const first = packs.reduce<SpawnPoint | null>((best, p) => !best || chord(p.dir, main) < chord(best.dir, main) ? p : best, null);
+    if (first) first.fixed = true;
+    const firstHerd = points.filter((p) => p.kind === "pack" && p.members.every((m) => npcIdOf(m.def) === "woolback"))
+      .reduce<SpawnPoint | null>((best, p) => !best || chord(p.dir, main) < chord(best.dir, main) ? p : best, null);
+    if (firstHerd) firstHerd.fixed = true;
     if (first && first.members.length > 3) {
       const golden = first.members.filter((m) => m.golden);
       first.members = [...first.members.filter((m) => !m.golden).slice(0, 3 - golden.length), ...golden];
     }
+  }
+  // Some shipped wolf homes are hundreds of metres from the closest herd. Add a few dens with a
+  // walkable approach to eligible herds. Append them so every existing point keeps its identity.
+  const herds = points.filter((p) => ecoSpeciesOf(p) === "woolback");
+  const wolves = points.filter((p) => ecoSpeciesOf(p) === "dusk_wolf");
+  const nearWildlife = (anchor: SpawnPoint, members: SpawnMember[], roam: number) => {
+    if (chord(anchor.dir, main) < 140) return null;
+    for (let k = 0; k < 24; k++) {
+      const a = anchor.id * 2.399963 + k * Math.PI / 8;
+      const radius = k < 16 ? ECO.denDistance : ECO.denDistance - 8;
+      const dirAt = (m: number) => walk(anchor.dir, anchor.t1, m * Math.cos(a), anchor.t2, m * Math.sin(a), R);
+      const d = dirAt(radius);
+      if (!farFromPoints(d) || !farFromPads(d, MIN_HOSTILE_PAD_DIST + 15) || !farFromArena(d, 25)) continue;
+      if (areas.some((ra) => chord(ra.dir, d) < ra.area.radius + (ra.area.camp ? 20 : 0)) ||
+          wild.some((ws) => chord(ws.dir, d) < ws.prefab.foot + 35)) continue;
+      const path = [0, 0.25, 0.5, 0.75, 1].map((f) => classify(terrain, dirAt(f * radius)));
+      if (path.some(({ land, h }, i) => !land ||
+          Math.abs(h - path[0]!.h - (path[4]!.h - path[0]!.h) * i / 4) > 0.85 ||
+          (i > 0 && Math.abs(h - path[i - 1]!.h) > radius / 8))) continue;
+      if (add({ kind: "pack", area: null, dir: d, members, roam })) return points.at(-1)!;
+    }
+    return null;
+  };
+  let dens = 0;
+  for (const herd of herds) {
+    if (dens >= ECO.densPerPlanet) break;
+    if (wolves.some((p) => chord(herd.dir, p.dir) <= ECO.huntRadius)) continue;
+    const level = clampLevel("dusk_wolf", planet, herd.members[0]!.level + 2);
+    const den = nearWildlife(herd, fixedMembers([{ kind: "dusk_wolf", count: 3, level }]), 10);
+    if (!den) continue;
+    wolves.push(den);
+    dens++;
+  }
+  // Meridian's only original herd is the fixed arrival scene. Restore accessible grazer habitat
+  // on predator-rich bodies with too few eligible herds, leaving every fixed arrival untouched.
+  for (const den of wolves) {
+    if (herds.length >= ECO.minHerdsPerPlanet) break;
+    if (herds.some((herd) => chord(herd.dir, den.dir) <= ECO.huntRadius)) continue;
+    const level = clampLevel("woolback", planet, den.members[0]!.level - 2);
+    const herd = nearWildlife(den, fixedMembers([{ kind: "woolback", count: 5, level }]), 14);
+    if (herd) herds.push(herd);
   }
   return points;
 }

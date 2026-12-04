@@ -79,7 +79,7 @@ function killerCard(parent: HTMLElement, k: KillerInfo, info: DeathInfo): void {
     m.textContent = bits.join(" · ");
     if (k.kind === "party") el("p", "fl-killer__joke", t, "With friends like these… Friendly fire is on everywhere outside safe zones.");
   } else if (k.kind === "self") m.textContent = "Own goal. Explosives hurt their owner too.";
-  else if (k.kind === "world") m.textContent = /fall/i.test(k.name) ? "Falls past 8 m hurt; past 20 m they kill. Deep water breaks a fall." : "";
+  else if (k.kind === "world") m.textContent = /fall/i.test(k.name) ? "Falls past 8 m hurt; past 20 m they kill. Deep water breaks a fall." : /lava/i.test(k.name) ? "Lava burns every second you stand in it. Keep to the black rock; the Kilnborn don't feel it." : "";
   else m.textContent = bodyName(info.body);
 }
 

@@ -118,10 +118,15 @@ test.describe("J4 map, waypoint and minimap", () => {
     const tick = page.locator('[data-e2e="compass-waypoint"]');
     await expect(tick).toBeVisible();
     const until = Date.now() + 45_000;
+    let stuck = 0;
     while (Date.now() < until && (await tick.isVisible())) {
       const b = await stripBearing(player, tick);
       if (b !== null && Math.abs(b) > 8) await player.turn(b);
+      const from = (await player.snap()).player!.pos;
       await player.hold(["KeyW"], 600);
+      const to = (await player.snap()).player!.pos;
+      // A wall or a house in the straight line (the click lands wherever the spawn put us): go round it.
+      if (Math.hypot(to[0]! - from[0]!, to[1]! - from[1]!, to[2]! - from[2]!) < 0.8) await player.unstick(b ?? 0, ++stuck);
     }
     await player.shot("waypoint-reached");
     await expect(tick, "the waypoint clears when reached").toBeHidden();

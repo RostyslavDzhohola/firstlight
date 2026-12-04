@@ -1,0 +1,1995 @@
+{
+ "model": "Kokoro-82M v1.0 (kokoro-onnx 0.6.1, kokoro-v1.0.onnx fp32)",
+ "kbps": 9,
+ "ext": "webm",
+ "lines": {
+  "amos_tallow.farewell.1": {
+   "k": "1ofrcl",
+   "ms": 4797
+  },
+  "amos_tallow.greet.1": {
+   "k": "17cul6h",
+   "ms": 4499
+  },
+  "amos_tallow.idle.1": {
+   "k": "vm9scj",
+   "ms": 4133
+  },
+  "amos_tallow.idle.2": {
+   "k": "1d0243p",
+   "ms": 4629
+  },
+  "boss.hollow_king.defeat": {
+   "k": "y2cfrq",
+   "ms": 2851
+  },
+  "boss.hollow_king.engage": {
+   "k": "11zforv",
+   "ms": 3352
+  },
+  "boss.hollow_king.phase2": {
+   "k": "abpk9s",
+   "ms": 3447
+  },
+  "boss.kilnwright.defeat": {
+   "k": "1n0bn6a",
+   "ms": 3551
+  },
+  "boss.kilnwright.engage": {
+   "k": "1qeqls6",
+   "ms": 3823
+  },
+  "boss.kilnwright.phase2": {
+   "k": "1cruhbq",
+   "ms": 3407
+  },
+  "boss.the_receiver.defeat": {
+   "k": "1ixmts",
+   "ms": 1878
+  },
+  "boss.the_receiver.engage": {
+   "k": "1sot5z8",
+   "ms": 2383
+  },
+  "boss.the_receiver.phase2": {
+   "k": "9vfb2u",
+   "ms": 2346
+  },
+  "boss.tidewrath.defeat": {
+   "k": "1dk7wlm",
+   "ms": 2978
+  },
+  "boss.tidewrath.engage": {
+   "k": "no2vje",
+   "ms": 3290
+  },
+  "boss.tidewrath.phase2": {
+   "k": "y7wuec",
+   "ms": 3762
+  },
+  "bramwell.idle.1": {
+   "k": "1jlgw7a",
+   "ms": 5154
+  },
+  "bramwell.idle.2": {
+   "k": "9k3ptt",
+   "ms": 5410
+  },
+  "bramwell.idle.3": {
+   "k": "q6urek",
+   "ms": 4987
+  },
+  "bramwell.idle.4": {
+   "k": "quzjzr",
+   "ms": 5781
+  },
+  "bramwell.idle.5": {
+   "k": "kux9tm",
+   "ms": 4842
+  },
+  "brindle.boss.1": {
+   "k": "17tg7p1",
+   "ms": 4754
+  },
+  "brindle.doing.1": {
+   "k": "1gwv7d8",
+   "ms": 4736
+  },
+  "brindle.doing.2": {
+   "k": "vqcb0f",
+   "ms": 5586
+  },
+  "brindle.follow.1": {
+   "k": "lv5rsw",
+   "ms": 5006
+  },
+  "brindle.gg.1": {
+   "k": "1d0qsra",
+   "ms": 3712
+  },
+  "brindle.greet.1": {
+   "k": "e7zpdk",
+   "ms": 4004
+  },
+  "brindle.greet.2": {
+   "k": "13gbmdq",
+   "ms": 3602
+  },
+  "brindle.rumour.1": {
+   "k": "7ooir6",
+   "ms": 6464
+  },
+  "brindle.thanks.1": {
+   "k": "1v2udka",
+   "ms": 3042
+  },
+  "brindle.tip.1": {
+   "k": "mg0662",
+   "ms": 5589
+  },
+  "brindle.tip.2": {
+   "k": "1lo4yoz",
+   "ms": 4773
+  },
+  "brindle.tip.3": {
+   "k": "kblou1",
+   "ms": 6443
+  },
+  "brindle.tip.4": {
+   "k": "331kmx",
+   "ms": 5547
+  },
+  "brindle.tip.5": {
+   "k": "ubeevh",
+   "ms": 6157
+  },
+  "brindle.tip.6": {
+   "k": "1r7pozc",
+   "ms": 5289
+  },
+  "brindle.tip.7": {
+   "k": "w55k8s",
+   "ms": 6123
+  },
+  "brindle.truce.1": {
+   "k": "2e5dmk",
+   "ms": 3968
+  },
+  "corbin.boss.1": {
+   "k": "4qx2fc",
+   "ms": 3539
+  },
+  "corbin.doing.1": {
+   "k": "1bznol3",
+   "ms": 4210
+  },
+  "corbin.doing.2": {
+   "k": "189czrf",
+   "ms": 4065
+  },
+  "corbin.follow.1": {
+   "k": "iisey7",
+   "ms": 2938
+  },
+  "corbin.gg.1": {
+   "k": "1s6zg3l",
+   "ms": 2901
+  },
+  "corbin.greet.1": {
+   "k": "1yzo6kh",
+   "ms": 3025
+  },
+  "corbin.greet.2": {
+   "k": "7swrxd",
+   "ms": 2603
+  },
+  "corbin.rumour.1": {
+   "k": "178nckx",
+   "ms": 6338
+  },
+  "corbin.thanks.1": {
+   "k": "qepr85",
+   "ms": 2048
+  },
+  "corbin.tip.1": {
+   "k": "2vuzjz",
+   "ms": 3793
+  },
+  "corbin.tip.2": {
+   "k": "opsqvd",
+   "ms": 5114
+  },
+  "corbin.tip.3": {
+   "k": "h6gxw3",
+   "ms": 4903
+  },
+  "corbin.tip.4": {
+   "k": "1dzaq7x",
+   "ms": 4893
+  },
+  "corbin.truce.1": {
+   "k": "10sx9v7",
+   "ms": 2259
+  },
+  "davy.idle.1": {
+   "k": "1v36r0c",
+   "ms": 4149
+  },
+  "davy.idle.2": {
+   "k": "xkbtox",
+   "ms": 4842
+  },
+  "davy.idle.3": {
+   "k": "6sezca",
+   "ms": 5094
+  },
+  "davy.idle.4": {
+   "k": "4goung",
+   "ms": 5136
+  },
+  "davy.idle.5": {
+   "k": "ylmvqb",
+   "ms": 5466
+  },
+  "garnet.boss.1": {
+   "k": "on6uzh",
+   "ms": 3832
+  },
+  "garnet.doing.1": {
+   "k": "p5mf0r",
+   "ms": 5003
+  },
+  "garnet.doing.2": {
+   "k": "tb6vk3",
+   "ms": 3566
+  },
+  "garnet.follow.1": {
+   "k": "12c8oa0",
+   "ms": 2556
+  },
+  "garnet.gg.1": {
+   "k": "yr8nnz",
+   "ms": 3202
+  },
+  "garnet.greet.1": {
+   "k": "cse9xd",
+   "ms": 4803
+  },
+  "garnet.greet.2": {
+   "k": "qpt2w6",
+   "ms": 3368
+  },
+  "garnet.rumour.1": {
+   "k": "1xs4nwr",
+   "ms": 6764
+  },
+  "garnet.thanks.1": {
+   "k": "oca349",
+   "ms": 3019
+  },
+  "garnet.tip.1": {
+   "k": "1ywaefp",
+   "ms": 3785
+  },
+  "garnet.tip.2": {
+   "k": "1luaqbb",
+   "ms": 5191
+  },
+  "garnet.tip.3": {
+   "k": "117xgqz",
+   "ms": 3945
+  },
+  "garnet.tip.4": {
+   "k": "1171jvc",
+   "ms": 4214
+  },
+  "garnet.truce.1": {
+   "k": "homqit",
+   "ms": 3389
+  },
+  "gideon.idle.1": {
+   "k": "h8ka36",
+   "ms": 4581
+  },
+  "gideon.idle.2": {
+   "k": "6ybq5v",
+   "ms": 5347
+  },
+  "gideon.idle.3": {
+   "k": "9lthz9",
+   "ms": 4843
+  },
+  "gideon.idle.4": {
+   "k": "1p96t2t",
+   "ms": 4565
+  },
+  "gideon.idle.5": {
+   "k": "1nu5r9z",
+   "ms": 4771
+  },
+  "harlan.idle.1": {
+   "k": "1j8u6vq",
+   "ms": 4501
+  },
+  "harlan.idle.2": {
+   "k": "1y3ceoj",
+   "ms": 5141
+  },
+  "harlan.idle.3": {
+   "k": "12eti5p",
+   "ms": 5203
+  },
+  "harlan.idle.4": {
+   "k": "mcozrw",
+   "ms": 5760
+  },
+  "harlan.idle.5": {
+   "k": "rj8rs0",
+   "ms": 4416
+  },
+  "hesper.boss.1": {
+   "k": "1bgq80g",
+   "ms": 3343
+  },
+  "hesper.doing.1": {
+   "k": "9f37uh",
+   "ms": 3560
+  },
+  "hesper.doing.2": {
+   "k": "e6zzd6",
+   "ms": 3921
+  },
+  "hesper.follow.1": {
+   "k": "1htpiu2",
+   "ms": 2447
+  },
+  "hesper.gg.1": {
+   "k": "1ymghza",
+   "ms": 2261
+  },
+  "hesper.greet.1": {
+   "k": "1rrp09j",
+   "ms": 2785
+  },
+  "hesper.greet.2": {
+   "k": "1aprmce",
+   "ms": 4117
+  },
+  "hesper.rumour.1": {
+   "k": "cuauqy",
+   "ms": 7521
+  },
+  "hesper.thanks.1": {
+   "k": "1cwjr4u",
+   "ms": 2579
+  },
+  "hesper.tip.1": {
+   "k": "padzse",
+   "ms": 4577
+  },
+  "hesper.tip.2": {
+   "k": "1xkkvaj",
+   "ms": 6315
+  },
+  "hesper.tip.3": {
+   "k": "aqqqtx",
+   "ms": 5926
+  },
+  "hesper.tip.4": {
+   "k": "902tpf",
+   "ms": 6689
+  },
+  "hesper.truce.1": {
+   "k": "1x4iqjb",
+   "ms": 3706
+  },
+  "isla.boss.1": {
+   "k": "18z9t5b",
+   "ms": 3040
+  },
+  "isla.doing.1": {
+   "k": "14bnmh2",
+   "ms": 3848
+  },
+  "isla.doing.2": {
+   "k": "hh0qnz",
+   "ms": 4067
+  },
+  "isla.follow.1": {
+   "k": "jq38ts",
+   "ms": 3392
+  },
+  "isla.gg.1": {
+   "k": "cp7npr",
+   "ms": 2848
+  },
+  "isla.greet.1": {
+   "k": "z6v2w9",
+   "ms": 3797
+  },
+  "isla.greet.2": {
+   "k": "rlubs",
+   "ms": 3136
+  },
+  "isla.rumour.1": {
+   "k": "hz717h",
+   "ms": 6395
+  },
+  "isla.thanks.1": {
+   "k": "1cctdlb",
+   "ms": 1875
+  },
+  "isla.tip.1": {
+   "k": "eqag7p",
+   "ms": 4395
+  },
+  "isla.tip.2": {
+   "k": "6v115r",
+   "ms": 4500
+  },
+  "isla.tip.3": {
+   "k": "1yxqkqz",
+   "ms": 5973
+  },
+  "isla.tip.4": {
+   "k": "1qrkbq4",
+   "ms": 5545
+  },
+  "isla.truce.1": {
+   "k": "1o9sbct",
+   "ms": 2389
+  },
+  "juniper.boss.1": {
+   "k": "14lya5o",
+   "ms": 4053
+  },
+  "juniper.doing.1": {
+   "k": "bo5vmv",
+   "ms": 4452
+  },
+  "juniper.doing.2": {
+   "k": "1qcy7zv",
+   "ms": 4628
+  },
+  "juniper.follow.1": {
+   "k": "14htibg",
+   "ms": 3321
+  },
+  "juniper.gg.1": {
+   "k": "t8f2r2",
+   "ms": 2765
+  },
+  "juniper.greet.1": {
+   "k": "lz4fl6",
+   "ms": 2211
+  },
+  "juniper.greet.2": {
+   "k": "11g70g5",
+   "ms": 3383
+  },
+  "juniper.rumour.1": {
+   "k": "hz717h",
+   "ms": 6677
+  },
+  "juniper.thanks.1": {
+   "k": "hut8xq",
+   "ms": 4139
+  },
+  "juniper.tip.1": {
+   "k": "kuzx5b",
+   "ms": 5952
+  },
+  "juniper.tip.2": {
+   "k": "1h30mcx",
+   "ms": 4581
+  },
+  "juniper.tip.3": {
+   "k": "1g5l0w4",
+   "ms": 5988
+  },
+  "juniper.tip.4": {
+   "k": "1swwccn",
+   "ms": 6059
+  },
+  "juniper.tip.5": {
+   "k": "8reckh",
+   "ms": 5395
+  },
+  "juniper.truce.1": {
+   "k": "vs6d6j",
+   "ms": 2837
+  },
+  "juno.farewell.1": {
+   "k": "nmbm8m",
+   "ms": 2466
+  },
+  "juno.farewell.2": {
+   "k": "l0mv2i",
+   "ms": 3050
+  },
+  "juno.greet.1": {
+   "k": "1s1xo65",
+   "ms": 4385
+  },
+  "juno.greet.2": {
+   "k": "p9ll2j",
+   "ms": 3563
+  },
+  "juno.idle.1": {
+   "k": "rxrlux",
+   "ms": 5052
+  },
+  "kester.idle.1": {
+   "k": "rm5i74",
+   "ms": 5244
+  },
+  "kester.idle.2": {
+   "k": "14twarn",
+   "ms": 4658
+  },
+  "kester.idle.3": {
+   "k": "12tgyyw",
+   "ms": 6072
+  },
+  "kester.idle.4": {
+   "k": "1mcyfyk",
+   "ms": 4879
+  },
+  "kester.idle.5": {
+   "k": "5ryq7k",
+   "ms": 4501
+  },
+  "lark.farewell.1": {
+   "k": "ihcqys",
+   "ms": 3285
+  },
+  "lark.farewell.2": {
+   "k": "1qz1iiq",
+   "ms": 2354
+  },
+  "lark.greet.0": {
+   "k": "1hoxgjm",
+   "ms": 2427
+  },
+  "lark.greet.1": {
+   "k": "u9pmdt",
+   "ms": 3982
+  },
+  "lark.greet.2": {
+   "k": "1kn8nja",
+   "ms": 3399
+  },
+  "lark.idle.1": {
+   "k": "ecos4g",
+   "ms": 2666
+  },
+  "lark.idle.2": {
+   "k": "1wsd7ci",
+   "ms": 4651
+  },
+  "lark.idle.3": {
+   "k": "1iv83mk",
+   "ms": 5717
+  },
+  "mabry.farewell.1": {
+   "k": "m5o67f",
+   "ms": 4090
+  },
+  "mabry.farewell.2": {
+   "k": "tfdlzq",
+   "ms": 3669
+  },
+  "mabry.greet.0": {
+   "k": "1mp4mce",
+   "ms": 5366
+  },
+  "mabry.greet.1": {
+   "k": "skk762",
+   "ms": 3785
+  },
+  "mabry.greet.2": {
+   "k": "s20uh2",
+   "ms": 4523
+  },
+  "mabry.idle.1": {
+   "k": "1tm2d8a",
+   "ms": 6053
+  },
+  "mabry.idle.2": {
+   "k": "fbmi63",
+   "ms": 3563
+  },
+  "mabry.idle.3": {
+   "k": "19rfjmc",
+   "ms": 2859
+  },
+  "maren.idle.1": {
+   "k": "i5pjz8",
+   "ms": 3407
+  },
+  "maren.idle.2": {
+   "k": "h69wg3",
+   "ms": 3603
+  },
+  "maren.idle.3": {
+   "k": "1ss6adj",
+   "ms": 2812
+  },
+  "maren.idle.4": {
+   "k": "1rr121d",
+   "ms": 4173
+  },
+  "maren.idle.5": {
+   "k": "15yu2dv",
+   "ms": 3396
+  },
+  "marlo.boss.1": {
+   "k": "1powvr4",
+   "ms": 4309
+  },
+  "marlo.doing.1": {
+   "k": "cvu3sb",
+   "ms": 4309
+  },
+  "marlo.doing.2": {
+   "k": "1m8lfb",
+   "ms": 4585
+  },
+  "marlo.follow.1": {
+   "k": "ykxacq",
+   "ms": 3705
+  },
+  "marlo.gg.1": {
+   "k": "bgl3n6",
+   "ms": 3433
+  },
+  "marlo.greet.1": {
+   "k": "s6sxvf",
+   "ms": 3328
+  },
+  "marlo.greet.2": {
+   "k": "1005sja",
+   "ms": 4032
+  },
+  "marlo.rumour.1": {
+   "k": "1bnmsxd",
+   "ms": 5943
+  },
+  "marlo.thanks.1": {
+   "k": "1biojov",
+   "ms": 3176
+  },
+  "marlo.tip.1": {
+   "k": "1ewa0lp",
+   "ms": 4544
+  },
+  "marlo.tip.2": {
+   "k": "1ui6cab",
+   "ms": 4117
+  },
+  "marlo.tip.3": {
+   "k": "1rqjct0",
+   "ms": 3797
+  },
+  "marlo.tip.4": {
+   "k": "ql5ke1",
+   "ms": 5033
+  },
+  "marlo.tip.5": {
+   "k": "f5i07s",
+   "ms": 4373
+  },
+  "marlo.truce.1": {
+   "k": "17ycyab",
+   "ms": 4020
+  },
+  "marta.idle.1": {
+   "k": "tfo1cy",
+   "ms": 4969
+  },
+  "marta.idle.2": {
+   "k": "k44btf",
+   "ms": 4983
+  },
+  "marta.idle.3": {
+   "k": "sk4qz9",
+   "ms": 5316
+  },
+  "marta.idle.4": {
+   "k": "1xgyhdp",
+   "ms": 4537
+  },
+  "marta.idle.5": {
+   "k": "zvl651",
+   "ms": 4602
+  },
+  "maud.idle.1": {
+   "k": "5gjygm",
+   "ms": 4587
+  },
+  "maud.idle.2": {
+   "k": "18xurol",
+   "ms": 3584
+  },
+  "maud.idle.3": {
+   "k": "xpxoyu",
+   "ms": 5163
+  },
+  "maud.idle.4": {
+   "k": "1q58bpz",
+   "ms": 5355
+  },
+  "maud.idle.5": {
+   "k": "14hnpe3",
+   "ms": 3968
+  },
+  "mission.A1": {
+   "k": "13h67o1",
+   "ms": 5858
+  },
+  "mission.A2": {
+   "k": "1rity55",
+   "ms": 4610
+  },
+  "mission.A3": {
+   "k": "1q1p8k6",
+   "ms": 4757
+  },
+  "mission.A4": {
+   "k": "wucrg2",
+   "ms": 5672
+  },
+  "mission.AC1": {
+   "k": "yp9wsm",
+   "ms": 6627
+  },
+  "mission.AC1.accept": {
+   "k": "58m1a9",
+   "ms": 4261
+  },
+  "mission.AC1.after": {
+   "k": "1qiel7n",
+   "ms": 4840
+  },
+  "mission.AC1.complete": {
+   "k": "iaxqbs",
+   "ms": 5576
+  },
+  "mission.AC1.progress": {
+   "k": "1qgt2tm",
+   "ms": 4507
+  },
+  "mission.AC2": {
+   "k": "9n2pn2",
+   "ms": 6363
+  },
+  "mission.AC2.accept": {
+   "k": "wj310y",
+   "ms": 3667
+  },
+  "mission.AC2.after": {
+   "k": "1z0ujiy",
+   "ms": 5025
+  },
+  "mission.AC2.complete": {
+   "k": "1jzs2ru",
+   "ms": 5781
+  },
+  "mission.AC2.progress": {
+   "k": "5ompdh",
+   "ms": 3429
+  },
+  "mission.AC3": {
+   "k": "1yhg2p0",
+   "ms": 6751
+  },
+  "mission.AC3.accept": {
+   "k": "zj2vvp",
+   "ms": 5256
+  },
+  "mission.AC3.after": {
+   "k": "v4j8wx",
+   "ms": 4534
+  },
+  "mission.AC3.complete": {
+   "k": "1ri4pui",
+   "ms": 6334
+  },
+  "mission.AC3.progress": {
+   "k": "hgc8qy",
+   "ms": 4501
+  },
+  "mission.H1": {
+   "k": "1um2bk9",
+   "ms": 4693
+  },
+  "mission.H2": {
+   "k": "1s2q1cp",
+   "ms": 7829
+  },
+  "mission.H3": {
+   "k": "vywr5n",
+   "ms": 7444
+  },
+  "mission.H4": {
+   "k": "14picml",
+   "ms": 6080
+  },
+  "mission.HM1": {
+   "k": "laupue",
+   "ms": 4902
+  },
+  "mission.HM1.accept": {
+   "k": "j10j27",
+   "ms": 3964
+  },
+  "mission.HM1.after": {
+   "k": "uiv5b2",
+   "ms": 3563
+  },
+  "mission.HM1.complete": {
+   "k": "1tboh5e",
+   "ms": 4726
+  },
+  "mission.HM1.progress": {
+   "k": "4oyn0w",
+   "ms": 4432
+  },
+  "mission.HM2": {
+   "k": "6kjx20",
+   "ms": 5866
+  },
+  "mission.HM2.accept": {
+   "k": "48bd78",
+   "ms": 4368
+  },
+  "mission.HM2.after": {
+   "k": "1ao8j83",
+   "ms": 4186
+  },
+  "mission.HM2.complete": {
+   "k": "f8lbz",
+   "ms": 5035
+  },
+  "mission.HM2.progress": {
+   "k": "1scntyz",
+   "ms": 5248
+  },
+  "mission.HM3": {
+   "k": "1gxxnzs",
+   "ms": 5008
+  },
+  "mission.HM3.accept": {
+   "k": "glfre1",
+   "ms": 4239
+  },
+  "mission.HM3.after": {
+   "k": "1odmu71",
+   "ms": 4815
+  },
+  "mission.HM3.complete": {
+   "k": "misdy3",
+   "ms": 6674
+  },
+  "mission.HM3.progress": {
+   "k": "12tkkum",
+   "ms": 4181
+  },
+  "mission.L1": {
+   "k": "y77itp",
+   "ms": 5752
+  },
+  "mission.LM1": {
+   "k": "x0k1l",
+   "ms": 5524
+  },
+  "mission.LM1.accept": {
+   "k": "ngmvbu",
+   "ms": 3861
+  },
+  "mission.LM1.after": {
+   "k": "s35lq6",
+   "ms": 4707
+  },
+  "mission.LM1.complete": {
+   "k": "1d1fzlv",
+   "ms": 5849
+  },
+  "mission.LM1.progress": {
+   "k": "1qxfage",
+   "ms": 4416
+  },
+  "mission.LM2": {
+   "k": "1wjjy2q",
+   "ms": 5874
+  },
+  "mission.LM2.accept": {
+   "k": "elcpkx",
+   "ms": 4236
+  },
+  "mission.LM2.after": {
+   "k": "5cyhfc",
+   "ms": 3435
+  },
+  "mission.LM2.complete": {
+   "k": "6xh3d1",
+   "ms": 5902
+  },
+  "mission.LM2.progress": {
+   "k": "vlky6b",
+   "ms": 3358
+  },
+  "mission.LM3": {
+   "k": "my631d",
+   "ms": 5311
+  },
+  "mission.LM3.accept": {
+   "k": "kd11t8",
+   "ms": 4859
+  },
+  "mission.LM3.after": {
+   "k": "1xxkmnm",
+   "ms": 5102
+  },
+  "mission.LM3.complete": {
+   "k": "3f0wxo",
+   "ms": 5909
+  },
+  "mission.LM3.progress": {
+   "k": "1hifgwv",
+   "ms": 3580
+  },
+  "mission.M1": {
+   "k": "kzmgio",
+   "ms": 3224
+  },
+  "mission.M2": {
+   "k": "1pn8rax",
+   "ms": 5223
+  },
+  "mission.M3": {
+   "k": "avil4z",
+   "ms": 4041
+  },
+  "mission.MR1": {
+   "k": "d6efce",
+   "ms": 7097
+  },
+  "mission.MR1.accept": {
+   "k": "1q12w0e",
+   "ms": 5745
+  },
+  "mission.MR1.after": {
+   "k": "1k8db5z",
+   "ms": 4288
+  },
+  "mission.MR1.complete": {
+   "k": "mnwnfk",
+   "ms": 5686
+  },
+  "mission.MR1.progress": {
+   "k": "lds7yl",
+   "ms": 5141
+  },
+  "mission.MR2": {
+   "k": "gihjev",
+   "ms": 6372
+  },
+  "mission.MR2.accept": {
+   "k": "1qfqaw8",
+   "ms": 5205
+  },
+  "mission.MR2.after": {
+   "k": "1uegqf2",
+   "ms": 3833
+  },
+  "mission.MR2.complete": {
+   "k": "foq665",
+   "ms": 6028
+  },
+  "mission.MR2.progress": {
+   "k": "7faro6",
+   "ms": 5195
+  },
+  "mission.MR3": {
+   "k": "8ebr91",
+   "ms": 6101
+  },
+  "mission.MR3.accept": {
+   "k": "qga2ck",
+   "ms": 4821
+  },
+  "mission.MR3.after": {
+   "k": "1kz3wr5",
+   "ms": 4373
+  },
+  "mission.MR3.complete": {
+   "k": "c73oe1",
+   "ms": 5856
+  },
+  "mission.MR3.progress": {
+   "k": "rusn2o",
+   "ms": 4523
+  },
+  "mission.MR4": {
+   "k": "10r2yn2",
+   "ms": 6964
+  },
+  "mission.MR4.accept": {
+   "k": "l4ahig",
+   "ms": 5483
+  },
+  "mission.MR4.after": {
+   "k": "1jdpjms",
+   "ms": 4901
+  },
+  "mission.MR4.complete": {
+   "k": "tng187",
+   "ms": 5630
+  },
+  "mission.MR4.progress": {
+   "k": "4i1to7",
+   "ms": 4907
+  },
+  "mission.P1": {
+   "k": "3nbkkf",
+   "ms": 5100
+  },
+  "mission.P1.accept": {
+   "k": "njnjrl",
+   "ms": 4114
+  },
+  "mission.P1.after": {
+   "k": "qs5t6w",
+   "ms": 3610
+  },
+  "mission.P1.complete": {
+   "k": "cbhvzl",
+   "ms": 4806
+  },
+  "mission.P1.progress": {
+   "k": "171wyr2",
+   "ms": 3988
+  },
+  "mission.P2": {
+   "k": "nu6n6g",
+   "ms": 5140
+  },
+  "mission.P2.accept": {
+   "k": "1lf7nsk",
+   "ms": 3772
+  },
+  "mission.P2.after": {
+   "k": "5wajc4",
+   "ms": 3837
+  },
+  "mission.P2.complete": {
+   "k": "pf07qj",
+   "ms": 5599
+  },
+  "mission.P2.progress": {
+   "k": "r9n60l",
+   "ms": 3758
+  },
+  "mission.P3": {
+   "k": "bxmpcv",
+   "ms": 5197
+  },
+  "mission.P3.accept": {
+   "k": "1xyqcgj",
+   "ms": 3557
+  },
+  "mission.P3.after": {
+   "k": "1ox5cxq",
+   "ms": 3706
+  },
+  "mission.P3.complete": {
+   "k": "317qkr",
+   "ms": 5274
+  },
+  "mission.P3.progress": {
+   "k": "na35ux",
+   "ms": 3591
+  },
+  "mission.P4": {
+   "k": "vmah5o",
+   "ms": 5345
+  },
+  "mission.P4.accept": {
+   "k": "dqgvsi",
+   "ms": 4189
+  },
+  "mission.P4.after": {
+   "k": "10sggx3",
+   "ms": 4128
+  },
+  "mission.P4.complete": {
+   "k": "1abmcx9",
+   "ms": 4861
+  },
+  "mission.P4.progress": {
+   "k": "1xh855r",
+   "ms": 3840
+  },
+  "mission.S1": {
+   "k": "4atvag",
+   "ms": 5141
+  },
+  "mission.S1.accept": {
+   "k": "bgaah8",
+   "ms": 3978
+  },
+  "mission.S1.after": {
+   "k": "l0043s",
+   "ms": 3875
+  },
+  "mission.S1.complete": {
+   "k": "prqe7x",
+   "ms": 4026
+  },
+  "mission.S1.progress": {
+   "k": "vukon",
+   "ms": 4263
+  },
+  "mission.S2": {
+   "k": "txmwwu",
+   "ms": 5354
+  },
+  "mission.S2.accept": {
+   "k": "13wj9ky",
+   "ms": 3627
+  },
+  "mission.S2.after": {
+   "k": "1kd6ygq",
+   "ms": 3795
+  },
+  "mission.S2.complete": {
+   "k": "vw4wa5",
+   "ms": 4416
+  },
+  "mission.S2.progress": {
+   "k": "1d4f2c6",
+   "ms": 4369
+  },
+  "mission.S3": {
+   "k": "q1jpy0",
+   "ms": 4736
+  },
+  "mission.S3.accept": {
+   "k": "thnig5",
+   "ms": 4621
+  },
+  "mission.S3.after": {
+   "k": "e5turn",
+   "ms": 4587
+  },
+  "mission.S3.complete": {
+   "k": "zqyc1g",
+   "ms": 4494
+  },
+  "mission.S3.progress": {
+   "k": "pablpo",
+   "ms": 4331
+  },
+  "mission.SC1": {
+   "k": "1cwp6nf",
+   "ms": 5410
+  },
+  "mission.SC1.accept": {
+   "k": "fi5r6w",
+   "ms": 4924
+  },
+  "mission.SC1.after": {
+   "k": "1ik4pad",
+   "ms": 4352
+  },
+  "mission.SC1.complete": {
+   "k": "cy9kfw",
+   "ms": 5952
+  },
+  "mission.SC1.progress": {
+   "k": "4sw9dd",
+   "ms": 4501
+  },
+  "mission.SC2": {
+   "k": "129rzbx",
+   "ms": 6208
+  },
+  "mission.SC2.accept": {
+   "k": "1lm7ne5",
+   "ms": 4286
+  },
+  "mission.SC2.after": {
+   "k": "1ooxa78",
+   "ms": 3875
+  },
+  "mission.SC2.complete": {
+   "k": "f4tm5a",
+   "ms": 5366
+  },
+  "mission.SC2.progress": {
+   "k": "1wb6fmr",
+   "ms": 4693
+  },
+  "mission.SC3": {
+   "k": "vjc6m1",
+   "ms": 5476
+  },
+  "mission.SC3.accept": {
+   "k": "10hwe5x",
+   "ms": 4075
+  },
+  "mission.SC3.after": {
+   "k": "7stc04",
+   "ms": 5538
+  },
+  "mission.SC3.complete": {
+   "k": "1btd8st",
+   "ms": 5461
+  },
+  "mission.SC3.progress": {
+   "k": "1s6wc0j",
+   "ms": 3661
+  },
+  "mission.SC4": {
+   "k": "a5efv3",
+   "ms": 6557
+  },
+  "mission.SC4.accept": {
+   "k": "70sws6",
+   "ms": 4928
+  },
+  "mission.SC4.after": {
+   "k": "1a8foj1",
+   "ms": 4152
+  },
+  "mission.SC4.complete": {
+   "k": "1mr0wkv",
+   "ms": 5803
+  },
+  "mission.SC4.progress": {
+   "k": "fjpdjk",
+   "ms": 4202
+  },
+  "mission.T1": {
+   "k": "1otx8l5",
+   "ms": 6208
+  },
+  "mission.T2": {
+   "k": "u1hxz9",
+   "ms": 5397
+  },
+  "mission.T3": {
+   "k": "1w52l0b",
+   "ms": 5726
+  },
+  "mission.XW1": {
+   "k": "ilh8k8",
+   "ms": 7717
+  },
+  "mission.XW1.accept": {
+   "k": "18lf47",
+   "ms": 4923
+  },
+  "mission.XW1.after": {
+   "k": "19c6jod",
+   "ms": 5525
+  },
+  "mission.XW1.complete": {
+   "k": "565i6o",
+   "ms": 6527
+  },
+  "mission.XW1.progress": {
+   "k": "xpjmzi",
+   "ms": 4907
+  },
+  "mission.XW2": {
+   "k": "1r26s7d",
+   "ms": 5786
+  },
+  "mission.XW2.accept": {
+   "k": "1diwoc4",
+   "ms": 4236
+  },
+  "mission.XW2.after": {
+   "k": "pb8efc",
+   "ms": 5417
+  },
+  "mission.XW2.complete": {
+   "k": "1jih860",
+   "ms": 6190
+  },
+  "mission.XW2.progress": {
+   "k": "1uxwrzw",
+   "ms": 3477
+  },
+  "mission.XW3": {
+   "k": "1vr5krv",
+   "ms": 6804
+  },
+  "mission.XW3.accept": {
+   "k": "1m9c3bg",
+   "ms": 4520
+  },
+  "mission.XW3.after": {
+   "k": "140lipb",
+   "ms": 5099
+  },
+  "mission.XW3.complete": {
+   "k": "403awg",
+   "ms": 6888
+  },
+  "mission.XW3.progress": {
+   "k": "vx8x16",
+   "ms": 4672
+  },
+  "mission.XW4": {
+   "k": "krd52m",
+   "ms": 7637
+  },
+  "mission.XW4.accept": {
+   "k": "3tky1j",
+   "ms": 4796
+  },
+  "mission.XW4.after": {
+   "k": "1ehh8mz",
+   "ms": 5305
+  },
+  "mission.XW4.complete": {
+   "k": "1xf6ss3",
+   "ms": 7360
+  },
+  "mission.XW4.progress": {
+   "k": "1gmsxxy",
+   "ms": 5611
+  },
+  "mission.XW5": {
+   "k": "3bz944",
+   "ms": 7893
+  },
+  "mission.XW5.accept": {
+   "k": "smcjov",
+   "ms": 4774
+  },
+  "mission.XW5.after": {
+   "k": "1qwtr17",
+   "ms": 5224
+  },
+  "mission.XW5.complete": {
+   "k": "1tr0bjk",
+   "ms": 7808
+  },
+  "mission.XW5.progress": {
+   "k": "1qqudmm",
+   "ms": 5419
+  },
+  "mission.XW6": {
+   "k": "1rtzzbq",
+   "ms": 5859
+  },
+  "mission.XW6.accept": {
+   "k": "b02n3a",
+   "ms": 5206
+  },
+  "mission.XW6.after": {
+   "k": "xn66ga",
+   "ms": 5652
+  },
+  "mission.XW6.complete": {
+   "k": "1xpx7gt",
+   "ms": 6352
+  },
+  "mission.XW6.progress": {
+   "k": "8v9dag",
+   "ms": 5130
+  },
+  "mission.XW7": {
+   "k": "1cyo52q",
+   "ms": 7339
+  },
+  "mission.XW7.accept": {
+   "k": "10139ok",
+   "ms": 5077
+  },
+  "mission.XW7.after": {
+   "k": "j1h86i",
+   "ms": 6997
+  },
+  "mission.XW7.complete": {
+   "k": "1h6by6b",
+   "ms": 7659
+  },
+  "mission.XW7.progress": {
+   "k": "rrmr28",
+   "ms": 5516
+  },
+  "nadia.idle.1": {
+   "k": "6gn6wq",
+   "ms": 5077
+  },
+  "nadia.idle.2": {
+   "k": "14fvk6i",
+   "ms": 5095
+  },
+  "nadia.idle.3": {
+   "k": "111al1q",
+   "ms": 5431
+  },
+  "nadia.idle.4": {
+   "k": "hff86r",
+   "ms": 5595
+  },
+  "nadia.idle.5": {
+   "k": "1bytfq6",
+   "ms": 5717
+  },
+  "nell.farewell.1": {
+   "k": "1xh9hzm",
+   "ms": 2965
+  },
+  "nell.farewell.2": {
+   "k": "kvf4fb",
+   "ms": 2401
+  },
+  "nell.greet.1": {
+   "k": "11gmaan",
+   "ms": 4269
+  },
+  "nell.greet.2": {
+   "k": "1v3e0cy",
+   "ms": 6470
+  },
+  "nell.idle.1": {
+   "k": "51nf0a",
+   "ms": 7185
+  },
+  "odessa.boss.1": {
+   "k": "31u9rm",
+   "ms": 3776
+  },
+  "odessa.doing.1": {
+   "k": "1t8fioa",
+   "ms": 2475
+  },
+  "odessa.doing.2": {
+   "k": "efibvt",
+   "ms": 5291
+  },
+  "odessa.follow.1": {
+   "k": "1ye1zz8",
+   "ms": 3235
+  },
+  "odessa.gg.1": {
+   "k": "mpmwj5",
+   "ms": 3011
+  },
+  "odessa.greet.1": {
+   "k": "ay6twx",
+   "ms": 2731
+  },
+  "odessa.greet.2": {
+   "k": "1mqk257",
+   "ms": 4431
+  },
+  "odessa.rumour.1": {
+   "k": "18c6f5g",
+   "ms": 6485
+  },
+  "odessa.thanks.1": {
+   "k": "1tz4ipg",
+   "ms": 3258
+  },
+  "odessa.tip.1": {
+   "k": "10v6bka",
+   "ms": 4608
+  },
+  "odessa.tip.2": {
+   "k": "ddq58s",
+   "ms": 5376
+  },
+  "odessa.tip.3": {
+   "k": "1dcnz0e",
+   "ms": 5141
+  },
+  "odessa.tip.4": {
+   "k": "qrvdxe",
+   "ms": 4331
+  },
+  "odessa.truce.1": {
+   "k": "u5z9bv",
+   "ms": 2509
+  },
+  "odile.farewell.1": {
+   "k": "1uzxbmo",
+   "ms": 3200
+  },
+  "odile.farewell.2": {
+   "k": "1km18y0",
+   "ms": 4245
+  },
+  "odile.greet.0": {
+   "k": "8is8bj",
+   "ms": 3728
+  },
+  "odile.greet.1": {
+   "k": "1yfuxv5",
+   "ms": 4139
+  },
+  "odile.greet.2": {
+   "k": "5ukpw7",
+   "ms": 4117
+  },
+  "odile.idle.1": {
+   "k": "1j5eavd",
+   "ms": 3794
+  },
+  "odile.idle.2": {
+   "k": "18koozm",
+   "ms": 4990
+  },
+  "odile.idle.3": {
+   "k": "y2irjn",
+   "ms": 3092
+  },
+  "orla_clinker.farewell.1": {
+   "k": "l0pfku",
+   "ms": 4180
+  },
+  "orla_clinker.greet.0": {
+   "k": "inn0pt",
+   "ms": 3988
+  },
+  "orla_clinker.greet.1": {
+   "k": "inn0pt",
+   "ms": 3988
+  },
+  "orla_clinker.greet.2": {
+   "k": "vubscp",
+   "ms": 4636
+  },
+  "orla_clinker.idle.1": {
+   "k": "t4p437",
+   "ms": 4222
+  },
+  "orla_clinker.idle.2": {
+   "k": "1xpzlbv",
+   "ms": 4573
+  },
+  "ostrow.farewell.1": {
+   "k": "1w910vp",
+   "ms": 3925
+  },
+  "ostrow.farewell.2": {
+   "k": "uh51s8",
+   "ms": 3200
+  },
+  "ostrow.greet.1": {
+   "k": "1ha2tn0",
+   "ms": 4181
+  },
+  "ostrow.greet.2": {
+   "k": "1odoxt5",
+   "ms": 3648
+  },
+  "ostrow.idle.1": {
+   "k": "1q707rr",
+   "ms": 3776
+  },
+  "pell.farewell.1": {
+   "k": "ergtus",
+   "ms": 3136
+  },
+  "pell.farewell.2": {
+   "k": "6spg1w",
+   "ms": 2795
+  },
+  "pell.greet.1": {
+   "k": "1ernrxf",
+   "ms": 3861
+  },
+  "pell.greet.2": {
+   "k": "2sn6fw",
+   "ms": 3627
+  },
+  "pell.idle.1": {
+   "k": "bbtbkc",
+   "ms": 5269
+  },
+  "pippa.idle.1": {
+   "k": "p7uqmf",
+   "ms": 4192
+  },
+  "pippa.idle.2": {
+   "k": "14np3do",
+   "ms": 3954
+  },
+  "pippa.idle.3": {
+   "k": "bjb6mq",
+   "ms": 4261
+  },
+  "pippa.idle.4": {
+   "k": "ckqneq",
+   "ms": 4608
+  },
+  "pippa.idle.5": {
+   "k": "1epn7sk",
+   "ms": 4470
+  },
+  "ptolemy.boss.1": {
+   "k": "4ow5kz",
+   "ms": 4337
+  },
+  "ptolemy.doing.1": {
+   "k": "1czerjj",
+   "ms": 4532
+  },
+  "ptolemy.doing.2": {
+   "k": "5zhhls",
+   "ms": 3776
+  },
+  "ptolemy.follow.1": {
+   "k": "jd02sb",
+   "ms": 4843
+  },
+  "ptolemy.gg.1": {
+   "k": "1vzvkwb",
+   "ms": 2859
+  },
+  "ptolemy.greet.1": {
+   "k": "h6dc26",
+   "ms": 3883
+  },
+  "ptolemy.greet.2": {
+   "k": "wl26rz",
+   "ms": 3733
+  },
+  "ptolemy.rumour.1": {
+   "k": "1bnmsxd",
+   "ms": 7465
+  },
+  "ptolemy.thanks.1": {
+   "k": "15l5l8q",
+   "ms": 3328
+  },
+  "ptolemy.tip.1": {
+   "k": "r1f73z",
+   "ms": 4928
+  },
+  "ptolemy.tip.2": {
+   "k": "6jt9r0",
+   "ms": 5950
+  },
+  "ptolemy.tip.3": {
+   "k": "1k2tc14",
+   "ms": 6144
+  },
+  "ptolemy.tip.4": {
+   "k": "qu1zm",
+   "ms": 6021
+  },
+  "ptolemy.truce.1": {
+   "k": "i3z35g",
+   "ms": 3234
+  },
+  "rook.farewell.1": {
+   "k": "1ncv5zk",
+   "ms": 3568
+  },
+  "rook.farewell.2": {
+   "k": "1xuwjd8",
+   "ms": 4357
+  },
+  "rook.greet.0": {
+   "k": "1o5elj4",
+   "ms": 4271
+  },
+  "rook.greet.1": {
+   "k": "4kvxgn",
+   "ms": 5032
+  },
+  "rook.greet.2": {
+   "k": "1dhy9g7",
+   "ms": 3053
+  },
+  "rook.idle.1": {
+   "k": "1tgvhu",
+   "ms": 5686
+  },
+  "rook.idle.2": {
+   "k": "1i0u0ch",
+   "ms": 4782
+  },
+  "rook.idle.3": {
+   "k": "1rkq7zn",
+   "ms": 4439
+  },
+  "rowan.idle.1": {
+   "k": "8h9i2v",
+   "ms": 6144
+  },
+  "rowan.idle.2": {
+   "k": "18ht2x0",
+   "ms": 5032
+  },
+  "rowan.idle.3": {
+   "k": "9teesd",
+   "ms": 5633
+  },
+  "rowan.idle.4": {
+   "k": "1cu7wxd",
+   "ms": 4778
+  },
+  "rowan.idle.5": {
+   "k": "j9762",
+   "ms": 5225
+  },
+  "ruth.idle.1": {
+   "k": "15y3581",
+   "ms": 4670
+  },
+  "ruth.idle.2": {
+   "k": "anrqsf",
+   "ms": 4152
+  },
+  "ruth.idle.3": {
+   "k": "1bh9ir",
+   "ms": 5568
+  },
+  "ruth.idle.4": {
+   "k": "1f16k2z",
+   "ms": 4757
+  },
+  "ruth.idle.5": {
+   "k": "1nbqi0k",
+   "ms": 5397
+  },
+  "sable.boss.1": {
+   "k": "53swyj",
+   "ms": 3873
+  },
+  "sable.doing.1": {
+   "k": "1vvzokp",
+   "ms": 4219
+  },
+  "sable.doing.2": {
+   "k": "19n0dck",
+   "ms": 4352
+  },
+  "sable.follow.1": {
+   "k": "g7nt5v",
+   "ms": 3008
+  },
+  "sable.gg.1": {
+   "k": "1pyj1cg",
+   "ms": 3467
+  },
+  "sable.greet.1": {
+   "k": "13e7vue",
+   "ms": 3999
+  },
+  "sable.greet.2": {
+   "k": "c4t6g7",
+   "ms": 3018
+  },
+  "sable.rumour.1": {
+   "k": "1rqgwvh",
+   "ms": 6662
+  },
+  "sable.thanks.1": {
+   "k": "vgxb15",
+   "ms": 2397
+  },
+  "sable.tip.1": {
+   "k": "1nh91oj",
+   "ms": 4309
+  },
+  "sable.tip.2": {
+   "k": "qcq2ph",
+   "ms": 4561
+  },
+  "sable.tip.3": {
+   "k": "ipi7rg",
+   "ms": 4575
+  },
+  "sable.tip.4": {
+   "k": "gf3086",
+   "ms": 4043
+  },
+  "sable.truce.1": {
+   "k": "cwnsua",
+   "ms": 3008
+  },
+  "sela.all": {
+   "k": "1hi2729",
+   "ms": 2347
+  },
+  "sela.farewell.1": {
+   "k": "133kehs",
+   "ms": 3413
+  },
+  "sela.farewell.2": {
+   "k": "16g6zi2",
+   "ms": 2923
+  },
+  "sela.greeting": {
+   "k": "os2ohe",
+   "ms": 6122
+  },
+  "sela.idle.1": {
+   "k": "rk49uf",
+   "ms": 4479
+  },
+  "sela.idle.2": {
+   "k": "1q5xhu9",
+   "ms": 4843
+  },
+  "sela.none": {
+   "k": "1vnvnzb",
+   "ms": 7572
+  },
+  "sela.opened": {
+   "k": "13pasj0",
+   "ms": 4754
+  },
+  "sela.some": {
+   "k": "1fjooz2",
+   "ms": 4608
+  },
+  "tamsin.boss.1": {
+   "k": "1ckc3dd",
+   "ms": 5056
+  },
+  "tamsin.doing.1": {
+   "k": "1wrc7ya",
+   "ms": 4694
+  },
+  "tamsin.doing.2": {
+   "k": "1oyso5z",
+   "ms": 5071
+  },
+  "tamsin.follow.1": {
+   "k": "1hcl2g5",
+   "ms": 3497
+  },
+  "tamsin.gg.1": {
+   "k": "1caidns",
+   "ms": 3264
+  },
+  "tamsin.greet.1": {
+   "k": "78mj46",
+   "ms": 4159
+  },
+  "tamsin.greet.2": {
+   "k": "1knalb6",
+   "ms": 3861
+  },
+  "tamsin.rumour.1": {
+   "k": "18c6f5g",
+   "ms": 6432
+  },
+  "tamsin.thanks.1": {
+   "k": "1sboifa",
+   "ms": 3876
+  },
+  "tamsin.tip.1": {
+   "k": "87kage",
+   "ms": 5547
+  },
+  "tamsin.tip.2": {
+   "k": "sm8kyh",
+   "ms": 5069
+  },
+  "tamsin.tip.3": {
+   "k": "3frmns",
+   "ms": 5504
+  },
+  "tamsin.tip.4": {
+   "k": "12xm10b",
+   "ms": 6293
+  },
+  "tamsin.tip.5": {
+   "k": "11neusb",
+   "ms": 6310
+  },
+  "tamsin.truce.1": {
+   "k": "1lmaozv",
+   "ms": 5695
+  },
+  "tomas.idle.1": {
+   "k": "1481htu",
+   "ms": 4220
+  },
+  "tomas.idle.2": {
+   "k": "mspoe9",
+   "ms": 5294
+  },
+  "tomas.idle.3": {
+   "k": "j0ga14",
+   "ms": 4217
+  },
+  "tomas.idle.4": {
+   "k": "am7heq",
+   "ms": 4956
+  },
+  "tomas.idle.5": {
+   "k": "s0o6m1",
+   "ms": 4876
+  },
+  "vera.idle.1": {
+   "k": "19vkz55",
+   "ms": 5571
+  },
+  "vera.idle.2": {
+   "k": "trc2ol",
+   "ms": 3957
+  },
+  "vera.idle.3": {
+   "k": "1skf6ow",
+   "ms": 5500
+  },
+  "vera.idle.4": {
+   "k": "jtqy30",
+   "ms": 5944
+  },
+  "vera.idle.5": {
+   "k": "jptdds",
+   "ms": 5084
+  },
+  "wendell.boss.1": {
+   "k": "p4yg5f",
+   "ms": 4331
+  },
+  "wendell.doing.1": {
+   "k": "1xjd06v",
+   "ms": 4726
+  },
+  "wendell.doing.2": {
+   "k": "uw9og",
+   "ms": 4544
+  },
+  "wendell.follow.1": {
+   "k": "1qf0wko",
+   "ms": 3470
+  },
+  "wendell.gg.1": {
+   "k": "rw27q6",
+   "ms": 3520
+  },
+  "wendell.greet.1": {
+   "k": "kvatk8",
+   "ms": 4075
+  },
+  "wendell.greet.2": {
+   "k": "11dw2xf",
+   "ms": 4224
+  },
+  "wendell.rumour.1": {
+   "k": "7ooir6",
+   "ms": 6315
+  },
+  "wendell.thanks.1": {
+   "k": "120k5aj",
+   "ms": 3300
+  },
+  "wendell.tip.1": {
+   "k": "1yof463",
+   "ms": 3961
+  },
+  "wendell.tip.2": {
+   "k": "zh59v1",
+   "ms": 5433
+  },
+  "wendell.tip.3": {
+   "k": "1qdd01",
+   "ms": 4160
+  },
+  "wendell.tip.4": {
+   "k": "1i6hlum",
+   "ms": 4843
+  },
+  "wendell.truce.1": {
+   "k": "1wb5l6m",
+   "ms": 4843
+  }
+ }
+}

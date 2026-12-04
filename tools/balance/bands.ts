@@ -2,14 +2,22 @@
 // docs/content.md sections, DECISIONS (D), research report [04], or a run decision. A failed check is a
 // number that left its band; `pnpm balance` exits non-zero on any.
 
-import { STARTERS } from "../../packages/shared/src/content/weapons.ts";
-import { maxHp } from "../../packages/shared/src/content/progression.ts";
-import { STARTER_STATS, starterMaxHp } from "../../packages/shared/src/content/starters.ts";
+import { PLAIN_STARTER, STARTERS, WEAPONS } from "../../packages/shared/src/content/weapons.ts";
+import { LEVEL_CAP, maxHp, REGEN, xpAtLevel } from "../../packages/shared/src/content/progression.ts";
+import { BASE_MOVE, STARTER_STATS, starterMaxHp } from "../../packages/shared/src/content/starters.ts";
 import {
   affordability, BURST_FAMILIES, bossRows, COMBAT_FAMILIES, creatureRows, dominations, duelResults, median, progression,
-  pvpCell, PVP_LEVELS, roleLeaders, spellPeaks, weaponTable, type Family,
+  encounterGaps, oneRun, pvpCell, PVP_LEVELS, regenSafety, roleLeaders, spellPeaks, weaponTable, buildRows, GUARD_FAMILIES, type Family,
+  ROUTES, routeRun, SKIP_STORY, STORY, STORY_STEPS, storyStepPay,
 } from "./model.ts";
+import { MISSIONS } from "../../packages/shared/src/content/missions.ts";
+import { BLOCK_CAP, buildStats, TREE } from "../../packages/shared/src/content/tree.ts";
 import { WISHFALL } from "../../packages/shared/src/content/spells.ts";
+import { WILD_SITES } from "../../packages/shared/src/content/wildSites.ts";
+import { WORLD_EVENT_KINDS, WORLD_EVENT_MINUTES, worldEventKinds, worldEventXp } from "../../packages/shared/src/content/worldEvents.ts";
+
+import { ECO_SPECIES } from "../../packages/shared/src/content/ecology.ts";
+import { huntingSupply } from "./ecology.ts";
 
 export interface Check {
   id: string;
@@ -56,10 +64,43 @@ export const SPELL_POWER_BAND: [number, number] = [0.85, 1.15];
 /** §0's telegraph floor, held for spells too: a hit of this share of base HP or more warns for at least 1.2 s. */
 export const TELEGRAPH_SHARE = 0.4;
 export const TELEGRAPH_S = 1.2;
+/**
+ * #81: a build's edge over a plain character in a fight, PvP and PvE: best class damage × how much longer
+ * it lasts under the same hits, with every defensive node counted (HP, rolls, guard, Last Breath, tonics).
+ */
+export const BUILD_EDGE: [number, number] = [1, 1.45];
+/** #81: through a guard, a build's nodes let at least this share of what a plain guard lets through (a guard is never a wall). */
+export const GUARD_KEEP = 0.5;
 
+/**
+ * D-balance-11: every chain step pays at least this share of what farming the best area for the level it is done
+ * at pays in the step's minutes (its turn-in and its hunt's kills). The highest floor that keeps every step at or
+ * above D-balance-9's quarter and the wasted XP under STORY_WASTED_MAX.
+ */
+export const STORY_FLOOR = 0.38;
+/** D-balance-11: the story player's XP past the cap (≈ D-balance-9's 3,055, + 10%): the story can't buy more of it. */
+export const STORY_WASTED_MAX = 3360;
+
+/** World events (content §3.10): a share per minute of the event against farming per minute at its level. */
+export const EVENT_RATE: [number, number] = [0.5, 2];
+
+/** Every band check, in one model run (the model's per-run memo: model.ts oneRun). */
 export function checks(): Check[] {
+  return oneRun(allChecks);
+}
+
+function allChecks(): Check[] {
   const out: Check[] = [];
   const add = (c: Check) => out.push(c);
+
+  for (const species of ECO_SPECIES) {
+    const { solo, crowd, legacySolo, legacyCrowd, floor } = huntingSupply(species);
+    for (const [hunters, rate, legacy] of [[1, solo[0]!, legacySolo], [10, crowd[0]!, legacyCrowd]] as const) {
+      add({ id: `eco.supply.${species}.${hunters}`, what: `${species} first-hour supply (${hunters} hunting)`, value: fmt(rate, 0), band: `≥ ${legacy}`, ok: rate >= legacy, source: "content §3.9, nearby legacy respawn" });
+    }
+    const late = Math.min(...crowd.slice(2));
+    add({ id: `eco.floor.${species}`, what: `${species} crowd supply/h in hours 3–6`, value: fmt(late, 0), band: `≥ ${floor}`, ok: floor > 0 && late >= floor, source: "content §3.9, local population floor" });
+  }
 
   // --- weapons: sustained DPS against the tier median
   const rows = weaponTable().filter((r) => r.family !== "fists");
@@ -121,17 +162,77 @@ export function checks(): Check[] {
     add({ id: `boss.${b.id}`, what: `${b.id} two-player kill (min)`, value: fmt(b.killMin, 1), band: `${BOSS_MIN[0]}–${BOSS_MIN[1]}`, ok: inBand(b.killMin, ...BOSS_MIN), source: "content §4 (4.7 / 5.2 / 5.8 min modelled)" });
   }
 
-  // --- progression and coins
+  // --- out-of-combat regeneration (#77): it never runs inside a fight
+  const rg = regenSafety();
+  add({ id: "regen.creatureGap", what: `Longest pause between a hostile creature's attacks (${rg.creatureGapId})`, value: fmt(rg.creatureGapS), band: `< ${REGEN.DELAY_S} s (regen's delay)`, ok: rg.creatureGapS < REGEN.DELAY_S, source: "#77 (regen can't out-heal a fight)" });
+  add({ id: "regen.starterSwing", what: "Slowest starter weapon's time between attacks", value: fmt(rg.starterSwingS), band: `< ${REGEN.DELAY_S} s (regen's delay)`, ok: rg.starterSwingS < REGEN.DELAY_S, source: "#77 (a fighting player keeps the tag up)" });
+  add({ id: "regen.full", what: "Regeneration from 0 to full health (s)", value: fmt(rg.fullS, 0), band: "≥ 60 s (slower than a tonic)", ok: rg.fullS >= 60, source: "#77 (very slow self-healing)" });
+  // Bosses and trials (review 2026-11-13: not established there): an encounter whose own pauses reach
+  // the delay must be one the server holds regeneration for (REGEN.PAUSED_IN, D-fixplay-2).
+  for (const e of encounterGaps()) {
+    if (e.kind === "race" || e.kind === "collect") continue;
+    const paused = REGEN.PAUSED_IN.includes(e.kind);
+    add({ id: `regen.${e.kind}.${e.id}`, what: `Longest pause in ${e.kind} ${e.id} (${e.where})${paused ? "; regen held for the encounter" : ""}`, value: fmt(e.gapS), band: paused ? `held (REGEN.PAUSED_IN)` : `< ${REGEN.DELAY_S} s (regen's delay)`, ok: paused || e.gapS < REGEN.DELAY_S, source: "#77, D-fixplay-2 (regen can't out-heal a boss or a trial)" });
+  }
+
+  // --- progression and coins, for the player who skips the story and the one who does it (D-balance-9).
+  // The story player is held to the bands' floors (no faster than the curve allows) and to the cap's
+  // ceiling; the story's own minutes at a level are content a player chose, not a wall, so the level-5
+  // ceiling and the step check stay the skip-story player's (the skip-story ids keep their names).
   const prog = progression();
-  const at = (L: number) => prog.find((r) => r.level === L)!.reachedAt;
-  add({ id: "xp.level2", what: "Level 2 reached at (min)", value: fmt(at(2), 1), band: "≤ 2", ok: at(2) <= 2, source: "(D) level 2 ≈ 1 min" });
-  add({ id: "xp.level5", what: "Level 5 reached at (min)", value: fmt(at(5), 1), band: "7–13", ok: inBand(at(5), 7, 13), source: "(D) level 5 ≈ 9–10 min" });
-  add({ id: "xp.cap", what: "Level 20 reached at (min)", value: fmt(at(20), 0), band: "60–150", ok: inBand(at(20), 60, 150), source: "content §1.1 (60–120 min brief, 112 modelled)" });
-  for (let i = 1; i < prog.length - 2; i++) {
-    const r = prog[i]!;
-    const nb = (prog[i - 1]!.minutes + prog[i + 1]!.minutes) / 2;
-    const k = r.minutes / nb;
-    add({ id: `xp.step.L${r.level}`, what: `L${r.level} minutes ÷ neighbours' mean`, value: fmt(k), band: "≤ 2 and ≤ 15 min", ok: k <= 2 && r.minutes <= 15, source: "D-balance-1 (no level twice its neighbours)" });
+  for (const route of ROUTES) {
+    const skip = route === SKIP_STORY;
+    const rows = skip ? prog : progression(route);
+    const pre = skip ? "xp" : `xp.${route.id}`;
+    const who = skip ? "" : ` (the player who ${route.name})`;
+    const at = (L: number) => rows.find((r) => r.level === L)!.reachedAt;
+    add({ id: `${pre}.level2`, what: `Level 2 reached at (min)${who}`, value: fmt(at(2), 1), band: "≤ 2", ok: at(2) <= 2, source: "(D) level 2 ≈ 1 min" });
+    add({ id: `${pre}.level5`, what: `Level 5 reached at (min)${who}`, value: fmt(at(5), 1), band: skip ? "7–13" : "≥ 7", ok: skip ? inBand(at(5), 7, 13) : at(5) >= 7, source: "(D) level 5 ≈ 9–10 min" });
+    add({ id: `${pre}.cap`, what: `Level 20 reached at (min)${who}`, value: fmt(at(20), 0), band: "60–150", ok: inBand(at(20), 60, 150), source: "content §1.1 (60–120 min brief)" });
+    for (let i = 1; skip && i < rows.length - 2; i++) {
+      const r = rows[i]!;
+      const nb = (rows[i - 1]!.minutes + rows[i + 1]!.minutes) / 2;
+      const k = r.minutes / nb;
+      add({ id: `${pre}.step.L${r.level}`, what: `L${r.level} minutes ÷ neighbours' mean${who}`, value: fmt(k), band: "≤ 2 and ≤ 15 min", ok: k <= 2 && r.minutes <= 15, source: "D-balance-1 (no level twice its neighbours)" });
+    }
+    if (!skip) {
+      for (const a of affordability(rows)) {
+        const slack = a.item.startsWith("Heavy") ? 3 : 1;
+        add({ id: `shop.${route.id}.${a.item}`, what: `${a.item} (${a.price}) affordable at level${who}`, value: String(a.affordableAt), band: `≤ ${a.gate + slack}`, ok: a.affordableAt <= a.gate + slack, source: "content §1.4 (T2 at L6, T3 at L12)" });
+      }
+    }
+  }
+  // The story's XP lands below the cap (D-balance-9): the story player does every chain step before level 20, and
+  // the missions it does (the guides' and the chain steps) pay 45–60% of the XP from level 1 to the cap.
+  const story = routeRun(STORY);
+  const late = story.steps.filter((s) => STORY_STEPS.includes(s.id) && s.level >= LEVEL_CAP);
+  add({ id: "xp.story.overshoot", what: "Chain steps the story player reaches only at the cap (their XP lost)", value: late.length ? late.map((s) => s.id).join(", ") : "none", band: "none", ok: late.length === 0, source: "D-balance-9 (story XP never overshoots the cap)" });
+  const pay = storyStepPay();
+  const under = pay.filter((p) => p.ratio < STORY_FLOOR - 1e-9);
+  if (!pay.length) {
+    // Every step done at the cap: none is priced against farming, and the overshoot band already fails.
+    add({ id: "xp.story.floor", what: `Chain steps paying under ${STORY_FLOOR} × farming their minutes on-level`, value: "no step below the cap to price", band: "none", ok: false, source: "D-balance-11 (every step worth its minutes)" });
+  } else {
+    const low = pay.reduce((a, b) => (b.ratio < a.ratio ? b : a));
+    add({ id: "xp.story.floor", what: `Chain steps paying under ${STORY_FLOOR} × farming their minutes on-level (lowest: ${low.id} at L${low.level}, ${fmt(low.xp, 0)} XP for ${fmt(low.farmXp, 0)} farmed)`, value: under.length ? under.map((p) => `${p.id} ${fmt(p.ratio)}`).join(", ") : `none (lowest ${fmt(low.ratio)})`, band: "none", ok: under.length === 0, source: "D-balance-11 (every step worth its minutes)" });
+  }
+  add({ id: "xp.story.wasted", what: "XP the story player earns past the cap (counted for nothing)", value: fmt(story.wastedXp, 0), band: `≤ ${STORY_WASTED_MAX}`, ok: story.wastedXp <= STORY_WASTED_MAX, source: "D-balance-11 (story XP never buys more overshoot)" });
+  const share = MISSIONS.filter((m) => STORY.missionLevel[m.id] !== undefined).reduce((s, m) => s + m.reward.xp, 0) / xpAtLevel(LEVEL_CAP);
+  add({ id: "xp.story.share", what: "Mission XP on the story route (guides + chain steps) ÷ XP to the cap", value: fmt(share), band: "0.45–0.6", ok: inBand(share, 0.45, 0.6), source: "D-balance-9, D-balance-11 (missions are half the curve, not all of it)" });
+  // --- world events (content §3.10): one share over the event's usual minutes ÷ farming XP per minute at
+  // that level, at every level an event can run (its sites' upper bands). Above the band, joining events
+  // would beat the route; below it, nobody would walk over.
+  const eventLevels = [...new Set(WILD_SITES.filter((s) => worldEventKinds(s.body).length).map((s) => s.levels[1]))].filter((L) => L < 20);
+  for (const kind of WORLD_EVENT_KINDS) {
+    let lo = Infinity, hi = 0;
+    for (const L of eventLevels) {
+      const row = prog.find((r) => r.level === L);
+      if (!row || !row.xpPerMin) continue;
+      const k = worldEventXp(kind, L) / WORLD_EVENT_MINUTES[kind] / row.xpPerMin;
+      lo = Math.min(lo, k);
+      hi = Math.max(hi, k);
+    }
+    add({ id: `event.${kind}.rate`, what: `${kind}: a share per minute ÷ farming XP per minute (lowest–highest over levels ${eventLevels.join(", ")})`, value: `${fmt(lo)}–${fmt(hi)}`, band: `${EVENT_RATE[0]}–${EVENT_RATE[1]}`, ok: inBand(lo, ...EVENT_RATE) && inBand(hi, ...EVENT_RATE), source: "worlds lane (D-worlds-2): XP per hour stays in band" });
   }
   for (const a of affordability(prog)) {
     const slack = a.item.startsWith("Heavy") ? 3 : 1;
@@ -155,16 +256,52 @@ export function checks(): Check[] {
   add({ id: "starter.dominance", what: "Starters at least as good as another on every stat", value: dom.length ? dom.map((d) => d.join(" > ")).join(", ") : "none", band: "none", ok: dom.length === 0, source: "issue #9" });
   const leaders = roleLeaders();
   const leads = STARTERS.map((s) => Object.values(leaders).filter((names) => names.includes(s.name)).length);
-  STARTERS.forEach((s, i) => add({ id: `starter.${s.id}.role`, what: `${s.name} leads roles`, value: String(leads[i]), band: `1–${Object.keys(leaders).length - 1}`, ok: leads[i]! >= 1 && leads[i]! < Object.keys(leaders).length, source: "issue #9 (each plays differently, none strictly best)" }));
+  // The plain Traveller (#80) is the baseline by design: it leads nothing and has the base numbers.
+  STARTERS.forEach((s, i) => {
+    if (i === PLAIN_STARTER) return;
+    add({ id: `starter.${s.id}.role`, what: `${s.name} leads roles`, value: String(leads[i]), band: `1–${Object.keys(leaders).length - 1}`, ok: leads[i]! >= 1 && leads[i]! < Object.keys(leaders).length, source: "issue #9 (each plays differently, none strictly best)" });
+  });
+  const plain = STARTER_STATS[PLAIN_STARTER]!;
+  const plainBase = plain.hp === 1 && plain.speed === 1 && plain.dodgeCooldown === BASE_MOVE.dodgeCooldown && (plain.spellPower ?? 1) === 1;
+  add({ id: "starter.plain.base", what: `${STARTERS[PLAIN_STARTER]!.name}: HP, pace, roll and spell power at the base, leads ${leads[PLAIN_STARTER]} roles`, value: plainBase ? "base" : "not base", band: "base, leads 0", ok: plainBase && leads[PLAIN_STARTER] === 0, source: "#80 (an ordinary traveller, no special stats)" });
   const worst = Math.min(...duelResults().map((r) => Math.min(r.ratio, 1 / r.ratio)));
   add({ id: "starter.duels", what: "Most lopsided starter duel (loser's speed ÷ winner's)", value: fmt(worst), band: "≥ 0.6", ok: worst >= 0.6, source: "D-balance-4 (no hopeless matchup)" });
+
+  out.push(...buildChecks());
+  // Attuned on the strongest caster: still no spell one-shot, and the opening pair still doesn't kill.
+  const attuned = buildStats(["magic_attuned"]).spellPower;
+  add({ id: "build.spell.oneshot", what: "Largest spell hit with Attuned ÷ the most fragile starter's HP", value: fmt(peaks.hitOfFrail * attuned), band: `≤ ${BIGGEST_HIT}`, ok: peaks.hitOfFrail * attuned <= BIGGEST_HIT + 1e-9, source: "content §2.7 (no one-shots), #81" });
+  add({ id: "build.spell.pair", what: "Opening Frostbloom + Wishfall with Attuned ÷ the most fragile starter's HP", value: fmt(peaks.pairOfFrail * attuned), band: "< 1", ok: peaks.pairOfFrail * attuned < 1, source: "content §2.7, D-spells-9, #81" });
   return out;
 }
 
 function classOf(f: Family): string {
-  return f === "kunai" ? "ranged" : ["sunbrand", "riverstaff", "axe", "hammer"].includes(f) ? "melee" : ["hexquill", "emberglass", "stormcoil"].includes(f) ? "magic" : "ranged";
+  return f === "kunai" ? "ranged" : ["sunbrand", "riverstaff", "axe", "hammer", "boarspear"].includes(f) ? "melee" : ["hexquill", "emberglass", "stormcoil", "lantern"].includes(f) ? "magic" : "ranged";
 }
 
 function planetOf(npcId: string): string {
   return npcId === "bramblehorn" ? "arcadia" : npcId === "fenstalker" ? "hollowmere" : "meridian";
+}
+
+/** The build tree's checks (#81): every build's floor and its PvP and PvE edges, and each guard weapon tier's share through the guard. */
+export function buildChecks(): Check[] {
+  const out: Check[] = [];
+  const add = (c: Check) => out.push(c);
+  // --- the build tree (#81, content §1.6): plain, focused (each branch first) and spread builds at levels 5, 10 and 20
+  for (const r of buildRows()) {
+    const id = `build.${r.build.replace(/\s+/g, "-").toLowerCase()}.L${r.level}`;
+    add({ id: `${id}.floor`, what: `${r.build} build at level ${r.level}: fastest kill of the most fragile plain starter (${r.fastestFamily}, ${r.fastestHits} hits, server cadence)`, value: fmt(r.fastestTtk), band: `≥ ${STARTER_TTK_FLOOR} s and ≥ 2 hits`, ok: r.fastestTtk >= STARTER_TTK_FLOOR - 1e-9 && r.fastestHits >= 2, source: "D-balance-4 hard floor, held for every build" });
+    add({ id: `${id}.edge`, what: `${r.build} build at level ${r.level}: PvP edge over plain (best damage × lasting under a plain attacker, ${r.edgeWeapon}; HP, rolls, guard, Last Breath, tonics)`, value: fmt(r.edge), band: `${BUILD_EDGE[0]}–${BUILD_EDGE[1]}`, ok: inBand(r.edge, ...BUILD_EDGE), source: "#81 (a choice, not a lock-in: in band like a starter's light layer)" });
+    add({ id: `${id}.pve`, what: `${r.build} build at level ${r.level}: PvE edge over plain (best damage × lasting under the level's creatures, ${r.pveWeapon}; HP, rolls, guard, Last Breath, tonics)`, value: fmt(r.pveEdge), band: `${BUILD_EDGE[0]}–${BUILD_EDGE[1]}`, ok: inBand(r.pveEdge, ...BUILD_EDGE), source: "#81 (build tree review 4)" });
+  }
+  // Every guard weapon tier: what gets through a guard with the tree's block nodes ÷ what gets through a plain guard.
+  const guardBuild = buildStats(TREE.map((n) => n.id));
+  for (const fam of GUARD_FAMILIES) {
+    WEAPONS.find((w) => w.id === fam)!.tiers.forEach((t, i) => {
+      if (!t.block) return;
+      const keep = (1 - Math.min(BLOCK_CAP, t.block + guardBuild.block)) / (1 - t.block);
+      add({ id: `build.guard.${fam}.t${i + 1}`, what: `${fam} T${i + 1}: share through the guard with every block node ÷ plain (block ${fmt(t.block)} → ${fmt(Math.min(BLOCK_CAP, t.block + guardBuild.block))})`, value: fmt(keep), band: `≥ ${GUARD_KEEP}`, ok: keep >= GUARD_KEEP - 1e-9, source: "#81 (build tree review 4: T2 Sunbrand 75% → 90%)" });
+    });
+  }
+  return out;
 }

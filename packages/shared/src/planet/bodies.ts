@@ -1,9 +1,15 @@
-// The four bodies of FIRSTLIGHT: the safe hub Portus and three planets.
+// The bodies of FIRSTLIGHT: the safe hub Portus, three planets, Lumen, Arcadia's moon (#6), and
+// Scoria, the forge-world (D-planet-1).
 // Terrain numbers are tuning values; radius and pad layout come from DECISIONS.md.
 
-export type BodyId = "portus" | "arcadia" | "hollowmere" | "meridian";
-export const BODY_IDS: readonly BodyId[] = ["portus", "arcadia", "hollowmere", "meridian"];
-export const PLANET_IDS: readonly Exclude<BodyId, "portus">[] = ["arcadia", "hollowmere", "meridian"];
+export type BodyId = "portus" | "arcadia" | "hollowmere" | "meridian" | "lumen" | "scoria";
+export const BODY_IDS: readonly BodyId[] = ["portus", "arcadia", "hollowmere", "meridian", "lumen", "scoria"];
+/**
+ * The three original planets (each with an outpost, a shop, eggs and a boss, and the Grand Tour medal
+ * counts them); Lumen is a moon, and Scoria came later with its own outpost but none of the eggs
+ * (D-planet-1), so neither is one of them.
+ */
+export const PLANET_IDS: readonly Exclude<BodyId, "portus" | "lumen" | "scoria">[] = ["arcadia", "hollowmere", "meridian"];
 
 /**
  * Where a feature sits: midpoint of two pads, centre of three pads, a pad, or (`between`) a fraction `t` of the
@@ -17,6 +23,27 @@ export interface LakeFeature {
   at: FeatureAnchor;
   radius: number; // metres
   depth: number; // metres below water level at the centre
+  /**
+   * A cooled, solid lake (Scoria's Slagmere): the basin is filled flat to `solid` metres above the
+   * water level, so it is walkable ground (black glass), never liquid. Absent = an ordinary lake.
+   */
+  solid?: number;
+}
+
+/**
+ * A channel carved along the great circle from `from` to `to` (Scoria's lava rivers): its bed sits
+ * `depth` m below the water level, `width` m to either side of a meandering centre line, starting
+ * `start` of the way along (0..1) so a river can rise at a mountain's foot rather than its summit.
+ */
+export interface RiverFeature {
+  name: string;
+  from: FeatureAnchor;
+  to: FeatureAnchor;
+  width: number;
+  depth: number;
+  start: number;
+  /** Dry crossings: fractions of the way along where a basalt causeway (about 12 m wide) spans the lava. */
+  crossings?: number[];
 }
 
 export interface PeakFeature {
@@ -24,6 +51,8 @@ export interface PeakFeature {
   at: FeatureAnchor;
   height: number; // metres
   radius: number; // metres at the base
+  /** A volcano's cone (concave flanks) with a summit crater `radius` m across its rim and `depth` m deep. */
+  crater?: { radius: number; depth: number };
 }
 
 export interface TerrainParams {
@@ -38,6 +67,8 @@ export interface TerrainParams {
   offset: number;
   /** Terrace step height in metres (0 = none). Meridian's mesas. */
   terrace: number;
+  /** Hashed impact craters (bowl and rim) scattered over the body: Lumen's. Absent = none. */
+  craters?: { count: number; minRadius: number; maxRadius: number; depth: number };
 }
 
 export interface BodyDef {
@@ -55,6 +86,22 @@ export interface BodyDef {
   peaks: PeakFeature[];
   /** Level range of enemies (planets only). */
   levels: [number, number];
+  /** Pull on players (m/s²); absent = BASE_GRAVITY. Lumen's low gravity makes long, floaty jumps. */
+  gravity?: number;
+  /** Channels carved below the water level (Scoria's lava rivers). Absent = none. */
+  rivers?: RiverFeature[];
+  /** The body's "water" is lava (Scoria): it burns whoever stands in it (planet/lava.ts). */
+  lava?: boolean;
+  /** A plateau round pad 0 for its walled outpost: level with the pad out to `inner` m, back to the land by `outer`. */
+  plateau?: { inner: number; outer: number };
+}
+
+/** The pull everywhere but Lumen (m/s²): the client controller's and the server's movement envelope. */
+export const BASE_GRAVITY = 18;
+
+/** A body's pull on players (m/s²). */
+export function bodyGravity(body: BodyDef): number {
+  return body.gravity ?? BASE_GRAVITY;
 }
 
 const planetDefaults: TerrainParams = {
@@ -135,6 +182,55 @@ export const BODIES: Record<BodyId, BodyDef> = {
       { name: "Signal Ridge", at: { mid: [2, 0] }, height: 70, radius: 100 },
     ],
     levels: [12, 20],
+  },
+  // Arcadia's moon (#6): small, dry and cratered, a quarter of the pull (a jump rises ~5 m and
+  // hangs for ~3 s). No seas: the water level sits far below the ground, so its basins stay dust.
+  lumen: {
+    id: "lumen",
+    name: "Lumen",
+    radius: 240,
+    seed: 4004,
+    chunksPerFace: 6,
+    padLayout: "icosa",
+    waterLevel: -60,
+    terrain: {
+      ...planetDefaults, hillAmp: 5, hillScale: 90, mountainAmp: 12, mountainScale: 70, maskScale: 200, detailAmp: 0.7, offset: 2,
+      craters: { count: 34, minRadius: 7, maxRadius: 30, depth: 0.32 },
+    },
+    lakes: [{ name: "the Hush", at: { mid: [3, 7] }, radius: 50, depth: 9 }],
+    peaks: [],
+    levels: [6, 9],
+    gravity: 4.5,
+  },
+  // The forge-world (D-planet-1): black basalt plains well above its lava, which fills the rivers,
+  // Crucible Lake and the low ground; Mount Bellows, a volcano with a glowing crater, looms east of
+  // Anvil Rest (pad 0); Slagmere is a cooled lake of black glass you can walk on.
+  scoria: {
+    id: "scoria",
+    name: "Scoria",
+    radius: 850,
+    seed: 5005,
+    chunksPerFace: 14,
+    padLayout: "icosa",
+    waterLevel: 0,
+    terrain: { ...planetDefaults, hillAmp: 11, hillScale: 170, mountainAmp: 30, mountainScale: 85, maskScale: 340, maskThreshold: 0.16, detailAmp: 1.3, offset: 2.6 },
+    lakes: [
+      { name: "Crucible Lake", at: { tri: [0, 3, 5] }, radius: 115, depth: 14 },
+      { name: "Slagmere", at: { mid: [2, 4] }, radius: 80, depth: 4, solid: 0.4 },
+    ],
+    peaks: [
+      // Its crater floor is the Crucible Hearth (the boss arena, about 60 m across).
+      { name: "Mount Bellows", at: { between: [0, 5, 0.4] }, height: 250, radius: 300, crater: { radius: 62, depth: 42 } },
+      { name: "Glasshorn Spires", at: { tri: [1, 6, 7] }, height: 70, radius: 110 },
+    ],
+    rivers: [
+      // From Bellows' foot down to Crucible Lake (the Slag Causeway crosses it near the lake), and south past Slagmere.
+      { name: "the Firerun", from: { between: [0, 5, 0.4] }, to: { tri: [0, 3, 5] }, width: 9, depth: 3, start: 0.42, crossings: [0.565] },
+      { name: "the Cinder Vein", from: { between: [0, 5, 0.4] }, to: { tri: [2, 4, 8] }, width: 7, depth: 2.5, start: 0.3 },
+    ],
+    levels: [8, 16],
+    lava: true,
+    plateau: { inner: 44, outer: 80 },
   },
 };
 

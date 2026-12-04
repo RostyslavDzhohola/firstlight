@@ -4,15 +4,26 @@
 
 import type { BodyId } from "../planet/bodies.ts";
 import type { InvItem } from "../net/protocol.ts";
+import type { ChainId } from "./chains.ts";
+import { SCORIA_STORY_MISSIONS, STORY_MISSIONS } from "./storyMissions.ts";
 
 export type MissionType = "hunt" | "find" | "reach" | "race" | "defend" | "collect";
-export type MissionId = "A1" | "A2" | "A3" | "H1" | "H2" | "H3" | "M1" | "M2" | "M3" | "A4" | "H4" | "T1" | "T2" | "T3";
+export type MissionId = "A1" | "A2" | "A3" | "H1" | "H2" | "H3" | "M1" | "M2" | "M3" | "A4" | "H4" | "T1" | "T2" | "T3" | "L1"
+  // 2026-11-23, the writer's story (storyMissions.ts, chains.ts)
+  | "P1" | "P2" | "P4" | "AC1" | "AC2" | "AC3" | "HM1" | "HM2" | "HM3" | "LM1" | "LM2" | "LM3"
+  | "MR1" | "MR2" | "MR3" | "MR4" | "XW1" | "XW2" | "XW3" | "XW5" | "XW6"
+  // 2026-12-01, the story on Scoria (storyMissions.ts)
+  | "P3" | "SC1" | "SC2" | "SC3" | "SC4" | "XW4" | "XW7"
+  // Scoria (D-planet-1)
+  | "S1" | "S2" | "S3";
 
 export interface HuntTarget {
   /** NPC def id as emitted in kill events by the NPC lane (e.g. "hopbit"). */
   npcKind: string;
   count: number;
   label: string;
+  /** This target's spawn area, instead of the mission's `place` (null: anywhere). */
+  place?: string | null;
 }
 
 export interface MissionDef {
@@ -24,8 +35,12 @@ export interface MissionDef {
   objective: string;
   recLevel: [number, number];
   reward: { xp: number; coins: number; items: InvItem[] };
-  /** hunt: kills that count (by any credited player), optionally only inside a place. */
-  hunt?: { targets: HuntTarget[]; place?: string };
+  /**
+   * hunt: kills that count (by any credited player), optionally only inside a place. `site`: the wild
+   * site (content/wildSites.ts) the hunt leads to when none of its creatures is in view (L1: the
+   * Quietfall Wreck, where the Cratermaw nests); it doesn't limit which kills count.
+   */
+  hunt?: { targets: HuntTarget[]; place?: string; site?: string };
   /** find: interact with this world object (only visible while the mission is active). */
   find?: { object: string; itemName: string };
   /** reach: enter the trigger radius around a place. */
@@ -54,6 +69,20 @@ export interface MissionDef {
   pitch: string;
   /** What the mission routes the player toward (content.md §5). */
   routes: string;
+  /** A step of a mission chain (chains.ts): the chain, its step number, and the step it requires done this life. */
+  chain?: ChainId;
+  step?: number;
+  requires?: MissionId;
+  /** The giver's other lines for a story step (the offer is `pitch`; dialogue.ts speaks them). */
+  lines?: StepLines;
+}
+
+/** What a story step's giver says besides the offer: on accepting, while it runs, on completing, and after. */
+export interface StepLines {
+  accept: string;
+  progress: string;
+  complete: string;
+  after: string;
 }
 
 export interface DefendWave {
@@ -73,8 +102,11 @@ export interface GuideDef {
 
 export const GUIDES: Record<Exclude<BodyId, "portus">, GuideDef> = {
   arcadia: { id: "guide_arcadia", body: "arcadia", name: "Lark", role: "a young shepherd", greeting: "Mind the lake. And the sheep. Mostly the lake." },
-  hollowmere: { id: "guide_hollowmere", body: "hollowmere", name: "Sexton Mabry", role: "the chapel grave-keeper", greeting: "Every bell here rings for someone. Try not to make it you." },
+  hollowmere: { id: "guide_hollowmere", body: "hollowmere", name: "Sexton Mabry", role: "the chapel grave-keeper", greeting: "Every bell out here rings for somebody. I keep the list. Try not to be on it." },
   meridian: { id: "guide_meridian", body: "meridian", name: "Rook Calder", role: "an ex-Oversight courier", greeting: "Oversight runs this rock. I just run errands they'd rather I didn't." },
+  lumen: { id: "guide_lumen", body: "lumen", name: "Surveyor Odile", role: "a stranded moon surveyor", greeting: "Jump gently. Up here you come down slower than your mistakes." },
+  // Scoria (D-planet-1; docs/story BIBLE §2): the forge-scout at Anvil Rest.
+  scoria: { id: "guide_scoria", body: "scoria", name: "Orla Clinker", role: "a forge-scout", greeting: "Welcome to Anvil Rest. Boots off the lava, eyes on the ridges." },
 };
 
 const items = (...l: [string, number][]): InvItem[] => l.map(([id, qty]) => ({ id, tier: 1, qty }));
@@ -85,7 +117,7 @@ export const MISSIONS: readonly MissionDef[] = [
     objective: "Kill 8 Hopbits inside Clover Fields", recLevel: [1, 3],
     reward: { xp: 80, coins: 30, items: items(["tonic_small", 2]) },
     hunt: { targets: [{ npcKind: "hopbit", count: 8, label: "Hopbits" }], place: "clover_fields" },
-    pitch: "The Hopbits are chewing the clover to stubble. Thin them out for me?",
+    pitch: "Hopbits have eaten Clover Fields down to stubble. Eight fewer Hopbits and the clover might stand a chance.",
     routes: "Clover Fields' far edge looks down on Glasswater Lake, where coral spikes break the surface.",
   },
   {
@@ -93,7 +125,7 @@ export const MISSIONS: readonly MissionDef[] = [
     objective: "Pick up the Shepherd's Bell at the edge of Lacefall's plunge pool", recLevel: [2, 4],
     reward: { xp: 120, coins: 40, items: [] },
     find: { object: "a2_bell", itemName: "the Shepherd's Bell" },
-    pitch: "My flock's bell went down by Lacefall. Funny thing, it keeps ringing.",
+    pitch: "My flock's bell fell in by Lacefall. It's still ringing down there. Bells shouldn't do that.",
     routes: "Light motes drift out of a gap in the falling water.",
   },
   {
@@ -101,7 +133,7 @@ export const MISSIONS: readonly MissionDef[] = [
     objective: "Enter the 8 m trigger at the Gull Point overlook", recLevel: [3, 6],
     reward: { xp: 180, coins: 60, items: items(["tonic_large", 1]) },
     reach: { place: "gull_point_overlook", radius: 8 },
-    pitch: "Folks say the lake breathes. Don't swim at Gull Point.",
+    pitch: "Go up to the Gull Point overlook and watch the lake for me. Folk say it breathes. Don't swim.",
     routes: "Two Tide Stones sit on the shore below the overlook.",
   },
   {
@@ -117,7 +149,7 @@ export const MISSIONS: readonly MissionDef[] = [
     objective: "Pick up the ledger from the Drowned Chapel altar", recLevel: [8, 11],
     reward: { xp: 900, coins: 150, items: [] },
     find: { object: "h2_ledger", itemName: "the Sexton's Ledger" },
-    pitch: "My ledger of the buried is on the Drowned Chapel altar. Something guards it now.",
+    pitch: "I left my ledger on the Drowned Chapel altar. Every name I've buried is in it, and something's sitting on it now.",
     routes: "Three bell ropes hang beside the altar.",
   },
   {
@@ -125,7 +157,7 @@ export const MISSIONS: readonly MissionDef[] = [
     objective: "Reach the top platform of the Tolling Tower", recLevel: [9, 12],
     reward: { xp: 1100, coins: 180, items: [] },
     reach: { place: "tolling_tower", radius: 8 },
-    pitch: "Climb the Tolling Tower ramps and tell me what you see in the Nave.",
+    pitch: "Climb the Tolling Tower and look down into the Nave. Then come back and tell me I was wrong about what's in there.",
     routes: "The platform looks into the Hollow Nave's broken roof.",
   },
   {
@@ -164,7 +196,7 @@ export const MISSIONS: readonly MissionDef[] = [
     objective: "Gather the 5 torn kite panels the wind dropped in the meadow between Dawnpad and Clover Fields", recLevel: [1, 3],
     reward: { xp: 60, coins: 25, items: [] },
     collect: { pieces: ["a4_kite_1", "a4_kite_2", "a4_kite_3", "a4_kite_4", "a4_kite_5"], radius: 2.5, itemName: "kite panels" },
-    pitch: "The wind took my kite apart. The pieces glow a bit, they're lined. Follow the glow.",
+    pitch: "The wind took my kite apart and dropped it across the meadow. The panels glow a little. Follow the glow.",
     routes: "The meadow runs on into Clover Fields, where the Hopbits graze.",
   },
   {
@@ -188,7 +220,7 @@ export const MISSIONS: readonly MissionDef[] = [
     objective: "Run the eight lit rings around Highscore Hill, in order, within 75 seconds of the first", recLevel: [4, 7],
     reward: { xp: 300, coins: 80, items: [] },
     race: { rings: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `t1_ring_${i}`), radius: 4.5, limitS: 75 },
-    pitch: "The first gleam never sits still. It runs a ring road on Arcadia; keep pace and it's yours.",
+    pitch: "The first gleam won't sit still. It runs the ring road round Highscore Hill. Keep up with it and it's yours.",
     routes: "The ring road circles Highscore Hill; its crowns of voxel creatures don't like runners.",
   },
   {
@@ -215,6 +247,62 @@ export const MISSIONS: readonly MissionDef[] = [
     pitch: "The third gleam broke on Meridian's salt. Gather every shard before Oversight files them away.",
     routes: "The Glasspan Salt Flats: open ground, long sightlines, and patrols that notice you.",
   },
+  {
+    // Lumen (#6): Lark on Arcadia sends you up through the moon portal by Dawnpad.
+    id: "L1", body: "lumen", guide: "Lark", giver: "guide_arcadia", type: "hunt", name: "The Thing in the Wreck",
+    objective: "On Lumen, put down the Cratermaw in the Quietfall wreck and 4 Glimmerhops", recLevel: [6, 9],
+    reward: { xp: 650, coins: 110, items: items(["tonic_large", 1]) },
+    hunt: { targets: [{ npcKind: "cratermaw", count: 1, label: "Cratermaw" }, { npcKind: "glimmerhop", count: 4, label: "Glimmerhops" }], site: "quietfall_wreck" },
+    pitch: "See the moon? There's a hauler crashed up there, and something's nesting in it. The moon portal is right behind me.",
+    routes: "Through the moon portal by Dawnpad; on Lumen, follow the crater rims to the broken hauler.",
+  },
+  // ---------------------------------------------------------------- 2026-11-23: the writer's story (storyMissions.ts)
+  ...STORY_MISSIONS,
+  // ---------------------------------------------------------------- Scoria (D-planet-1; docs/story BIBLE §5.1)
+  // Orla Clinker's three at Anvil Rest: Sootbough, then across the Slag Causeway, then up Mount Bellows.
+  {
+    id: "S1", body: "scoria", guide: "Orla Clinker", type: "hunt", name: "Slag Clear",
+    objective: "Kill 8 Slaglings inside Sootbough", recLevel: [8, 11],
+    reward: { xp: 950, coins: 155, items: items(["tonic_large", 1]) },
+    hunt: { targets: [{ npcKind: "slagling", count: 8, label: "Slaglings" }], place: "sootbough" },
+    pitch: "Slaglings are swarming Sootbough like hot ants. Clear eight before they melt my signposts.",
+    lines: {
+      accept: "Good. Stay out of the bright orange puddles—they don't give warnings twice.",
+      progress: "Still crawling through the ash trees? Keep moving; Slaglings love a still boot.",
+      complete: "Eight less embers chewing on the road. You might actually last on Scoria.",
+      after: "Sootbough's quiet for an hour. Enjoy it before the next batch cools.",
+    },
+    routes: "Sootbough's far slope opens onto Crucible Lake with Mount Bellows glowing across the lava.",
+  },
+  {
+    id: "S2", body: "scoria", guide: "Orla Clinker", type: "find", name: "The Cooling Hammer",
+    objective: "Pick up the Forge-Scout's Hammer at the broken kiln on the Slag Causeway", recLevel: [10, 13],
+    reward: { xp: 1350, coins: 210, items: [] },
+    find: { object: "s2_hammer", itemName: "the Forge-Scout's Hammer" },
+    pitch: "Left a scout's hammer by a busted kiln on the Slag Causeway. Fetch it before the hounds bury it.",
+    lines: {
+      accept: "Mind the Kiln Hounds on the bridge. Fast teeth, narrow stone.",
+      progress: "Broken kiln, halfway across the Causeway. You'll spot the brass handle glint.",
+      complete: "You found it. My brother's, actually. Didn't think I'd see that handle again. Thanks.",
+      after: "Feels right having that weight back on my belt. Now we look uphill.",
+    },
+    routes: "The Slag Causeway crosses the Firerun near Crucible Lake, straight toward Mount Bellows.",
+  },
+  {
+    id: "S3", body: "scoria", guide: "Orla Clinker", type: "reach", name: "Over the Hearth",
+    objective: "Enter the 8 m trigger at the Vent Terrace overlooking Mount Bellows's caldera", recLevel: [12, 15],
+    reward: { xp: 1750, coins: 265, items: items(["tonic_large", 2]) },
+    reach: { place: "vent_terrace", radius: 8 },
+    pitch: "Climb to the Vent Terrace and peer into Mount Bellows. See what's hammering under our feet.",
+    lines: {
+      accept: "Don't jump in alone. Two Sluice Valves down there—one pair of boots won't cut it.",
+      progress: "Follow the stepped basalt up the volcano's shoulder. Look for the steam vents.",
+      complete: "So the Kilnwright's still stoking. Bring friends before you step down onto that hearth.",
+      after: "If you ever drop into the Crucible Hearth, pack cold tonics and someone you trust.",
+    },
+    routes: "The Vent Terrace looks straight down into the Crucible Hearth, its two Sluice Valves, and the Kilnwright.",
+  },  // ---------------------------------------------------------------- 2026-12-01: the story on Scoria (storyMissions.ts)
+  ...SCORIA_STORY_MISSIONS,
 ];
 
 export const MISSION_BY_ID: ReadonlyMap<string, MissionDef> = new Map(MISSIONS.map((m) => [m.id, m]));
@@ -262,8 +350,12 @@ export const MISSION_NPC_KINDS: readonly string[] = [...new Set(MISSIONS.flatMap
  * wilds and admin spawns) is for, ignoring quotas, or -1. The mission's place, if any, must match.
  */
 export function huntTargetIndex(def: MissionDef, npcKind: string, area: string | null): number {
-  if (!def.hunt || (def.hunt.place && area !== def.hunt.place)) return -1;
-  return def.hunt.targets.findIndex((t) => t.npcKind === npcKind);
+  if (!def.hunt) return -1;
+  return def.hunt.targets.findIndex((t) => {
+    if (t.npcKind !== npcKind) return false;
+    const place = t.place !== undefined ? t.place : def.hunt!.place;
+    return !place || area === place;
+  });
 }
 
 /**
@@ -277,9 +369,11 @@ export function huntCredit(def: MissionDef, counts: readonly number[] | undefine
 }
 
 /**
- * The mission the HUD tracker marks as tracked and the mission pointer follows: the first open one
- * given out on `body`, else the first open one anywhere.
+ * The mission the HUD tracker marks as tracked and the mission pointer follows: the one the player
+ * chose (`chosen`, #69) while it is still open, else the first open one given out on `body`, else
+ * the first open one anywhere.
  */
-export function trackedMission<T extends { id: string; done: boolean }>(missions: readonly T[], body: BodyId): T | null {
-  return missions.find((m) => !m.done && MISSION_BY_ID.get(m.id)?.body === body) ?? missions.find((m) => !m.done) ?? null;
+export function trackedMission<T extends { id: string; done: boolean }>(missions: readonly T[], body: BodyId, chosen: string | null = null): T | null {
+  const pick = chosen ? missions.find((m) => m.id === chosen && !m.done && MISSION_BY_ID.has(m.id)) : undefined;
+  return pick ?? missions.find((m) => !m.done && MISSION_BY_ID.get(m.id)?.body === body) ?? missions.find((m) => !m.done) ?? null;
 }

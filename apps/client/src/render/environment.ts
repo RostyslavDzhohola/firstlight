@@ -7,7 +7,7 @@
 
 import * as THREE from "three/webgpu";
 import {
-  dayT as dayAt, DAY_MS, isWeather, nextStrike, skyState, SKY_PROFILES, sunAngles, weatherAmount,
+  dayT as dayAt, DAY_MS, isWeather, nextStrike, skyBodyPlace, skyState, SKY_PROFILES, sunAngles, weatherAmount,
   type BodyId, type SkyState, type Strike, type Weather,
 } from "@firstlight/shared";
 import { flags } from "../config.ts";
@@ -19,6 +19,7 @@ import type { ResolvedSettings } from "./quality.ts";
 import type { RenderCtx } from "./renderer.ts";
 import { sliceFor } from "./skyLut.ts";
 import { terrainUniforms } from "./terrainMaterial.ts";
+import { OLD_SHADE, toneToe } from "./toneMap.ts";
 import { vegetationFx } from "./vegetationAssets.ts";
 import { WeatherFx } from "./weather.ts";
 import { WORLD_LOOKS } from "./worldLooks.ts";
@@ -45,6 +46,10 @@ export interface WeatherLook {
   /** Rain sound and wind sound at full intensity. */
   rainSound: number;
   windSound: number;
+  /** Scoria (D-planet-1): motes that glow (embers) in this colour, HDR-scaled by `glow`; and the haze's tint instead of the dust's sand. */
+  glow?: number;
+  glowColor?: number;
+  tint?: number;
 }
 
 export const WEATHER_LOOKS: Record<Weather, WeatherLook> = {
@@ -54,7 +59,12 @@ export const WEATHER_LOOKS: Record<Weather, WeatherLook> = {
   drizzle: { cloud: 0.45, fogMul: 2.6, hazeMul: 2.2, fogStartMul: 0.5, drops: 0.45, fall: 4.5, len: 0.22, width: 0.008, alpha: 0.24, wind: 1, wet: 0.6, dust: 0, rainSound: 0.35, windSound: 0.1 },
   fog: { cloud: 0.4, fogMul: 4.5, hazeMul: 3, fogStartMul: 0.25, drops: 0, fall: 1, len: 0.1, width: 0.01, alpha: 0, wind: 0.5, wet: 0.2, dust: 0, rainSound: 0, windSound: 0.1 },
   dust: { cloud: 0.3, fogMul: 5, hazeMul: 4, fogStartMul: 0.3, drops: 0.8, fall: 0.6, len: 0.09, width: 0.09, alpha: 0.2, wind: 7, wet: 0, dust: 1, rainSound: 0, windSound: 1 },
+  // Scoria's ember-fall: glowing sparks drifting down out of a smoky sky (motes, lit from within).
+  embers: { cloud: 0.25, fogMul: 1.6, hazeMul: 1.5, fogStartMul: 0.8, drops: 0.55, fall: 1.1, len: 0.05, width: 0.05, alpha: 0.9, wind: 1.5, wet: 0, dust: 1, rainSound: 0, windSound: 0.35, glow: 3.2, glowColor: 0xff7a2a, tint: 0x8a4a34 },
+  // Ash haze off Mount Bellows: grey flakes and a thick grey-brown murk.
+  ash: { cloud: 0.55, fogMul: 3.4, hazeMul: 2.8, fogStartMul: 0.4, drops: 0.7, fall: 0.7, len: 0.07, width: 0.07, alpha: 0.4, wind: 2.5, wet: 0, dust: 1, rainSound: 0, windSound: 0.6, tint: 0x6a5c54 },
 };
+const DUST_TINT = new THREE.Color(0xc8925a);
 
 /** Night grade: cooler, slightly desaturated, lifted shadows (blended in by the night factor). */
 const NIGHT_GRADE: GradeParams = { slope: [0.94, 1.0, 1.12], offset: [0.01, 0.016, 0.03], power: [0.94, 0.92, 0.9], saturation: 0.9, hue: 0 };
@@ -67,6 +77,32 @@ const NIGHT_MOON = 1.9;
 const NIGHT_FILL = 1.75;
 const NIGHT_BOUNCE = 0.45;
 const NIGHT_EXPOSURE = 1.12;
+/**
+ * The day's ground bounce (D-polish-3, D-polish-12; play-tests: "walls look dark in shade", "shade
+ * walls still read charcoal"): sunlit ground lights what faces it, so the sky fill's ground colour
+ * gains the key's colour × its strength × the sun's height × this (a ground albedo, over the true
+ * one: stylised shade). Without it a wall turned from the sun got only the looks' dim fixed ground
+ * colour, about a tenth of the sunlit side's light. Faces turned up see the sky and keep their
+ * light; a sunlit wall gains about a quarter.
+ */
+export const DAY_BOUNCE = 0.42;
+/**
+ * The bounce's sun height (the sine of its elevation) never counts as lower than this while the sun
+ * is up: with the sun low the ground gets little, but haze and every lit upright (trunks, hills,
+ * walls) scatter it sideways, so shade keeps a warm fill at dusk and on Hollowmere, whose sun is
+ * low all day. The key's own dusk fade still takes it to nothing at sunset.
+ */
+export const LOW_SUN_BOUNCE = 0.3;
+/**
+ * The tone mapper's toe by day (render/toneMap.ts; 1 = three's Neutral, which the night keeps):
+ * shade lit by the fill alone sits in the toe, and at full strength it came out a third as bright
+ * as it was lit (a concrete wall at sRGB 34 beside a sunlit side at 118).
+ */
+export const DAY_TOE = 0.45;
+/** The orbit clock while the time of day is held (photo mode, ?time, admin staging, the bench): any fixed value. */
+const HELD_ORBIT_MS = 0;
+/** The night key light never comes from lower than this (radians, 18°), so night stays readable. */
+const MOON_MIN_ELEV = THREE.MathUtils.degToRad(18);
 const DUSK_SUN = new THREE.Color(0xff9a5a);
 const OVERCAST = new THREE.Color(0x8a94a4);
 const RAIN_DAY = new THREE.Color(0.62, 0.66, 0.74);
@@ -128,6 +164,8 @@ const BAKE_MATCH_COS_ZERO = Math.cos(1.0);
 
 export interface EnvAudio {
   setWeather(rain: number, wind: number): void;
+  /** The night factor, for the music's night variant (optional: older callers don't have it). */
+  setNight?(night: number): void;
   thunder(delaySec: number, distance: number): void;
 }
 
@@ -183,12 +221,13 @@ export class Environment {
   private readonly grade: GradeParams = { slope: [1, 1, 1], offset: [0, 0, 0], power: [1, 1, 1], saturation: 1, hue: 0 };
   private readonly c1 = new THREE.Color();
   private readonly c2 = new THREE.Color();
+  private readonly c3 = new THREE.Color();
   private readonly rainColor = new THREE.Color();
   private readonly cols = {
     dayZenith: new THREE.Color(), dayMid: new THREE.Color(), dayHorizon: new THREE.Color(), dayGround: new THREE.Color(),
     nightZenith: new THREE.Color(), nightMid: new THREE.Color(), nightHorizon: new THREE.Color(), nightGround: new THREE.Color(),
     glow: new THREE.Color(), sun: new THREE.Color(), moon: new THREE.Color(),
-    hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), nightHemiSky: new THREE.Color(), nightHemiGround: new THREE.Color(),
+    hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), sunFillGround: new THREE.Color(), nightHemiSky: new THREE.Color(), nightHemiGround: new THREE.Color(),
   };
   private drops = { amount: 0, kind: 0, fall: 9, wind: 0, len: 0.5, width: 0.012, alpha: 0 };
   /** Fireflies showing now 0..1 (night × the planet's own amount, none in rain). */
@@ -239,13 +278,26 @@ export class Environment {
     this.lutRange[0] = p.minElev;
     this.lutRange[1] = p.maxElev;
     this.loadPalette();
-    // Moonlight comes from the highest sky planet, so the light matches what you see.
-    let best = look.skyPlanets[0];
-    for (const p of look.skyPlanets) if (best && p.elevDeg > best.elevDeg) best = p;
-    if (best) {
-      rig.sky.moonElev = THREE.MathUtils.degToRad(Math.max(18, best.elevDeg));
-      rig.sky.moonAz = THREE.MathUtils.degToRad(best.azDeg);
+  }
+
+  /**
+   * The sky bodies for this frame (#5, #6): each on its orbit for this sun and orbit clock, into the
+   * rig's `sky.bodies` (SkyPlanets draws them there); and the night key light from Lumen while it is
+   * up, else the highest of them, never lower than 18° so night stays readable.
+   */
+  private placeSkyBodies(look: BodyLook, rig: SunRig, sunElev: number, sunAz: number, orbitMs: number) {
+    const bodies = rig.sky.bodies;
+    let best = -1, moon = -1;
+    for (let i = 0; i < look.skyPlanets.length && i < bodies.length; i++) {
+      const sp = look.skyPlanets[i]!;
+      const b = skyBodyPlace(this.body, sp.body, sunElev, sunAz, orbitMs, bodies[i]);
+      if (best < 0 || b.elev > bodies[best]!.elev) best = i;
+      if (sp.body === "lumen") moon = i;
     }
+    if (moon >= 0 && bodies[moon]!.elev > 0) best = moon;
+    if (best < 0) return;
+    rig.sky.moonElev = Math.max(MOON_MIN_ELEV, bodies[best]!.elev);
+    rig.sky.moonAz = bodies[best]!.az;
   }
 
   /**
@@ -327,7 +379,8 @@ export class Environment {
 
     // ---- time of day
     let elev: number, az: number;
-    if ((!on.daynight || this.referenceSun) && this.timeOv === null) {
+    const fixedSky = (!on.daynight || this.referenceSun) && this.timeOv === null;
+    if (fixedSky) {
       elev = look.sunElev;
       az = look.sunAz;
       this.dayT = referenceDayT(this.body, elev);
@@ -337,6 +390,10 @@ export class Environment {
       elev = a.elev;
       az = a.az;
     }
+    // A held time of day holds the bodies too (a fixed orbit clock): where they stand then depends on
+    // the held time alone, the same for every client and still while it is held.
+    const held = fixedSky || this.timeOv !== null || st.dayHold !== undefined;
+    this.placeSkyBodies(look, rig, elev, az, held ? HELD_ORBIT_MS : now);
     this.sunElev = elev;
     const { night, dusk, sunUp } = lightFactors(elev, look.sunElev, this.factors);
     this.night = night;
@@ -428,6 +485,7 @@ export class Environment {
     atmo.haze.value = look.haze * lerp(1, wl.hazeMul, a);
     atmo.fogStart.value = look.fogStart * lerp(1, wl.fogStartMul, a);
     atmo.fogTintAmt.value = wl.dust * a * 0.8;
+    atmo.fogTint.value.set(wl.tint ?? DUST_TINT.getHex());
 
     // ---- lights: sun by day, moon at night, fill from the sky
     const sk = rig.sky;
@@ -444,11 +502,17 @@ export class Environment {
     terrainUniforms.sunMatch.value = bakedSunMatch(elev, az, look.sunElev, look.sunAz) * (sunI / look.sunIntensity);
     this.c1.copy(C.hemiSky).lerp(C.nightHemiSky, night);
     if (cloud > 0) this.c1.lerp(OVERCAST, cloud * 0.4);
-    this.c2.copy(C.hemiGround).lerp(C.nightHemiGround, night).lerp(this.c1, night * NIGHT_BOUNCE);
-    rig.setFill(this.c1, this.c2, lerp(look.hemiIntensity, look.night.hemiIntensity * NIGHT_FILL, night) * (1 + cloud * 0.15) + flash * 2.2);
+    // A look's own sunlit fill (sunFill) is there while the sun is the key and gone with it, like the
+    // bounce: from night 0.4 on, the fill is the blend of the look's plain numbers and its night's.
+    const sunFill = OLD_SHADE || !look.sunFill ? 0 : sunUp * (1 - smooth(0.2, 0.4, night));
+    this.c2.copy(C.hemiGround).lerp(C.sunFillGround, sunFill).lerp(C.nightHemiGround, night).lerp(this.c1, night * NIGHT_BOUNCE);
+    if (!sk.keyIsMoon && sunI > 0) this.c2.add(this.c3.copy(atmo.sunColor.value).multiplyScalar(sunI * (OLD_SHADE ? Math.max(0, Math.sin(elev)) * 0.3 : Math.max(LOW_SUN_BOUNCE, Math.sin(elev)) * DAY_BOUNCE)));
+    const dayFill = lerp(look.hemiIntensity, look.sunFill?.intensity ?? look.hemiIntensity, sunFill);
+    rig.setFill(this.c1, this.c2, lerp(dayFill, look.night.hemiIntensity * NIGHT_FILL, night) * (1 + cloud * 0.15) + flash * 2.2);
     atmo.nightRim.value = night;
 
-    // ---- post: exposure, bloom, grade
+    // ---- post: exposure, the tone mapper's toe, bloom, grade
+    toneToe.value = OLD_SHADE ? 1 : lerp(DAY_TOE, 1, night);
     this.ctx.renderer.toneMappingExposure = look.exposure * lerp(1, look.night.exposure * NIGHT_EXPOSURE, night) * (1 + flash * 0.45) * this.photoExposure;
     postUniforms.bloomThreshold.value = lerp(look.bloomThreshold, 0.85, night);
     postUniforms.bloomStrength.value = look.bloomStrength * (1 + 0.6 * night);
@@ -468,9 +532,11 @@ export class Environment {
     d.len = wl.len;
     d.width = wl.width;
     d.alpha = wl.alpha;
-    if (wl.dust) this.rainColor.copy(atmo.fogTint.value).multiplyScalar(lerp(1.1, 0.18, night));
+    if (wl.glow) this.rainColor.setHex(wl.glowColor ?? 0xff7a2a).multiplyScalar(wl.glow * (1 + night));
+    else if (wl.dust) this.rainColor.copy(atmo.fogTint.value).multiplyScalar(lerp(1.1, 0.18, night));
     else this.rainColor.copy(RAIN_DAY).lerp(RAIN_NIGHT, night).multiplyScalar(1 + flash * 3);
     this.audio?.setWeather(wl.rainSound * a, wl.windSound * a);
+    this.audio?.setNight?.(night);
   }
 
   /** No frames are running (loading, travel, menus that stop the loop): the weather bed goes quiet. */
@@ -578,6 +644,7 @@ export class Environment {
     C.moon.setHex(look.night.moon);
     C.hemiSky.setHex(look.hemiSky);
     C.hemiGround.setHex(look.hemiGround);
+    C.sunFillGround.setHex(look.sunFill?.ground ?? look.hemiGround);
     C.nightHemiSky.setHex(look.night.hemiSky);
     C.nightHemiGround.setHex(look.night.hemiGround);
   }

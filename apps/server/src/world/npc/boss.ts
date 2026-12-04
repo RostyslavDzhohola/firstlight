@@ -19,7 +19,7 @@ import {
 } from "@firstlight/shared/content/npcs";
 import { partyOf } from "../../social/parties.ts";
 import { actorPos, type ImmuneWhy, type NpcActor, type PlayerActor } from "../actors.ts";
-import { dealDamage, type BreakableHost } from "../combat.ts";
+import { dealDamage, holdRegen, type BreakableHost } from "../combat.ts";
 import type { V3 } from "../geometry.ts";
 import { cancelAttack, chest, playersInCircle, playersInLine, startAttack, updateAttack } from "./attacks.ts";
 import { aggro } from "./brain.ts";
@@ -91,7 +91,14 @@ const WEAK_VOLUMES: Record<string, { c: V3; r: number }> = {
   tidewrath: { c: [0, 2.1, 3.3], r: 1.4 }, // chest vent, open while Moored
   the_receiver: { c: [0, 9.6, -1.5], r: 1.9 }, // rear reactor hatch, open while kneeling (Asset Freeze / crane arm)
   hollow_king: { c: [0, 2.75, 0.3], r: 0.9 }, // rib cage, open 3 s after a pillar lands on him
+  // The Crucible Core behind its chest ribs, open while Quenched (D-planet-5). Quenched, it kneels: the
+  // client draws a kneeling model 12% of its height (12.84 m) lower and pitched 0.22 rad forward, which
+  // takes the standing core at (0, 6.4, 2.0) to (0, 4.27, 3.35).
+  kilnwright: { c: [0, 4.27, 3.35], r: 1.9 },
 };
+
+/** Each boss's weak-window label on the `window` event (the HUD names it per boss: bossHud.ts). */
+const WINDOW_MECH: Record<string, string> = { tidewrath: "moored", the_receiver: "freeze", kilnwright: "quenched" };
 
 export class BossController {
   readonly sys: NpcSystem;
@@ -189,6 +196,7 @@ export class BossController {
     }
     this.engagement(n, now);
     if (!this.engaged) return;
+    for (const lp of this.fighters) holdRegen(lp.a, "boss", now); // D-fixplay-2: the plate window outlasts regen's delay
     this.plates(n, now, dt);
     this.regen(n, now, dt);
     this.phases(n, now);
@@ -504,7 +512,7 @@ export class BossController {
     n.state.flags |= NF.WEAK_OPEN;
     this.sys.setMode(n, MODE.STUN, now, this.windowUntil);
     this.sys.setAnim(n, NPC_ANIM.KNEEL);
-    this.event({ type: "window", mech: this.def.id === "tidewrath" ? "moored" : "freeze", ms: this.windowUntil - now });
+    this.event({ type: "window", mech: WINDOW_MECH[this.def.id] ?? "freeze", ms: this.windowUntil - now });
   }
 
   // ------------------------------------------------------------------------------------ damage
@@ -775,7 +783,9 @@ export class BossController {
 
   /** Is the line from the boss to a player covered by intact arena cover (for the attacks cover blocks)? */
   blocked(from: V3, to: V3, a: AttackDef): boolean {
-    const kinds = this.def.id === "tidewrath" ? (["brine_spit", "steam_vents", "tide_surge"].includes(a.id) ? ["coral"] : null) : this.def.id === "the_receiver" ? (a.id === "sweep_laser" ? ["container"] : null) : null;
+    const kinds = this.def.id === "tidewrath" ? (["brine_spit", "steam_vents", "tide_surge"].includes(a.id) ? ["coral"] : null)
+      : this.def.id === "the_receiver" ? (a.id === "sweep_laser" ? ["container"] : null)
+      : this.def.id === "kilnwright" ? (a.id === "cinder_spray" || a.id === "bellows_exhale" ? ["ingot"] : null) : null;
     if (!kinds) return false;
     const seg = sub(to, from);
     const l2 = dot(seg, seg);
@@ -920,7 +930,7 @@ export class BossController {
         break;
       }
       case "topple": {
-        const dmgPlayers = m.cover?.def.kind === "crane" ? 120 : 80;
+        const dmgPlayers = m.cover?.def.kind === "crane" ? 120 : m.cover?.def.kind === "pylon" ? 100 : 80;
         for (const lp of playersInLine(this.sys, m.centre, m.dir, m.length, m.width, 6)) this.sys.hitPlayer(null, lp.a, dmgPlayers, { fromDir: sub(m.centre, lp.pos) });
         // Did it land on the boss?
         const rel = sub(n.pos, m.centre);
@@ -930,6 +940,14 @@ export class BossController {
           if (m.cover?.def.kind === "crane") {
             this.openWindow(n, now, 3000, false);
             dealDamage(this.sys.world.host, null, n, 2000, false);
+          } else if (m.cover?.def.kind === "pylon") {
+            // A Slag Pylon's mould on the Kilnwright: 1,500 and a 3 s stagger with its Crucible Core open.
+            this.openWindow(n, now, 3000, false);
+            dealDamage(this.sys.world.host, null, n, 1500, false);
+            this.staggerUntil = now + 3000;
+            cancelAttack(this.sys, n);
+            n.state.flags |= NF.STUNNED;
+            this.sys.setMode(n, MODE.STUN, now, this.staggerUntil);
           } else {
             dealDamage(this.sys.world.host, null, n, 1000, false);
             this.staggerUntil = now + 3000;
@@ -1074,7 +1092,7 @@ export class BossController {
     c.hp = 0;
     this.event({ type: "mechanic", mech: "cover", pts: [c.def.id, ...c.def.pos] });
     const n = this.npc;
-    if (!n || (c.def.kind !== "pillar" && c.def.kind !== "crane")) return;
+    if (!n || (c.def.kind !== "pillar" && c.def.kind !== "crane" && c.def.kind !== "pylon")) return;
     // Pillars topple (1.0 s creak + dust line) toward the King if he's close, else toward the nave;
     // a crane leg drops its arm (1.2 s groan + shadow line) across the yard.
     const toBoss = dist(c.def.pos, n.pos) <= c.def.height + 2;

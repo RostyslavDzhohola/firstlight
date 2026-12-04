@@ -23,6 +23,7 @@ export const ORRERY_BODIES: readonly OrreryBody[] = [
   { id: "arcadia", orbit: 5.6, radius: 0.86, speed: 0.013, phase: 2.5 },
   { id: "hollowmere", orbit: 8.0, radius: 1.0, speed: 0.009, phase: 4.3 },
   { id: "meridian", orbit: 10.6, radius: 1.16, speed: 0.006, phase: 5.6 },
+  { id: "scoria", orbit: 13.4, radius: 1.05, speed: 0.0045, phase: 3.4 },
 ];
 
 export type V3 = readonly [number, number, number];
@@ -176,9 +177,9 @@ export interface OrreryPlate {
   action: { kind: "dive"; label: string } | { kind: "route"; note: string; go: BodyId; goLabel: string };
 }
 
-const NAME: Record<BodyId, string> = { portus: "Portus", arcadia: "Arcadia", hollowmere: "Hollowmere", meridian: "Meridian" };
+const NAME: Record<BodyId, string> = { portus: "Portus", arcadia: "Arcadia", hollowmere: "Hollowmere", meridian: "Meridian", lumen: "Lumen", scoria: "Scoria" };
 /** The colour of each world's portal in the Portus plaza (what a new traveller is told to look for). */
-const PORTAL: Partial<Record<BodyId, string>> = { arcadia: "cyan", hollowmere: "violet", meridian: "amber" };
+const PORTAL: Partial<Record<BodyId, string>> = { arcadia: "cyan", hollowmere: "violet", meridian: "amber", scoria: "ember" };
 
 function hereNow(card: WorldCard, online: HomeOnline | null): string {
   const names = online?.bodies[card.id]?.names ?? [];
@@ -189,10 +190,10 @@ function hereNow(card: WorldCard, online: HomeOnline | null): string {
   return `${fmtNum(card.players)} here now: ${shown.join(", ")}${rest > 0 ? ` and ${fmtNum(rest)} more` : ""}`;
 }
 
-/** The world Play enters: where the character stands, or the hub for a new traveller. */
+/** The world Play enters: where the character stands (any world the orrery shows), or the hub for a new traveller. */
 export function enterBody(me: MeInfo | null): BodyId {
   const b = me?.character?.body;
-  return b === "arcadia" || b === "hollowmere" || b === "meridian" || b === "portus" ? b : "portus";
+  return ORRERY_BODIES.find((o) => o.id === b)?.id ?? "portus";
 }
 
 export function orreryPlate(id: BodyId, online: HomeOnline | null, me: MeInfo | null): OrreryPlate {
@@ -200,7 +201,7 @@ export function orreryPlate(id: BodyId, online: HomeOnline | null, me: MeInfo | 
   const enter = enterBody(me);
   const facts = [hereNow(card, online)];
   if (card.boss) facts.push(`${card.boss.name} waits here · level ${card.boss.level}`);
-  else facts.push("Safe inside the walls · three portals in the plaza");
+  else facts.push("Safe inside the walls · four portals in the plaza");
   const kicker = id === "portus" ? `The hub · ${card.levels}` : `Planet · ${card.levels}`;
   let action: OrreryPlate["action"];
   if (id === enter) {

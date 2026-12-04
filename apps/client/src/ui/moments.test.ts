@@ -25,16 +25,17 @@ describe("the banners' words", () => {
     expect(nextSpell(9)).toBeNull();
   });
 
-  it("a level-up says the level and what comes next; a spell level adds its own banner with the key", () => {
+  it("a level-up says the level, what it changed (#79) and what comes next; a spell level adds its own banner with the key", () => {
     expect(levelMoments(4, 4)).toEqual([]);
     expect(levelMoments(3, 2)).toEqual([]);
     const plain = levelMoments(3, 4);
     expect(plain).toHaveLength(1);
-    expect(plain[0]).toMatchObject({ kind: "level", kicker: "Level up", title: "Level 4", reward: "More health and damage · Wishfall at level 6" });
+    expect(plain[0]).toMatchObject({ kind: "level", kicker: "Level up", title: "Level 4" });
+    expect(plain[0]!.reward).toMatch(/^\+\d+ max HP, \+3% damage · \+1 build point \(U\) · Frostbloom \d+ → \d+ · Wishfall at level 6$/);
     const withSpell = levelMoments(2, 3);
     expect(withSpell.map((x) => x.kind)).toEqual(["level", "spell"]);
     expect(withSpell[1]).toMatchObject({ kicker: "New spell", title: "Frostbloom", key: "F", sprite: "spell-frostbloom" });
-    expect(levelMoments(9, 10)[0]!.reward).toBe("More health and damage");
+    expect(levelMoments(9, 10)[0]!.reward).toMatch(/^\+\d+ max HP, \+3% damage · .*Wishfall \d+ → \d+ · Glasswing Ward \d+ → \d+$/);
   });
 
   it("names the items a mission paid (its toast is covered), from the payload or the catalogue", () => {
@@ -157,5 +158,22 @@ describe("the banner queue", () => {
     expect(q.tick(leave)).toEqual({ hide: true });
     q.resume(leave + 1); // not paused: a no-op
     expect(q.paused).toBe(false);
+  });
+});
+
+describe("a story step's moment (2026-11-23)", () => {
+  it("names the chapter, the completion line and who gives the next step where", async () => {
+    const { storyMoment } = await import("./moments.ts");
+    const { MISSION_BY_ID } = await import("@firstlight/shared/content/missions");
+    const xw1 = storyMoment(MISSION_BY_ID.get("XW1")!)!;
+    expect(xw1).toMatchObject({ kind: "story", kicker: "The Draft of First Light · 1 of 7", title: "The Scorched Margin" });
+    expect(xw1.reward).toContain("Take Dawnpad's moon portal");
+    expect(xw1.reward).toContain("Next: Tomas Kerr on Lumen");
+    expect(storyMoment(MISSION_BY_ID.get("XW6")!)!.reward).toContain("Next: Bramwell Holt in Portus"); // the finale on Scoria is his
+    // The finale points crews down to the Kilnwright (the main quest's epilogue).
+    expect(storyMoment(MISSION_BY_ID.get("XW7")!)!.reward).toContain("The Kilnwright still hammers in the Crucible Hearth");
+    expect(storyMoment(MISSION_BY_ID.get("A1")!)).toBeNull();
+    // The mission banner comes first, then the story's.
+    expect(missionMoments("XW1", 220, 65).map((x) => x.kind)).toEqual(["mission", "story"]);
   });
 });

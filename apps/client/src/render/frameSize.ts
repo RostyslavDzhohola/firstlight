@@ -1,3 +1,5 @@
+import type { GpuSampleSource } from "./timing.ts";
+
 // The one owner of the 3D canvas's drawing-buffer size (D-view-3). Assigning a canvas's width or height
 // clears its drawing buffer, even to the same value. The resolution ladder used to resize from
 // afterFrame, after the frame was drawn in the same animation frame: Chrome then presented the cleared
@@ -25,6 +27,39 @@ export interface Viewport {
   width: number;
   height: number;
   pixelRatio: number;
+}
+
+export interface PixelRatioInput {
+  width: number;
+  height: number;
+  dpr: number;
+  dprCap: number;
+  renderScale: number;
+  /** Tier internal pixel cap (ignored for explicit URL/F3 overrides, or <= 0). */
+  maxPixels: number;
+  ladderScale: number;
+  /** Absolute scale selected by URL or F3. */
+  explicitScale?: number;
+  /** Absolute scale selected on the capped Settings slider. */
+  settingsScale?: number;
+}
+
+/**
+ * Effective canvas pixel ratio for a window of `width × height` CSS pixels (#87, #49):
+ * `min(dpr, min(dpr, dprCap) * renderScale)`, capped to `maxPixels` on the tier's default scale so
+ * large Retina/4K windows stay within the tier's fill budget while DOM text/HUD keep native DPR.
+ * The resolution ladder multiplies after the cap so every down-step shrinks the drawing buffer.
+ */
+export function effectivePixelRatio(i: PixelRatioInput): number {
+  const dpr = i.dpr > 0 ? i.dpr : 1;
+  const tierDpr = Math.min(dpr, i.dprCap);
+  if (i.explicitScale !== undefined) return Math.min(dpr, tierDpr * i.explicitScale * i.ladderScale);
+  const cap = i.maxPixels > 0 && i.width > 0 && i.height > 0
+    ? Math.min(dpr, Math.sqrt(i.maxPixels / (i.width * i.height)))
+    : dpr;
+  const baseline = Math.min(cap, tierDpr * i.renderScale);
+  const slider = (i.settingsScale ?? i.renderScale) / i.renderScale;
+  return Math.min(cap, baseline * slider) * i.ladderScale;
 }
 
 export class FrameSize {
@@ -56,15 +91,16 @@ export class FrameSize {
   apply(): void {
     if (!this.pending) return;
     const { width, height, pixelRatio } = this.wanted();
-    if (!(width > 0 && height > 0 && pixelRatio > 0)) return; // minimised: keep it pending
+    const w = Math.floor(width * pixelRatio);
+    const h = Math.floor(height * pixelRatio);
+    // Half-resolution post targets need at least one pixel on each axis. Keep the resize pending.
+    if (!(width > 0 && height > 0 && pixelRatio > 0 && w >= 2 && h >= 2)) return;
     this.pending = false;
     const aspect = width / height;
     if (this.camera.aspect !== aspect) {
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
-    const w = Math.floor(width * pixelRatio);
-    const h = Math.floor(height * pixelRatio);
     if (this.applied && this.applied.w === w && this.applied.h === h) return;
     this.target.setDrawingBufferSize(width, height, pixelRatio);
     this.applied = { w, h };
@@ -79,8 +115,8 @@ export interface FramePathDeps {
   viewport: () => Viewport;
   /** Draw a frame (the post pipeline). */
   draw: () => void;
-  ladder: { onChange: (() => void) | null; sample(now: number, frameMs: number, gpuSamples: readonly number[] | null, targetMs: number): void };
-  gpu: { frame(): void; takeSamples(): number[] };
+  ladder: { onChange: (() => void) | null; sample(now: number, frameMs: number, gpuSamples: readonly number[] | null, targetMs: number, source?: GpuSampleSource): void };
+  gpu: { frame(): void; takeSamples(): number[]; takeLadderSamples?(): number[]; ladderSampleSource?: GpuSampleSource; resetLadderSamples?(): void };
   /** The tier's GPU frame budget, for the ladder. */
   targetMs: () => number;
   /** Where the window's resize events come from (fullscreen changes resize the window too). */
@@ -111,10 +147,13 @@ export function createFramePath(d: FramePathDeps): FramePath {
     drawWith: (fn) => size.draw(fn),
     afterFrame(now, frameMs) {
       d.gpu.frame();
-      d.ladder.sample(now, frameMs, d.gpu.takeSamples(), d.targetMs());
+      d.ladder.sample(now, frameMs, d.gpu.takeLadderSamples ? d.gpu.takeLadderSamples() : d.gpu.takeSamples(), d.targetMs(), d.gpu.ladderSampleSource);
     },
   };
-  d.ladder.onChange = () => path.resize();
+  d.ladder.onChange = () => {
+    d.gpu.resetLadderSamples?.();
+    path.resize();
+  };
   d.events.addEventListener("resize", () => path.resize());
   size.apply();
   return path;

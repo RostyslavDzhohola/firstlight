@@ -16,7 +16,7 @@ import { natureSolids } from "./natureSolids.ts";
 import { SHOP_SPOTS } from "../content/shops.ts";
 import { townDir, townFrame, type TownPlacement } from "./townFrame.ts";
 
-const PLANETS: OutpostBody[] = ["arcadia", "hollowmere", "meridian"];
+const PLANETS: OutpostBody[] = ["arcadia", "hollowmere", "meridian", "scoria"];
 const terrains = new Map<OutpostBody, Terrain>(PLANETS.map((b) => [b, createTerrain(b)]));
 /** Jump apex (server movement.ts: 6.6² / (2 · 18)) + the step band of a top (collide.ts). */
 const JUMP_REACH = (6.6 * 6.6) / (2 * 18) + PLAYER_BODY.step;
@@ -175,7 +175,8 @@ describe("structure sites: the outposts keep clear of everything authoritative",
     for (const b of PLANETS) {
       const t = terrains.get(b)!;
       const brk = bodyBreakables(t).filter((x) => Math.hypot(...siteCoords(outpostAnchor(t), x.px, x.py, x.pz, t.body.radius)) < 80);
-      expect(brk.length).toBeGreaterThan(5);
+      // Scoria's Anvil Rest stands on a plateau with no cover inside its walls (D-planet-1).
+      expect(brk.length).toBeGreaterThanOrEqual(b === "scoria" ? 0 : 6);
       let min = Infinity;
       for (const s of siteSolids(t)) {
         const fs = footprint(t, s);
@@ -373,7 +374,8 @@ describe("the walled outposts' wall rings (D-b2-1)", () => {
         }
       }
       expect(through, b).toBeGreaterThan(0);
-      expect(wet, `${b}: the ring crosses water or shallows somewhere`).toBeGreaterThan(0);
+      // Scoria's Anvil Rest stands on a dry plateau (lava never reaches it); the others meet their water.
+      if (b !== "scoria") expect(wet, `${b}: the ring crosses water or shallows somewhere`).toBeGreaterThan(0);
     }
   });
 });

@@ -24,6 +24,8 @@ import { WeatherFx } from "./weather.ts";
 import { SpellFx } from "./spellFx.ts";
 import { stripTexture } from "./townAssets.ts";
 import { townMaterial } from "./townMaterial.ts";
+import { installToneMapping, toneToe } from "./toneMap.ts";
+import { SITE_ALBEDO_POWER, siteGlowMaterial, siteMaterial } from "../world/WildSites.ts";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { SunLightNode } from "three/addons/lights/SunLightNode.js";
 
@@ -38,6 +40,8 @@ interface Built {
   fragment: string;
   /** The uniform nodes the fragment stage reads. */
   uniforms: Set<unknown>;
+  /** Each of those nodes' name in the fragment shader. */
+  uniformNames: Map<unknown, string>;
 }
 
 function build(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera, mesh: THREE.Object3D): Built {
@@ -59,7 +63,37 @@ function build(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE
   b.fogNode = scene.fogNode ?? null;
   b.environmentNode = null;
   b.build();
-  return { vertex: b.vertexShader, fragment: b.fragmentShader, uniforms: new Set((b.uniforms.fragment as { node: unknown }[]).map((u) => u.node)) };
+  const uniformNames = new Map((b.uniforms.fragment as { node: unknown; name: string }[]).map((u) => [u.node, u.name]));
+  return { vertex: b.vertexShader, fragment: b.fragmentShader, uniforms: new Set(uniformNames.keys()), uniformNames };
+}
+
+function expectBilateralTaps(fragment: string, webgpu: boolean) {
+  const samples = webgpu
+    ? /textureSampleLevel\(\s*\w+,\s*\w+,\s*(\w+),\s*0\.0\s*\)/g
+    : /textureLod\(\s*nodeUniform\d+,\s*(\w+),\s*0\.0\s*\)/g;
+  const gathers = webgpu
+    ? /textureGather\(\s*\w+,\s*\w+,\s*(\w+)\s*\)/g
+    : /tsl_textureGather\(\s*0,\s*nodeUniform\d+,\s*(\w+),/g;
+  // GLSL's generated Y-flip copies the input into temporaries. Trace the unflipped
+  // assignment back to the original tap so its coordinate can be compared to the gather.
+  const input = (coord: string): string => {
+    const alias = fragment.match(new RegExp(`\\b${coord} = (\\w+);`))?.[1];
+    return alias ? input(alias) : coord;
+  };
+  const tapCoords = [...fragment.matchAll(samples)].map(([, coord]) => input(coord!));
+  expect(tapCoords).toEqual([...fragment.matchAll(gathers)].map(([, coord]) => input(coord!)));
+  expect(tapCoords).toHaveLength(7);
+  expect(tapCoords[0]).toMatch(/^nodeVarying\d+$/);
+  expect(new Set(tapCoords).size).toBe(7);
+  for (const [i, offset] of [-3, -2, -1, 1, 2, 3].entries()) {
+    expect(fragment).toMatch(new RegExp(`\\b${tapCoords[i + 1]} = clamp\\( \\( ${tapCoords[0]} \\+ .*\\( ${offset}\\.0 \\)`));
+  }
+}
+
+function expectGatherSamplers(wgsl: string) {
+  for (const [, sampler] of wgsl.matchAll(/textureGather\(\s*\w+,\s*(\w+),/g)) {
+    expect(wgsl).toContain(`var ${sampler} : sampler;`);
+  }
 }
 
 /**
@@ -119,6 +153,9 @@ for (const backendName of ["webgpu", "webgl2"] as const) {
     const renderer = new THREE.WebGPURenderer({ canvas: fakeCanvas(), forceWebGL: backendName === "webgl2" });
     // Minimal stand-ins for what init() would provide (no GPU here): feature queries and limits.
     renderer.shadowMap.enabled = true;
+    // As createRenderer does: Neutral, with the game's soft-toe version of it in the node library.
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    installToneMapping(renderer, false);
     const be = renderer.backend as any;
     (renderer as any)._initialized = true;
     if (backendName === "webgpu") {
@@ -357,30 +394,133 @@ for (const backendName of ["webgpu", "webgl2"] as const) {
       }
     });
 
-    it("post pipeline output for every tier", () => {
-      for (const t of ["low", "medium", "high", "ultra"] as const) {
-        const s = settingsFor(t, backendName === "webgpu");
-        const scene = sceneWithLights();
-        const post = buildPost(scene, camera, s);
-        const mat = new THREE.NodeMaterial();
-        mat.fragmentNode = post.outputNode;
-        const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
-        // three's own FXAA samples with a bias inside branches by design: skip the uniformity check.
-        expectClean(build(renderer, new THREE.Scene(), camera, quad), false);
-        post.dispose();
+    /**
+     * The post chain's shaders as the game builds them: through one RenderPipeline for the renderer's
+     * life (it hands the tone mapping to renderOutput in the build context), the output quad first and
+     * then each render-to-texture stage inside it (FXAA's input holds the tone-mapped image on Medium and High).
+     */
+    const pipeline = new THREE.RenderPipeline(renderer);
+    pipeline.outputColorTransform = false;
+    const buildPostShaders = (t: Tier, photo: boolean): Built[] => {
+      const post = buildPost(sceneWithLights(), camera, settingsFor(t, backendName === "webgpu"), photo);
+      pipeline.outputNode = post.outputNode;
+      pipeline.needsUpdate = true;
+      (pipeline as any)._update();
+      const quad = (pipeline as any)._quadMesh as THREE.Mesh;
+      const built = [build(renderer, new THREE.Scene(), camera, quad)];
+      const stages = new Set<THREE.Mesh>();
+      (post.outputNode as any).traverse((n: any) => {
+        if (n.isRTTNode && n._quadMesh.material.fragmentNode) stages.add(n._quadMesh);
+      });
+      for (const m of stages) built.push(build(renderer, new THREE.Scene(), camera, m));
+      // three's own FXAA samples with a bias inside branches by design: skip the uniformity check.
+      for (const b of built) expectClean(b, false);
+      post.dispose();
+      return built;
+    };
+    const TONE_CALL = /softToeNeutralToneMapping\s*\(([^()]*)\)/g;
+    /** Every call of the tone mapper in these shaders passes the toe uniform under the name this build gave it. */
+    const expectToeBound = (built: Built[], label: string) => {
+      let calls = 0;
+      for (const b of built) {
+        // The function's own definition has typed parameters; calls have none.
+        const found = [...b.fragment.matchAll(TONE_CALL)].filter((m) => !/\b(vec3|float|f32)\b/.test(m[1]!));
+        if (!found.length) continue;
+        const name = b.uniformNames.get(toneToe);
+        expect(name, `${label}: the toe is a uniform of the shader that tone-maps`).toBeTruthy();
+        for (const m of found) {
+          calls++;
+          expect(m[1]!.split(",").pop()!, `${label}: ${m[0]}`).toMatch(new RegExp(`\\b${name}\\b`));
+        }
+        // And the function reads its argument, no uniform by a name from an earlier build.
+        const body = b.fragment.slice(b.fragment.search(/\bsoftToeNeutralToneMapping\s*\(\s*(vec3\s+)?color\b/));
+        expect(body.slice(0, body.indexOf("\n}")), label).not.toMatch(/nodeUniform\d/);
       }
+      expect(calls, `${label}: the tone mapper runs once`).toBe(1);
+    };
+
+    it("post pipeline output for every tier", () => {
+      for (const t of ["low", "medium", "high", "ultra"] as const) expectToeBound(buildPostShaders(t, false), t);
+    });
+
+    it("builds the two bilateral AO quads and disposes both depthless R8 targets", () => {
+      // Force the graph on for the offline GLSL builder as well. The fallback gates it off in play.
+      const s = settingsFor("high");
+      s.on.fxaa = false;
+      s.on.bloom = false;
+      const post = buildPost(sceneWithLights(), camera, s);
+      const scene = new THREE.Scene();
+      const mat = new THREE.NodeMaterial();
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+      mat.fragmentNode = post.outputNode;
+      const outputShader = build(renderer, scene, camera, quad);
+      expectClean(outputShader);
+      expect(outputShader.fragment).toMatch(/if\s*\(.*<\s*1\.0\s*\)/);
+      expect(outputShader.fragment).toMatch(/<=\s*3\.0/);
+      const gatherCalls = backendName === "webgpu" ? /\btextureGather\(/g : /\btsl_textureGather\(\s*0,/g;
+      expect(outputShader.fragment.match(gatherCalls)).toHaveLength(4);
+      expect(outputShader.fragment).toMatch(backendName === "webgpu" ? /\btextureLoad\(/ : /\btexelFetch\(/);
+      if (backendName === "webgpu") expectGatherSamplers(outputShader.fragment);
+      const disposed: THREE.RenderTarget[] = [];
+      expect(post.aoBlurPasses).toHaveLength(2);
+      const frame = { renderer: { getDrawingBufferSize: (v: THREE.Vector2) => v.set(1802, 1165) } } as unknown as THREE.NodeFrame;
+      vi.spyOn(THREE.RTTNode.prototype, "updateBefore").mockReturnValue(undefined);
+      for (const blur of post.aoBlurPasses) {
+        mat.fragmentNode = blur;
+        expectClean(build(renderer, scene, camera, quad));
+        const inner = (blur as unknown as { _quadMesh: THREE.QuadMesh })._quadMesh;
+        const target = blur.renderTarget!;
+        expect(target.depthBuffer).toBe(false);
+        expect(target.texture.type).toBe(THREE.UnsignedByteType);
+        blur.updateBefore(frame);
+        expect([target.width, target.height]).toEqual([901, 583]);
+        target.addEventListener("dispose", () => disposed.push(target));
+        const shader = build(renderer, scene, inner.camera, inner);
+        expectClean(shader);
+        expectBilateralTaps(shader.fragment, backendName === "webgpu");
+        if (backendName === "webgpu") {
+          expect(shader.fragment).not.toMatch(/\btextureSample\(/);
+          expectGatherSamplers(shader.fragment);
+        }
+      }
+      post.dispose();
+      expect(disposed).toHaveLength(2);
     });
 
     it("photo mode post (depth of field) for every tier", () => {
-      for (const t of ["low", "medium", "high", "ultra"] as const) {
-        const s = settingsFor(t, backendName === "webgpu");
-        const post = buildPost(sceneWithLights(), camera, s, true);
-        const mat = new THREE.NodeMaterial();
-        mat.fragmentNode = post.outputNode;
-        const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
-        expectClean(build(renderer, new THREE.Scene(), camera, quad), false);
-        post.dispose();
-      }
+      for (const t of ["low", "medium", "high", "ultra"] as const) expectToeBound(buildPostShaders(t, true), `${t} photo`);
+    });
+
+    // Review blocker (2026-12-04): three caches a tone-mapping function with a layout as text per
+    // backend, so a uniform it captured was unbound in every post build after the renderer's first.
+    it("the tone mapper's toe stays bound across rebuilds on one renderer: tier changes, photo mode in and out", () => {
+      const session: [Tier, boolean][] = [["medium", false], ["high", false], ["high", true], ["high", false], ["ultra", true], ["low", false], ["medium", false]];
+      for (const [t, photo] of session) expectToeBound(buildPostShaders(t, photo), `${t}${photo ? " photo" : ""}`);
+    });
+
+    // D-polish-12: the sites' colours are lifted for the lit surface only. The baked lamplight reads
+    // the colours as built (lifted, the lamplit halls were about three times as bright at night),
+    // and so do the glow meshes; the geometry itself is never rewritten.
+    it("wild sites: the albedo lift is one pow in the vertex stage; emission and glow keep the built colours", () => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1], 3));
+      g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+      g.setAttribute("color", new THREE.BufferAttribute(new Uint16Array(12).fill(30000), 4, true));
+      const scene = sceneWithLights();
+      const power = new RegExp(`pow\\s*\\([^;]*${String(SITE_ALBEDO_POWER).replace(".", "\\.")}`);
+      const lit = build(renderer, scene, camera, new THREE.Mesh(g, siteMaterial(false)));
+      expectClean(lit);
+      expect(lit.vertex).toMatch(power);
+      expect(lit.fragment).not.toMatch(power);
+      // The emission is colour × alpha straight from the attribute's varying, not from the lifted one.
+      const emissive = lit.fragment.split("\n").filter((l) => /EmissiveColor|emissive/i.test(l) && /vSiteAlbedo/.test(l));
+      expect(emissive).toEqual([]);
+      const old = build(renderer, scene, camera, new THREE.Mesh(g, siteMaterial(true)));
+      expectClean(old);
+      expect(old.vertex + old.fragment).not.toMatch(power);
+      const glow = build(renderer, scene, camera, new THREE.Mesh(g, siteGlowMaterial()));
+      expectClean(glow);
+      expect(glow.vertex + glow.fragment).not.toMatch(power);
     });
   });
 }

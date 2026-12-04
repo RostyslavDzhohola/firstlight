@@ -12,7 +12,7 @@ import {
   mx_noise_float, normalize, positionGeometry, positionPrevious, pow, select, sin, smoothstep, time,
   transformDirection, uniform, vec3, varying, renderGroup,
 } from "three/tsl";
-import { CHUNK_QUADS, hash4, mulberry32, type Dir, type Face } from "@firstlight/shared";
+import { CHUNK_QUADS, hash4, type Dir, type Face } from "@firstlight/shared";
 import { PAD_GRASS_RADIUS, padGrassMask } from "../world/palette.ts";
 import { atmo } from "./atmosphere.ts";
 import { coverScaleNode } from "./occluderFade.ts";
@@ -160,11 +160,12 @@ export class GrassSystem {
   private receiveShadow = false;
   private readonly cells = new Map<string, Cell>();
   private readonly free: Cell[] = [];
+  private readonly keep = new Set<string>();
   private readonly cellCorners: number[] = new Array<number>(12).fill(0);
   private readonly cellFields = new Float32Array(12);
   private lastUpdate = 0;
   private readonly lastPos = new THREE.Vector3(1e9, 0, 0);
-  private wanted: { key: string; chunk: GrassChunk; ca: number; cb: number; d: number }[] = [];
+  private wanted: { key: string; chunk: GrassChunk; ca: number; cb: number; d: number; order: number }[] = [];
   /** A chunk arrived or left since the last scan: scan at the next update (D-load-6). */
   private rescan = false;
   /**
@@ -324,32 +325,43 @@ export class GrassSystem {
       this.rescan = false;
       this.lastUpdate = now;
       this.lastPos.copy(cam);
-      const keep = new Set<string>();
-      this.wanted = [];
-      const per = CHUNK_QUADS / this.cellQuads;
+      const keep = this.keep;
+      keep.clear();
+      this.wanted.length = 0;
+      const q = this.cellQuads;
+      const per = CHUNK_QUADS / q;
       const side = CHUNK_QUADS + 1;
+      const reach = radius + q * 3.2;
+      const keepMax = reach + 12;
+      const keepMax2 = keepMax * keepMax;
+      const cx0 = cam.x, cy0 = cam.y, cz0 = cam.z;
       for (const ch of chunks) {
-        if (ch.center.distanceTo(cam) > radius + ch.radius + 10) continue;
+        const cr = radius + ch.radius + 10;
+        const cdx = ch.center.x - cx0, cdy = ch.center.y - cy0, cdz = ch.center.z - cz0;
+        if (cdx * cdx + cdy * cdy + cdz * cdz > cr * cr) continue;
+        const P = ch.positions;
         for (let cb = 0; cb < per; cb++) {
+          const b0 = cb * q, b1 = b0 + q;
+          const row0 = b0 * side, row1 = b1 * side;
           for (let ca = 0; ca < per; ca++) {
-            // Cell centre = average of its 4 corner grid vertices.
-            const a0 = ca * this.cellQuads, b0 = cb * this.cellQuads, a1 = a0 + this.cellQuads, b1 = b0 + this.cellQuads;
-            let x = 0, y = 0, z = 0;
-            for (const [a, b] of [[a0, b0], [a1, b0], [a0, b1], [a1, b1]] as const) {
-              const v = (b * side + a) * 3;
-              x += ch.positions[v]!; y += ch.positions[v + 1]!; z += ch.positions[v + 2]!;
-            }
-            x /= 4; y /= 4; z /= 4;
-            const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
-            const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            // Cell centre = average of its 4 corner grid vertices (no tuple arrays).
+            const a0 = ca * q, a1 = a0 + q;
+            const v00 = (row0 + a0) * 3, v10 = (row0 + a1) * 3;
+            const v01 = (row1 + a0) * 3, v11 = (row1 + a1) * 3;
+            const x = (P[v00]! + P[v10]! + P[v01]! + P[v11]!) * 0.25;
+            const y = (P[v00 + 1]! + P[v10 + 1]! + P[v01 + 1]! + P[v11 + 1]!) * 0.25;
+            const z = (P[v00 + 2]! + P[v10 + 2]! + P[v01 + 2]! + P[v11 + 2]!) * 0.25;
+            const dx = x - cx0, dy = y - cy0, dz = z - cz0;
+            const d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 >= keepMax2) continue;
+            const d = Math.sqrt(d2);
             const key = `${ch.key}:${ca}:${cb}`;
-            const reach = radius + this.cellQuads * 3.2;
             if (d < reach) {
               keep.add(key);
               const have = this.cells.get(key);
-              if (!have) this.wanted.push({ key, chunk: ch, ca, cb, d });
+              if (!have) this.wanted.push({ key, chunk: ch, ca, cb, d, order: this.wanted.length });
               else this.setBand(have, d);
-            } else if (d < reach + 12 && this.cells.has(key)) {
+            } else if (this.cells.has(key)) {
               keep.add(key); // hysteresis
             }
           }
@@ -361,11 +373,12 @@ export class GrassSystem {
           this.cells.delete(k);
         }
       }
-      this.wanted.sort((a, b) => a.d - b.d);
+      // Descending distance so the loop below pops the nearest cell in O(1).
+      this.wanted.sort((a, b) => b.d - a.d || b.order - a.order);
     }
     const t0 = performance.now();
     while (this.wanted.length && performance.now() - t0 < budgetMs) {
-      const w = this.wanted.shift()!;
+      const w = this.wanted.pop()!;
       if (this.cells.has(w.key)) continue;
       const c = this.acquire();
       c.key = w.key;
@@ -430,15 +443,15 @@ export class GrassSystem {
     const P = ch.positions;
     const G = ch.grass;
     const a0 = ca * q, b0 = cb * q;
-    const vi = (a: number, b: number) => b * side + a;
-    const p00 = vi(a0, b0) * 3, p10 = vi(a0 + q, b0) * 3, p01 = vi(a0, b0 + q) * 3, p11 = vi(a0 + q, b0 + q) * 3;
+    const p00 = (b0 * side + a0) * 3, p10 = (b0 * side + a0 + q) * 3, p01 = ((b0 + q) * side + a0) * 3, p11 = ((b0 + q) * side + a0 + q) * 3;
     // Area from the diagonals.
     const d1x = P[p11]! - P[p00]!, d1y = P[p11 + 1]! - P[p00 + 1]!, d1z = P[p11 + 2]! - P[p00 + 2]!;
     const d2x = P[p01]! - P[p10]!, d2y = P[p01 + 1]! - P[p10 + 1]!, d2z = P[p01 + 2]! - P[p10 + 2]!;
     const cxp = d1y * d2z - d1z * d2y, cyp = d1z * d2x - d1x * d2z, czp = d1x * d2y - d1y * d2x;
     const area = 0.5 * Math.sqrt(cxp * cxp + cyp * cyp + czp * czp);
     const target = Math.min(this.capacity, Math.round(this.density * area));
-    const rand = mulberry32(hash4(ch.face * 4096 + ch.cx * 64 + ch.cy, ca, cb, 0x9a55));
+    // Inline mulberry32 (matches @firstlight/shared mulberry32 bit-for-bit, zero closure/HeapNumber boxing).
+    let rng = hash4(ch.face * 4096 + ch.cx * 64 + ch.cy, ca, cb, 0x9a55) >>> 0;
     // The region's slow fields at the cell's corners, once: each clump interpolates them.
     const metaArr = c.meta ? (c.meta.array as Float32Array) : null;
     const F = this.cellFields;
@@ -456,9 +469,9 @@ export class GrassSystem {
     const R = this.radiusOfBody;
     let nearPad = false;
     if (this.pads.length) {
-      const mx = (P[p00]! + P[p11]!) / 2, my = (P[p00 + 1]! + P[p11 + 1]!) / 2, mz = (P[p00 + 2]! + P[p11 + 2]!) / 2;
-      const ml = Math.hypot(mx, my, mz);
-      const reach = (PAD_GRASS_RADIUS + 3 + Math.hypot(d1x, d1y, d1z) * 0.75) / R;
+      const mx = (P[p00]! + P[p11]!) * 0.5, my = (P[p00 + 1]! + P[p11 + 1]!) * 0.5, mz = (P[p00 + 2]! + P[p11 + 2]!) * 0.5;
+      const ml = Math.sqrt(mx * mx + my * my + mz * mz);
+      const reach = (PAD_GRASS_RADIUS + 3 + Math.sqrt(d1x * d1x + d1y * d1y + d1z * d1z) * 0.75) / R;
       for (const pad of this.pads) {
         const dx = mx / ml - pad[0], dy = my / ml - pad[1], dz = mz / ml - pad[2];
         if (dx * dx + dy * dy + dz * dz < reach * reach) {
@@ -473,17 +486,27 @@ export class GrassSystem {
     const mask = this.mask;
     const arr = c.attr.array as Float32Array;
     const invTarget = 1 / Math.max(1, target);
+    const invQ = 1 / q;
     let n = 0;
     let minx = Infinity, miny = Infinity, minz = Infinity, maxx = -Infinity, maxy = -Infinity, maxz = -Infinity;
     for (let k = 0; k < target; k++) {
-      const fx = rand() * q, fy = rand() * q;
+      rng = (rng + 0x6d2b79f5) >>> 0;
+      let t0 = Math.imul(rng ^ (rng >>> 15), rng | 1);
+      t0 ^= t0 + Math.imul(t0 ^ (t0 >>> 7), t0 | 61);
+      const fx = (((t0 ^ (t0 >>> 14)) >>> 0) / 4294967296) * q;
+      rng = (rng + 0x6d2b79f5) >>> 0;
+      t0 = Math.imul(rng ^ (rng >>> 15), rng | 1);
+      t0 ^= t0 + Math.imul(t0 ^ (t0 >>> 7), t0 | 61);
+      const fy = (((t0 ^ (t0 >>> 14)) >>> 0) / 4294967296) * q;
       const ia = Math.min(q - 1, Math.floor(fx)), ib = Math.min(q - 1, Math.floor(fy));
       const u = fx - ia, v = fy - ib;
-      const a = a0 + ia, b = b0 + ib;
-      const i00 = vi(a, b), i10 = i00 + 1, i01 = i00 + side, i11 = i01 + 1;
+      const i00 = (b0 + ib) * side + a0 + ia, i10 = i00 + 1, i01 = i00 + side, i11 = i01 + 1;
       // Density: bilinear of the 4 corner weights.
       let gw = (G[i00]! * (1 - u) + G[i10]! * u) * (1 - v) + (G[i01]! * (1 - u) + G[i11]! * u) * v;
-      const r2 = rand();
+      rng = (rng + 0x6d2b79f5) >>> 0;
+      t0 = Math.imul(rng ^ (rng >>> 15), rng | 1);
+      t0 ^= t0 + Math.imul(t0 ^ (t0 >>> 7), t0 | 61);
+      const r2 = ((t0 ^ (t0 >>> 14)) >>> 0) / 4294967296;
       if (r2 >= gw) continue;
       // Position on the rendered triangle (same split as the chunk mesh).
       let wb: number, wc: number, ib2: number, ic2: number;
@@ -509,17 +532,28 @@ export class GrassSystem {
         }
       }
       if (mask && mask(x, y, z) <= 0.5) continue;
-      const scale = (0.55 + rand() * 0.75 * (0.6 + 0.4 * gw)) * (0.6 + 0.4 * shore);
+      rng = (rng + 0x6d2b79f5) >>> 0;
+      t0 = Math.imul(rng ^ (rng >>> 15), rng | 1);
+      t0 ^= t0 + Math.imul(t0 ^ (t0 >>> 7), t0 | 61);
+      const rScale = ((t0 ^ (t0 >>> 14)) >>> 0) / 4294967296;
+      const scale = (0.55 + rScale * 0.75 * (0.6 + 0.4 * gw)) * (0.6 + 0.4 * shore);
+      rng = (rng + 0x6d2b79f5) >>> 0;
+      t0 = Math.imul(rng ^ (rng >>> 15), rng | 1);
+      t0 ^= t0 + Math.imul(t0 ^ (t0 >>> 7), t0 | 61);
+      const rYaw = ((t0 ^ (t0 >>> 14)) >>> 0) / 4294967296;
       const o = n * 4;
       arr[o] = x;
       arr[o + 1] = y;
       arr[o + 2] = z;
-      arr[o + 3] = Math.round(scale * 100) + Math.min(0.999, rand());
+      arr[o + 3] = Math.round(scale * 100) + (rYaw < 0.999 ? rYaw : 0.999);
       if (metaArr) {
         // Per-clump data (meadow.ts meadowMeta, in line: this loop is the grass's whole CPU cost).
-        const cu = fx / q, cv = fy / q;
+        const cu = fx * invQ, cv = fy * invQ;
         const w00 = (1 - cu) * (1 - cv), w10 = cu * (1 - cv), w01 = (1 - cu) * cv, w11 = cu * cv;
-        const r = rand();
+        rng = (rng + 0x6d2b79f5) >>> 0;
+        t0 = Math.imul(rng ^ (rng >>> 15), rng | 1);
+        t0 ^= t0 + Math.imul(t0 ^ (t0 >>> 7), t0 | 61);
+        const r = ((t0 ^ (t0 >>> 14)) >>> 0) / 4294967296;
         const rs = (r2 / gw) - 0.5; // uniform in ±0.5 given the clump was kept: no third random
         const dry = F[0]! * w00 + F[3]! * w10 + F[6]! * w01 + F[9]! * w11 + dryBias + rs * 0.3;
         const drift = F[2]! * w00 + F[5]! * w10 + F[8]! * w01 + F[11]! * w11;
@@ -544,8 +578,9 @@ export class GrassSystem {
     c.attr.addUpdateRange(0, Math.max(4, n * 4));
     c.attr.needsUpdate = true;
     if (n > 0) {
-      c.center.set((minx + maxx) / 2, (miny + maxy) / 2, (minz + maxz) / 2);
-      c.radius = Math.hypot(maxx - minx, maxy - miny, maxz - minz) / 2 + 1.5;
+      c.center.set((minx + maxx) * 0.5, (miny + maxy) * 0.5, (minz + maxz) * 0.5);
+      const sx = maxx - minx, sy = maxy - miny, sz = maxz - minz;
+      c.radius = Math.sqrt(sx * sx + sy * sy + sz * sz) * 0.5 + 1.5;
     } else {
       c.center.set(P[p00]!, P[p00 + 1]!, P[p00 + 2]!);
       c.radius = 1;
