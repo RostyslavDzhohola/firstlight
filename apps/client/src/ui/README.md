@@ -56,6 +56,7 @@ onboarding-attack, onboarding-portal, onboarding-done, kit-inventory, kit-onboar
 | `share.ts` | `shareRow(parent, { onHideUi? })`: the share bar (Share / Email / Follow on 𝕏 when `VITE_X_HANDLE` is set / hide-UI eye), on the home page and in the Esc menu (6e) |
 | `styles/home.css`, `../home/` | The home page (6a): `home.ts` fills the cards in `index.html` from `/api/home` and `/api/account/me`; `homeModel.ts` is the pure part; `leave.ts` goes home after a logout; `landing.ts` takes the page out under the loader and brings it back (D-home-8) |
 | `map.ts`, `mapView.ts`, `mapMarkers.ts`, `mapRaster.ts`, `mapAtlas.ts` | The map (M): projection (north = the compass's, `social/compassMath.ts`), markers, the per-body ground atlas (baked and drawn in `world/mapAtlas.worker.ts`) |
+| `mapChartStyle.ts`, `mapChart.ts`, `mapLabels.ts`, `mapFog.ts` | The chart's look (D-map-5): per-body tints, ink and paper; the canvas names, markers, rose and scale bar; name placement; the fog of war (D-map-6) |
 | `minimap.ts`, `minimapLayout.ts` | The HUD minimap and its size/avoid rules |
 | `waypoint.ts` | The player's waypoint (one per body, localStorage; `WAYPOINT_COLOUR` / `--waypoint`) |
 | `moments.ts`, `momentsView.ts`, `moments.css` | The HUD's moments (D-ui-2…6): earned banners and their queue, the arrival title card (`arrivalCard.ts`), the event feed (`eventFeed.ts`), the "hit from" ring (`hitFrom.ts`) and the kill mark; fed by `game/MomentsClient.ts`. Gallery: `moment-level` … `moment-medal`, `arrival`, `hud-full`, `hud-combat` |

@@ -44,7 +44,7 @@ const unit = (x: number, y: number, z: number): V3 => {
  * is wide enough to carry one. Pads, places, peaks, lakes, lairs, missions and the waypoint show always.
  */
 const areaName = (k: LabelKind) => k === "region" || k === "water" || k === "lava";
-const ZOOM = { people: 1.1, places: 3.2, newPads: 3.6, regions: 2.3, regionsNear: 0.3 };
+const ZOOM = { people: 1.1, places: 3.2, newPads: 3.6, regions: 1.7, regionsNear: 0.3 };
 
 interface Hit {
   marker?: MapMarker;

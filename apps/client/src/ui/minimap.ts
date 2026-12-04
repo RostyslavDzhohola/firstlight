@@ -18,7 +18,9 @@ import { currentMapGuides, missionTargets, staticMarkers, type MapMarker } from 
 import { guideTargets } from "../game/onboardingTargets.ts";
 import { mapView, project, screenAngle, type MapView, type Projected } from "./mapView.ts";
 import { minimapRange, minimapSize, preferredMinimapSize } from "./minimapLayout.ts";
-import { arrow, diamond, drawMissionStars, drawPartyMarkers, drawWaypointMarker, minimapPlace } from "./minimapMarkers.ts";
+import { lairIcon, padIcon, personIcon, portalIcon } from "./mapChart.ts";
+import { CHART_CSS } from "./mapChartStyle.ts";
+import { arrow, drawMissionStars, drawPartyMarkers, drawWaypointMarker, minimapPlace } from "./minimapMarkers.ts";
 import { uiSettings } from "./uiSettings.ts";
 import { WAYPOINT_COLOUR, waypoints } from "./waypoint.ts";
 
@@ -132,7 +134,7 @@ export class Minimap {
     ctx.save();
     ctx.beginPath();
     ctx.arc(half, half, rim, 0, Math.PI * 2);
-    ctx.fillStyle = "#14181d";
+    ctx.fillStyle = "#cfc6ac"; // paper until the ground is charted
     ctx.fill();
     ctx.clip();
     const tile = this.tile;
@@ -165,18 +167,21 @@ export class Minimap {
     ctx.beginPath();
     ctx.arc(half, half, rim, 0, Math.PI * 2);
     ctx.lineWidth = 2;
-    ctx.strokeStyle = "rgba(196, 241, 255, .55)";
+    ctx.strokeStyle = "rgba(255, 226, 170, .8)";
     ctx.stroke();
     const na = -v.rot * DEG;
     const nx = half + Math.sin(na) * (rim - 1), ny = half - Math.cos(na) * (rim - 1);
     ctx.beginPath();
-    ctx.arc(nx, ny, 7, 0, Math.PI * 2);
-    ctx.fillStyle = "#0b1016";
+    ctx.arc(nx, ny, 7.5, 0, Math.PI * 2);
+    ctx.fillStyle = CHART_CSS.paper;
     ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = CHART_CSS.ink;
+    ctx.stroke();
     ctx.font = "700 10px ui-sans-serif, system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#ffcf7a";
+    ctx.fillStyle = CHART_CSS.ink;
     ctx.fillText("N", nx, ny + 0.5);
   }
 
@@ -222,37 +227,22 @@ export class Minimap {
     });
   }
 
+  /** The map's own markers (ui/mapChart.ts), smaller. */
   private marker(m: MapMarker, x: number, y: number) {
     const ctx = this.ctx;
-    const known = m.kind === "pad" ? (this.game.hud.you?.pads ?? []).includes(m.pad!) : true;
-    ctx.lineWidth = 1.5;
     switch (m.kind) {
       case "pad":
-        ctx.beginPath();
-        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = known ? "#36f9f6" : "#0009";
-        ctx.strokeStyle = known ? "#0b1016" : "#c9c2e0";
-        ctx.fill();
-        ctx.stroke();
+        padIcon(ctx, x, y, m.pad === 0 ? "home" : (this.game.hud.you?.pads ?? []).includes(m.pad!) ? "known" : "new", false, 5.5);
         break;
       case "portal":
-        ctx.beginPath();
-        ctx.arc(x, y, 4, 0, Math.PI * 2);
-        ctx.strokeStyle = "#36f9f6";
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
+        portalIcon(ctx, x, y, 5);
         break;
       case "guide":
       case "shop":
-        ctx.beginPath();
-        ctx.arc(x, y, 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = "#ffd166";
-        ctx.strokeStyle = "#0b1016";
-        ctx.fill();
-        ctx.stroke();
+        personIcon(ctx, x, y, m.kind === "guide" ? "!" : "coin", 5);
         break;
       case "lair":
-        diamond(this.ctx, x, y, 5, "#ff5a6a");
+        lairIcon(ctx, x, y, 6.5);
         break;
     }
   }

@@ -64,9 +64,8 @@ export function chartBase(body: BodyId): number {
 
 // ---------------------------------------------------------------- bake
 
-/** Light from the north-west, 45° up (the cartographic convention); slopes exaggerated for relief. */
+/** Light from the north-west, 45° up (the cartographic convention); slopes are exaggerated by the style's `relief`. */
 const LIGHT = { e: -0.5, n: 0.5, up: Math.SQRT1_2 };
-const RELIEF = 2.6;
 /** Texels of height baked beyond each face edge, so slopes read across the seam. */
 const APRON = 2;
 /** The region tint is looked up every REGION_STEP texels and blended between. */
@@ -112,6 +111,7 @@ export function bakeFace(terrain: Terrain, face: Face, n: number): FaceBake {
   const water = body.waterLevel;
   const base = chartBase(body.id);
   const style = CHART[body.id];
+  const RELIEF = style.relief;
   const shallow = hexRgb(style.shallow), deep = hexRgb(style.deep), shadow = hexRgb(style.shadow), lit = hexRgb(style.light);
   const b = FACES[face]!;
   const m = n + 2 * APRON;
@@ -183,12 +183,12 @@ export function bakeFace(terrain: Terrain, face: Face, n: number): FaceBake {
         const ax = Math.min(1, fx - gi), ay = Math.min(1, fy - gj);
         const o = (gj * regions.g + gi) * 4, o2 = o + regions.g * 4;
         const rd = regions.data;
-        const mixAt = (c: number) => (rd[o + c]! * (1 - ax) + rd[o + 4 + c]! * ax) * (1 - ay) + (rd[o2 + c]! * (1 - ax) + rd[o2 + 4 + c]! * ax) * ay;
-        const amt = mixAt(3) * (1 - smooth((h - base - 16) / 22)) * smooth((h - base - 0.4) / 1.2);
+        const w00 = (1 - ax) * (1 - ay), w10 = ax * (1 - ay), w01 = (1 - ax) * ay, w11 = ax * ay;
+        const amt = (rd[o + 3]! * w00 + rd[o + 7]! * w10 + rd[o2 + 3]! * w01 + rd[o2 + 7]! * w11) * (1 - smooth((h - base - 16) / 22)) * smooth((h - base - 0.4) / 1.2);
         if (amt > 0.01) {
-          col[0] += (mixAt(0) - col[0]) * amt;
-          col[1] += (mixAt(1) - col[1]) * amt;
-          col[2] += (mixAt(2) - col[2]) * amt;
+          col[0] += (rd[o]! * w00 + rd[o + 4]! * w10 + rd[o2]! * w01 + rd[o2 + 4]! * w11 - col[0]) * amt;
+          col[1] += (rd[o + 1]! * w00 + rd[o + 5]! * w10 + rd[o2 + 1]! * w01 + rd[o2 + 5]! * w11 - col[1]) * amt;
+          col[2] += (rd[o + 2]! * w00 + rd[o + 6]! * w10 + rd[o2 + 2]! * w01 + rd[o2 + 6]! * w11 - col[2]) * amt;
         }
       }
       const shade = (-RELIEF * ge * LIGHT.e - RELIEF * gn * LIGHT.n + LIGHT.up) / (LIGHT.up * Math.sqrt(1 + RELIEF * RELIEF * slope2));
@@ -403,7 +403,7 @@ export function renderView(atlas: Atlas, view: MapView, out: Uint32Array, opts: 
   const H = new Float32Array(w * h);
   const veil = fog ? new Uint8Array(w * h) : null;
   const grain = fog ? new Uint8Array(w * h) : null;
-  const edgeScale = R / 60, grainScale = R / 9;
+  const edgeScale = R / 60;
   for (let py = 0; py < h; py++) {
     const b = (h / 2 - py - 0.5) / ppr;
     for (let px = 0; px < w; px++) {
@@ -438,10 +438,10 @@ export function renderView(atlas: Atlas, view: MapView, out: Uint32Array, opts: 
       if (veil && tex) {
         const seen = sampleFog(fog!, at.face, at.u, at.v);
         if (seen < 0.999) {
-          // A wandering edge, and paper grain in the veil.
+          // A wandering edge where the veil thins (noise only there), and paper grain from the texel's own hash.
           const t = seen <= 0.001 ? 0 : smooth((seen + (valueNoise(x * edgeScale, y * edgeScale, zz * edgeScale) - 0.5) * 0.55 - 0.3) / 0.4);
           veil[k] = Math.round((1 - t) * 255);
-          grain![k] = Math.round(valueNoise(x * grainScale + 3.1, y * grainScale + 7.7, zz * grainScale + 1.9) * 255);
+          grain![k] = (Math.imul(at.k00 + at.face * 7919, 0x9e3779b1) >>> 24) & 255;
         }
       }
     }
@@ -466,7 +466,7 @@ export function renderView(atlas: Atlas, view: MapView, out: Uint32Array, opts: 
         } else if (water - h0 < surf) col = toward(col, 255, 255, 255, 0.3);
       }
       if (veil && veil[k]) {
-        const g = 0.93 + 0.1 * (grain![k]! / 255);
+        const g = 0.955 + 0.06 * (grain![k]! / 255);
         col = toward(col, Math.min(255, paper[0] * g), Math.min(255, paper[1] * g), Math.min(255, paper[2] * g), (veil[k]! / 255) * (1 - VEIL_GHOST));
       }
       if (opts.limb) {

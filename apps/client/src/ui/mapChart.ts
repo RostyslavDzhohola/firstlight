@@ -25,7 +25,7 @@ export interface LabelStyle {
 
 /** The type scale: nothing under 13 px; regions largest and faintest, plates for what you can go to or use. */
 export const LABELS: Record<LabelKind, LabelStyle> = {
-  region: { weight: 600, size: 15, colour: CHART_CSS.region, plate: false, caps: true },
+  region: { weight: 600, size: 14, colour: CHART_CSS.region, plate: false, caps: true },
   water: { weight: 600, size: 14, colour: CHART_CSS.water, plate: false, italic: true },
   lava: { weight: 600, size: 14, colour: CHART_CSS.lava, plate: false, italic: true },
   place: { weight: 600, size: 14, colour: CHART_CSS.place, plate: false },
@@ -92,7 +92,7 @@ export function drawLabel(ctx: Ctx, text: string, left: number, top: number, wid
   } else {
     ctx.lineJoin = "round";
     ctx.lineWidth = s.caps ? 3 : 3.5;
-    ctx.strokeStyle = s.caps ? "rgba(244, 236, 216, .6)" : CHART_CSS.halo;
+    ctx.strokeStyle = s.caps ? "rgba(244, 236, 216, .38)" : CHART_CSS.halo;
     ctx.strokeText(text, cx, cy);
     ctx.fillStyle = s.colour;
     ctx.fillText(text, cx, cy);

@@ -21,7 +21,8 @@ export interface ChartStyle {
   /** The shoreline and the contour lines. */
   shore: number;
   contour: number;
-  /** Hill shading: what the shaded side is pulled toward, and the lit side. */
+  /** Hill shading: how far slopes are exaggerated, what the shaded side is pulled toward, and the lit side. */
+  relief: number;
   shadow: number;
   light: number;
   /** The veil over ground this player hasn't seen. */
@@ -35,36 +36,36 @@ const WATER = { shallow: 0xa9d6dc, deep: 0x4f8fb0, waterDepth: 9, shore: 0x2f5f7
 export const CHART: Record<BodyId, ChartStyle> = {
   // The hub: mown green round the town, paler up the rise.
   portus: {
-    land: [[-14, 0x8fb878], [-4, 0xa3c683], [3, 0xb9d290], [12, 0xd0d79c], [26, 0xddd0a0]],
-    ...WATER, contour: 0x5f6b3c, shadow: 0x2e4a3a, light: 0xfff6d8, veil: 0xd9cfb2, regionTint: 0,
+    land: [[-14, 0x9bb884], [-4, 0xaac48e], [3, 0xbccf99], [12, 0xd0d5a4], [26, 0xdbd0a6]],
+    ...WATER, contour: 0x5f6b3c, relief: 1.1, shadow: 0x2e4a3a, light: 0xfff6d8, veil: 0xd9cfb2, regionTint: 0,
   },
   // Meadow green to straw to bare stone, snow on Kestrel Peak.
   arcadia: {
     land: [[0, 0xe6dcae], [1.2, 0xb4cf8c], [5, 0xa2c680], [11, 0xb7cd88], [19, 0xd3d294], [32, 0xd9c08e], [50, 0xc3a886], [68, 0xb3a497], [80, 0xf4f1ea]],
-    ...WATER, contour: 0x6b5a34, shadow: 0x2c3f4a, light: 0xfff6d8, veil: 0xdcd2b4, regionTint: 0.42,
+    ...WATER, contour: 0x6b5a34, relief: 2.6, shadow: 0x2c3f4a, light: 0xfff6d8, veil: 0xdcd2b4, regionTint: 0.42,
   },
   // Fen sage and peat, mauve stone above the mist.
   hollowmere: {
     land: [[0, 0x8d8a74], [1.2, 0x97a084], [5, 0x8f9c80], [11, 0xa5a688], [19, 0xb5aa90], [32, 0xa6989c], [50, 0x9488a6], [68, 0xb6accb], [82, 0xe8e2f2]],
     shallow: 0x8fbdb6, deep: 0x35576e, waterDepth: 8, shore: 0x26404e,
-    contour: 0x4c4458, shadow: 0x2a2440, light: 0xf4f0e0, veil: 0xcfc9bc, regionTint: 0.4,
+    contour: 0x4c4458, relief: 2.6, shadow: 0x2a2440, light: 0xf4f0e0, veil: 0xcfc9bc, regionTint: 0.4,
   },
   // Salt and sand below, the mesas stepping up through orange to oxblood.
   meridian: {
     land: [[0, 0xf3ead6], [1.5, 0xecd6a8], [6, 0xe6c088], [13, 0xdca468], [22, 0xcf8650], [34, 0xbd6a42], [50, 0xa55238], [75, 0x8a4032], [105, 0x6f322a]],
     shallow: 0xa6dcd6, deep: 0x4a98a4, waterDepth: 8, shore: 0x2c6470,
-    contour: 0x7a3a22, shadow: 0x4a2530, light: 0xfff4dc, veil: 0xe2d4b6, regionTint: 0.38,
+    contour: 0x7a3a22, relief: 2.6, shadow: 0x4a2530, light: 0xfff4dc, veil: 0xe2d4b6, regionTint: 0.38,
   },
   // Grey regolith: dark maria low, bright uplands.
   lumen: {
     land: [[-16, 0x6f6c68], [-6, 0x86837e], [2, 0x9f9c96], [10, 0xb7b3ac], [22, 0xcfcbc3], [40, 0xe6e2da]],
-    ...WATER, contour: 0x4c4a48, shadow: 0x26262e, light: 0xffffff, veil: 0xcfccc4, regionTint: 0.35,
+    ...WATER, contour: 0x4c4a48, relief: 2.6, shadow: 0x26262e, light: 0xffffff, veil: 0xcfccc4, regionTint: 0.35,
   },
   // Ash over basalt, rust on the volcano's flanks; the "water" is lava.
   scoria: {
     land: [[0, 0x3a2a24], [1.2, 0x736c66], [6, 0x8b857e], [14, 0x7c7570], [26, 0x645d5a], [45, 0x514946], [80, 0x5c443a], [140, 0x74483a], [215, 0x4a3530], [255, 0x2c2523]],
     shallow: 0xf07a1c, deep: 0xffd45a, waterDepth: 4, shore: 0x2a1410,
-    contour: 0x2a2422, shadow: 0x16121a, light: 0xf2e6d6, veil: 0xc9c0b0, regionTint: 0,
+    contour: 0x2a2422, relief: 2.6, shadow: 0x16121a, light: 0xf2e6d6, veil: 0xc9c0b0, regionTint: 0,
   },
 };
 
@@ -84,7 +85,7 @@ export const CHART_CSS = {
   danger: "#9c1f24",
   mission: "#8a4a00",
   travel: "#0d5f66",
-  region: css(INK, 0.5),
+  region: css(INK, 0.46),
   /** Marker fills. */
   pad: "#2cc9c2",
   padHome: "#ffcf8a",
